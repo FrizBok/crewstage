@@ -50,7 +50,20 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const order = orderId ? await orders.get(user, orderId) : null;
   if (orderId && !order) notFound();
   const { name, detail, isRetired, available } = { available: undefined, ...subject };
-  if (available === null) return <PickDevice user={user} articleId={target.id} name={name} />;
+  if (available === null) {
+    return (
+      <PickDevice
+        user={user}
+        articleId={target.id}
+        name={name}
+        more={
+          order
+            ? { auftrag: order.id, ...(query.von === 'ruecknahme' && { von: query.von }) }
+            : undefined
+        }
+      />
+    );
+  }
 
   const [dueTitle, workshops] = await Promise.all([
     deadlineId ? repairs.deadlineTitle(user, deadlineId, target) : null,
@@ -122,10 +135,13 @@ async function PickDevice({
   user,
   articleId,
   name,
+  more,
 }: {
   user: Actor;
   articleId: string;
   name: string;
+  /** Der Auftrag, bei dem es auffiel. */
+  more?: Parameters<typeof reportHref>[1];
 }) {
   const devices = (await articles.get(user, articleId))!.devices.filter(
     (one) => one.condition !== 'retired',
@@ -140,7 +156,10 @@ async function PickDevice({
       <ul className="app-full app-row-grid">
         {devices.map((one) => (
           <li key={one.id}>
-            <Link className="cs-row app-row-link" href={reportHref({ type: 'device', id: one.id })}>
+            <Link
+              className="cs-row app-row-link"
+              href={reportHref({ type: 'device', id: one.id }, more)}
+            >
               <div className="cs-row__text app-changes">
                 <div className="cs-strong">{deviceNumber(one)}</div>
                 {one.serialNumber && <div className="cs-small cs-muted">{one.serialNumber}</div>}

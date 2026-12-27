@@ -73,7 +73,14 @@ export interface CheckRow {
 export interface Coverage extends DeadlineRow {
   /** So viele Geräte haben sie. Die Angaben gelten für das, was zuerst fällig ist. */
   count: number;
+  /** Davon überfällig oder bald fällig. */
+  due: number;
   missing: number;
+}
+
+/** Eine offene Frist mit ihrer letzten Erledigung. */
+export interface CheckableRow extends DeadlineRow {
+  lastCheck: { doneOn: string; passed: boolean } | null;
 }
 
 const violations = {
@@ -208,16 +215,17 @@ export function createDeadlineService({
       return [...byKind.values()].map((same) => ({
         ...same[0]!,
         count: same.length,
+        due: same.filter((row) => row.state !== 'ok').length,
         missing: all!.count - same.length,
       }));
     });
   }
 
-  /** Eine offene Frist und alle gleichen Fristen an Geräten desselben Materials. */
+  /** Eine offene Frist und alle gleichen Fristen an Geräten desselben Materials, Offenes zuerst. */
   async function get(
     actor: Actor,
     id: string,
-  ): Promise<{ deadline: DeadlineRow; same: DeadlineRow[] } | null> {
+  ): Promise<{ deadline: DeadlineRow; same: CheckableRow[] } | null> {
     if (!isId(id)) return null;
     return read(actor, async (tx) => {
       const [deadline] = await openDeadlines(
@@ -225,7 +233,27 @@ export function createDeadlineService({
         today(),
         and(eq(deadlines.id, id), visibleTo(actor)),
       );
-      return deadline ? { deadline, same: await sameAs(tx, deadline) } : null;
+      if (!deadline) return null;
+      const same = await sameAs(tx, deadline);
+      const checks = await tx
+        .selectDistinctOn([deadlineChecks.deadlineId], {
+          deadlineId: deadlineChecks.deadlineId,
+          doneOn: deadlineChecks.doneOn,
+          passed: deadlineChecks.passed,
+        })
+        .from(deadlineChecks)
+        .where(
+          inArray(
+            deadlineChecks.deadlineId,
+            same.map((row) => row.id),
+          ),
+        )
+        .orderBy(deadlineChecks.deadlineId, desc(deadlineChecks.id));
+      const last = new Map(checks.map(({ deadlineId, ...check }) => [deadlineId, check]));
+      return {
+        deadline,
+        same: same.map((row) => ({ ...row, lastCheck: last.get(row.id) ?? null })),
+      };
     });
   }
 

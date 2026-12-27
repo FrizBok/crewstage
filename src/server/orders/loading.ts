@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
 import {
   articles,
@@ -20,7 +20,7 @@ import { expiringBefore } from '../deadlines/rows.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
 import { deviceNumber } from '../stock/tags.ts';
 import { closeForGood, type RepairTarget } from '../workshop/blocking.ts';
-import { caseContents } from './lines.ts';
+import { caseContents, isCounted } from './lines.ts';
 import { lockOrder, type OrderOptions } from './shared.ts';
 
 type IssuedItem = typeof issuedItems.$inferSelect;
@@ -35,6 +35,8 @@ export interface ScanResult {
   /** Zuletzt zurückgenommenes Gerät, damit man es gleich als defekt markieren kann. */
   returned?: RepairTarget & { name: string };
 }
+
+type Article = typeof articles.$inferSelect;
 
 const violations = {
   issued_items_device_out: ['form', 'Das Gerät ist gerade auf einem anderen Auftrag unterwegs.'],
@@ -72,6 +74,33 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
     return all.length ? { question: all.join(' ') } : null;
   };
 
+  /** Bei nur gezählten Geräten greift jemand irgendeins. Deshalb stehen hier die, die bleiben sollen. */
+  const expiringNumbers = async (
+    tx: TenantTransaction,
+    order: typeof orders.$inferSelect,
+    { id, name }: Article,
+  ): Promise<string | null> => {
+    const own = await tx
+      .select({ id: devices.id, tag: devices.tag, inventoryNumber: devices.inventoryNumber })
+      .from(devices)
+      .where(and(eq(devices.articleId, id), eq(devices.condition, 'ok')))
+      .orderBy(asc(devices.inventoryNumber));
+    const expiring = await expiringBefore(
+      tx,
+      own.map((one) => one.id),
+      laterDay(today(), order.endsOn),
+      { onlyInspections: true },
+    );
+    const isExpiring = new Set(expiring.map((one) => one.targetId));
+    const numbers = own.filter((one) => isExpiring.has(one.id)).map(deviceNumber);
+    if (numbers.length === 0) return null;
+    const more = numbers.length > 10 ? ` und ${numbers.length - 10} weitere` : '';
+    return (
+      `${name}: Bei ${numbers.length} Stück ist die Prüfung fällig oder läuft vor der Rückkehr ab. ` +
+      `Lass diese hier: ${numbers.slice(0, 10).join(', ')}${more}.`
+    );
+  };
+
   /** Jede Änderung sperrt zuerst den Auftrag. So rechnen zwei Leute am selben Auftrag nacheinander. */
   const change = <T>(
     actor: Actor,
@@ -92,18 +121,16 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
     return change(actor, orderId, async (tx, order) => {
       checkLoadable(order);
       const found = await find(tx, text);
-      if (found.type === 'device') return loadDevice(tx, actor, order, found.id, isConfirmed);
       if (found.type === 'case') return loadCase(tx, actor, order, found.id, isConfirmed);
+      if (found.type === 'device') {
+        const counted = await countedArticleOf(tx, found.id);
+        if (!counted) return loadDevice(tx, actor, order, found.id, isConfirmed);
+        await checkUsable(tx, found.id);
+        return askToLoad(tx, orderId, counted);
+      }
       const article = await lockArticle(tx, found.id);
-      if (article.kind === 'device') throw new InputError('text', 'Scan das Etikett am Gerät.');
-      const { booked, loaded } = await looseCount(tx, orderId, article.id);
-      return {
-        amount: {
-          articleId: article.id,
-          name: article.name,
-          suggested: Math.max(booked - loaded, 0),
-        },
-      };
+      if (!isCounted(article)) throw new InputError('text', 'Scan das Etikett am Gerät.');
+      return askToLoad(tx, orderId, article);
     });
   }
 
@@ -117,15 +144,17 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
     return change(actor, orderId, async (tx, order) => {
       checkLoadable(order);
       const article = await lockArticle(tx, articleId);
-      if (article.kind !== 'quantity') throw gone();
+      if (!isCounted(article)) throw gone();
       const { booked, loaded } = await looseCount(tx, orderId, articleId);
       if (!input.isConfirmed) {
         const tooMany = booked
           ? `Gebucht sind ${booked} Stück ${article.name}. Mit diesen wären es ${loaded + amount}.`
           : `${article.name} ist nicht gebucht.`;
-        const asked = await question(tx, order, loaded + amount > booked ? tooMany : null, [
-          article,
-        ]);
+        const reasons = [
+          loaded + amount > booked && tooMany,
+          article.kind === 'device' && (await expiringNumbers(tx, order, article)),
+        ].filter(Boolean);
+        const asked = await question(tx, order, reasons.join(' ') || null, [article]);
         if (asked) return asked;
       }
       await putQuantity(tx, actor, orderId, articleId, amount, null);
@@ -168,14 +197,14 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
       const found = await find(tx, text);
       if (found.type === 'article') {
         const article = await lockArticle(tx, found.id);
-        if (article.kind === 'device') throw new InputError('text', 'Scan das Etikett am Gerät.');
-        const [item] = await looseItems(tx, orderId, found.id);
-        if (!item || openOf(item) === 0) {
-          throw new InputError('text', `Von ${article.name} ist nichts mehr unterwegs.`);
-        }
-        return {
-          amount: { articleId: article.id, name: article.name, suggested: openOf(item) },
-        };
+        const asked = await askToTakeBack(tx, orderId, article);
+        if (asked) return asked;
+        throw new InputError(
+          'text',
+          isCounted(article)
+            ? `Von ${article.name} ist nichts mehr unterwegs.`
+            : 'Scan das Etikett am Gerät.',
+        );
       }
       const target =
         found.type === 'device'
@@ -187,6 +216,9 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
         .from(issuedItems)
         .where(and(eq(issuedItems.orderId, orderId), target));
       if (!item || openOf(item) === 0) {
+        const counted = found.type === 'device' && (await countedArticleOf(tx, found.id));
+        const asked = counted && (await askToTakeBack(tx, orderId, counted));
+        if (asked) return asked;
         const elsewhere = await openElsewhere(tx, orderId, target);
         throw new InputError(
           'text',
@@ -212,7 +244,7 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
   ): Promise<ScanResult> {
     return change(actor, orderId, async (tx) => {
       const article = await lockArticle(tx, articleId);
-      const [item] = await looseItems(tx, orderId, articleId);
+      const item = await looseQuantity(tx, orderId, articleId);
       const amount = checkAmount(item, input);
       await settle(tx, today(), item!, 'back', amount);
       const { id, name } = article;
@@ -267,14 +299,7 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
       .where(and(target, eq(issuedItems.orderId, orderId)));
     if (existing && openOf(existing) > 0)
       throw new InputError('text', `${name} ist schon geladen.`);
-    if (device!.condition !== 'ok') {
-      throw new InputError(
-        'text',
-        device!.condition === 'defective'
-          ? `${name} ist als defekt markiert. Nimm ein anderes.`
-          : `${name} ist ausgemustert.`,
-      );
-    }
+    await checkUsable(tx, deviceId);
     const elsewhere = await openElsewhere(tx, orderId, target);
     if (elsewhere) {
       throw new InputError(
@@ -422,6 +447,55 @@ const looseItems = (tx: TenantTransaction, orderId: string, articleId: string) =
       ),
     );
 
+/** Was davon nach Anzahl geladen ist, ohne einzeln gescannte Geräte. */
+const looseQuantity = async (tx: TenantTransaction, orderId: string, articleId: string) =>
+  (await looseItems(tx, orderId, articleId)).find((item) => !item.deviceId);
+
+/** Das Material eines Geräts, wenn davon im Verleih nur die Anzahl zählt. */
+async function countedArticleOf(tx: TenantTransaction, deviceId: string): Promise<Article | null> {
+  const [row] = await tx
+    .select({ article: articles })
+    .from(devices)
+    .innerJoin(articles, eq(articles.id, devices.articleId))
+    .where(and(eq(devices.id, deviceId), articles.countedOnly));
+  return row?.article ?? null;
+}
+
+async function askToLoad(
+  tx: TenantTransaction,
+  orderId: string,
+  { id, name }: Article,
+): Promise<ScanResult> {
+  const { booked, loaded } = await looseCount(tx, orderId, id);
+  return { amount: { articleId: id, name, suggested: Math.max(booked - loaded, 0) } };
+}
+
+async function askToTakeBack(
+  tx: TenantTransaction,
+  orderId: string,
+  { id, name }: Article,
+): Promise<ScanResult | null> {
+  const item = await looseQuantity(tx, orderId, id);
+  return item && openOf(item) > 0
+    ? { amount: { articleId: id, name, suggested: openOf(item) } }
+    : null;
+}
+
+async function checkUsable(tx: TenantTransaction, deviceId: string): Promise<void> {
+  const [device] = await tx
+    .select({ condition: devices.condition })
+    .from(devices)
+    .where(eq(devices.id, deviceId));
+  if (device!.condition === 'ok') return;
+  const name = await nameOf(tx, { type: 'device', id: deviceId });
+  throw new InputError(
+    'text',
+    device!.condition === 'defective'
+      ? `${name} ist als defekt markiert. Nimm ein anderes.`
+      : `${name} ist ausgemustert.`,
+  );
+}
+
 async function looseCount(tx: TenantTransaction, orderId: string, articleId: string) {
   const [booking] = await tx
     .select({ quantity: bookings.quantity })
@@ -513,7 +587,7 @@ async function putQuantity(
         .select()
         .from(issuedItems)
         .where(and(insideOf(orderId, inCaseId), eq(issuedItems.articleId, articleId)))
-    : await looseItems(tx, orderId, articleId);
+    : [await looseQuantity(tx, orderId, articleId)];
   if (!item) {
     await tx
       .insert(issuedItems)
@@ -561,7 +635,10 @@ async function settle(
   return count;
 }
 
-/** Nimmt Verlorenes aus dem Bestand: ein Gerät wird ausgemustert, eine Menge abgezogen. */
+/**
+ * Nimmt Verlorenes aus dem Bestand: ein Gerät wird ausgemustert, eine Menge abgezogen. Bei nur
+ * gezählten Geräten steht die Nummer noch nicht fest, sie gelten bis dahin als vermisst.
+ */
 async function writeOff(
   tx: TenantTransaction,
   today: string,
@@ -587,6 +664,13 @@ async function writeOff(
         .set({ quantity: content.quantity - amount })
         .where(packed);
     } else await tx.delete(caseItems).where(packed);
+  }
+  if (article.kind === 'device') {
+    await tx
+      .update(articles)
+      .set({ missing: article.missing + amount })
+      .where(eq(articles.id, articleId));
+    return;
   }
   const quantity = article.quantity - amount;
   if (quantity < (await packedQuantity(tx, articleId))) {

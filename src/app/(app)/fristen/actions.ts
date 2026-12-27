@@ -9,7 +9,7 @@ import { requirePermission } from '../../../server/session.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
 import { uploadFrom } from '../../../server/upload.ts';
 import { reportHref } from '../werkstatt/_teile/links.ts';
-import { targetHref } from './_teile/links.ts';
+import { type CheckOrigin, originHref, targetHref } from './_teile/links.ts';
 
 /* Aktionen bei den Fristen. Jede prüft zuerst das Recht. */
 
@@ -29,11 +29,9 @@ async function runThen(
 }
 
 /** Vor der Änderung gelesen: Danach kann die Frist abgeschlossen oder gelöscht sein. */
-async function wayBack(user: Actor, id: string, toList: boolean): Promise<string> {
-  const found = toList ? null : await deadlines.get(user, id);
-  if (!found) return '/fristen';
-  const { type, targetId } = found.deadline;
-  return targetHref({ type, id: targetId });
+async function wayBack(user: Actor, id: string, from: CheckOrigin = null): Promise<string> {
+  const found = from === 'liste' ? null : await deadlines.get(user, id);
+  return found ? originHref(from, found.deadline) : '/fristen';
 }
 
 export async function createDeadline(
@@ -49,7 +47,7 @@ export async function createDeadline(
 
 export async function updateDeadline(id: string, _: FormState, data: FormData): Promise<FormState> {
   return runThen(data, async (user, input) => {
-    const back = await wayBack(user, id, false);
+    const back = await wayBack(user, id);
     await deadlines.update(user, id, input, { wholeGroup: input.wholeGroup === '1' });
     return back;
   });
@@ -62,7 +60,7 @@ export async function removeDeadline(
   data: FormData,
 ): Promise<FormState> {
   return runThen(data, async (user) => {
-    const back = await wayBack(user, id, false);
+    const back = await wayBack(user, id);
     await deadlines.remove(user, id, { wholeGroup });
     return back;
   });
@@ -70,12 +68,12 @@ export async function removeDeadline(
 
 export async function checkDeadlines(
   id: string,
-  toList: boolean,
+  from: CheckOrigin,
   _: FormState,
   data: FormData,
 ): Promise<FormState> {
   return runThen(data, async (user, input) => {
-    const back = await wayBack(user, id, toList);
+    const back = await wayBack(user, id, from);
     const checked = await deadlines.get(user, id);
     await deadlines.check(
       user,

@@ -95,8 +95,14 @@ export async function CoverageSection({
   );
 }
 
-const coverageText = ({ count, intervalMonths }: Coverage) =>
-  `${intervalText(intervalMonths)}, ${count === 1 ? '1 Gerät' : `${count} Geräte`}`;
+const coverageText = ({ count, due, intervalMonths }: Coverage) =>
+  [
+    intervalText(intervalMonths),
+    count === 1 ? '1 Gerät' : `${count} Geräte`,
+    count > 1 && due > 0 && (due === count ? 'alle offen' : `${due} davon offen`),
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 function Section({
   target,
@@ -161,7 +167,7 @@ function DeadlineItem({
           </Link>
           <Link
             className="cs-button cs-button--secondary"
-            href={`/fristen/${row.id}/erledigen${isForAll ? '?alle=1' : ''}`}
+            href={`/fristen/${row.id}/erledigen${isForAll ? '?alle=1&von=material' : ''}`}
             aria-label={`${row.label} erledigen`}
           >
             <Check className="cs-icon" aria-hidden />

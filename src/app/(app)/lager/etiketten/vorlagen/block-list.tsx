@@ -13,6 +13,8 @@ import {
   Phone,
   Plus,
   QrCode,
+  Ruler,
+  SeparatorVertical,
   Tag,
   TextAlignStart,
   Trash2,
@@ -29,7 +31,7 @@ import {
   places,
   textLimits,
 } from '../../../../../server/stock/label-model.ts';
-import type { LabelData } from '../picture.ts';
+import { type LabelData, textOf } from '../picture.ts';
 import { Amount, Check, Choice, TextInput } from '../../../../../components/controls.tsx';
 import { PlacePlan } from './place-plan.tsx';
 import { inOrder } from './setup-state.ts';
@@ -39,6 +41,7 @@ const icons: Record<BlockType, LucideIcon> = {
   company: Building2,
   group: Tag,
   title: Type,
+  length: Ruler,
   description: TextAlignStart,
   tag: Hash,
   serial: Barcode,
@@ -46,6 +49,7 @@ const icons: Record<BlockType, LucideIcon> = {
   code: QrCode,
   text: PenLine,
   line: Minus,
+  divider: SeparatorVertical,
 };
 
 const placeHints = {
@@ -87,9 +91,8 @@ export function BlockList({
     if (block.type === 'code' || block.type === 'logo') {
       return `${block.size.toLocaleString('de-DE')} mm`;
     }
-    if (block.type === 'line') return '';
-    if (block.type === 'text') return block.text;
-    return data[block.type] || 'Bei diesem Beispiel leer';
+    if (kindOf(block.type).shape === 'line') return '';
+    return textOf(block, blocks, data) || (block.type === 'text' ? '' : 'Bei diesem Beispiel leer');
   };
   const available = blockTypes.filter(
     (type) => kindOf(type).isRepeatable || !blocks.some((block) => block.type === type),
@@ -319,6 +322,17 @@ function BlockSettings({
         <p className="cs-small cs-muted">
           Passt ein Text nicht, wird er von selbst kleiner. Fehlt die Angabe bei einem Gerät,
           entfällt der Baustein.
+        </p>
+      )}
+      {type === 'length' && (
+        <p className="cs-small cs-muted">
+          Kommt aus dem Ende der Bezeichnung, zum Beispiel „5 m“ aus „HDMI-Kabel 5 m“. Im
+          Gerätenamen steht sie dann nicht noch einmal.
+        </p>
+      )}
+      {type === 'divider' && (
+        <p className="cs-small cs-muted">
+          Trennt die linke von der rechten Spalte. Oben und unten steht er zwischen den Bausteinen.
         </p>
       )}
       {type === 'logo' && (

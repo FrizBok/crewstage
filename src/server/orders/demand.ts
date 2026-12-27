@@ -38,8 +38,8 @@ export async function loadSupply(tx: TenantTransaction, today: string): Promise<
            case when a.kind = 'quantity' then greatest(0, a.quantity - (
              select coalesce(sum(r.quantity), 0)::int from repairs r
               where r.article_id = a.id and r.blocks_use and r.closed_on is null)) else
-             (select count(*)::int from devices d
-               where d.article_id = a.id and d.condition = 'ok') end as capacity
+             greatest(0, (select count(*)::int from devices d
+               where d.article_id = a.id and d.condition = 'ok') - a.missing) end as capacity
       from articles a
     union all
     select 'case', c.id, c.name, 1 from cases c where c.active

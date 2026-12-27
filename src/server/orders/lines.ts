@@ -49,6 +49,8 @@ interface CommonLine {
 export interface ArticleLine extends CommonLine {
   type: 'article';
   kind: ArticleKind;
+  /** Einzelgeräte, von denen im Verleih nur die Anzahl zählt. */
+  countedOnly: boolean;
   pieces: Piece[];
 }
 export interface CaseLine extends CommonLine {
@@ -63,6 +65,10 @@ export interface CaseLine extends CommonLine {
   pieces: Piece[];
 }
 export type Line = ArticleLine | CaseLine;
+
+/** Ob im Verleih nur die Stückzahl zählt: bei Mengen immer, bei Einzelgeräten auf Wunsch. */
+export const isCounted = ({ kind, countedOnly }: { kind: ArticleKind; countedOnly: boolean }) =>
+  kind === 'quantity' || countedOnly;
 
 export const openOf = (
   one: { returned: number; lost: number } & ({ quantity: number } | { loaded: number }),
@@ -154,6 +160,7 @@ export async function loadLines(
       type: 'article',
       id,
       kind: article.kind,
+      countedOnly: article.countedOnly,
       name: article.name,
       location: placeOf(article.locationId),
       booked: bookedQuantity,

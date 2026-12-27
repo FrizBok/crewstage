@@ -125,9 +125,8 @@ export function LabelEditor({
     else if (fix && id) changeBlock(id, { size: fix.size });
   }
 
-  function copyCurrent() {
-    const name = `${current.name}, Kopie`.slice(0, textLimits.name);
-    const copy = { ...current, id: newId(), name, isDefault: false };
+  function addCopy(template: LabelTemplate, name = template.name) {
+    const copy = { ...template, id: newId(), name, isDefault: false };
     change({ templates: [...templates, copy] });
     setCurrentId(copy.id);
   }
@@ -265,7 +264,8 @@ export function LabelEditor({
             data={samples[0]!.data}
             parts={parts}
             onChoose={setCurrentId}
-            onCopy={copyCurrent}
+            onCopy={() => addCopy(current, `${current.name}, Kopie`.slice(0, textLimits.name))}
+            onAdd={addCopy}
             onMakeDefault={() =>
               change({
                 templates: templates.map((one) => ({ ...one, isDefault: one === current })),

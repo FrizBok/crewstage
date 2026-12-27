@@ -86,6 +86,12 @@ export const blockKinds = {
     range: fontRange,
     start: { place: 'main', size: 11, bold: true, lines: 3 },
   },
+  length: {
+    name: 'Länge',
+    shape: 'text',
+    range: fontRange,
+    start: { place: 'main', size: 15, bold: true },
+  },
   description: {
     name: 'Beschreibung',
     shape: 'text',
@@ -133,6 +139,12 @@ export const blockKinds = {
     isRepeatable: true,
     start: { place: 'main', push: true },
   },
+  divider: {
+    name: 'Senkrechter Strich',
+    shape: 'line',
+    range: [0, 0],
+    start: { place: 'side' },
+  },
 } as const satisfies Record<string, BlockKind>;
 
 export type BlockType = keyof typeof blockKinds;
@@ -164,6 +176,22 @@ export interface LabelSetup {
   templates: LabelTemplate[];
   sizes: LabelSize[];
 }
+
+/**
+ * Trennt die Länge am Ende einer Bezeichnung ab: „HDMI-Kabel 5 m“ sind „HDMI-Kabel“ und „5 m“. So muss
+ * sie niemand ein zweites Mal eintragen.
+ */
+export function splitLength(name: string): { kind: string; length: string } {
+  const [, kind, amount, unit] =
+    /^(.*[^\s,–-])\s*[,–-]?\s+(\d+(?:[.,]\d+)?)\s?(m|cm)$/.exec(name.trim()) ?? [];
+  return kind ? { kind, length: `${amount} ${unit}` } : { kind: name, length: '' };
+}
+
+/**
+ * Was im QR-Code steht. In Großbuchstaben braucht dieselbe Adresse weniger und damit größere Felder,
+ * das macht ihn auf kleinen Etiketten lesbar. Ältere Etiketten tragen sie klein, beides gilt.
+ */
+export const labelAddress = (baseUrl: string, code: string) => `${baseUrl}/e/${code}`.toUpperCase();
 
 export const sideRange = [10, 150] as const;
 export const marginRange = [0, 6] as const;
@@ -223,6 +251,17 @@ export const startTemplates: LabelTemplate[] = [
     ['tag', { size: 9, push: true, captionAt: 'none' }],
     ['company', { place: 'main', size: 6, bold: false, lines: 1, captionAt: 'none' }],
     ['code'],
+  ]),
+  // Kabel werden gezählt statt gescannt. Gebraucht wird die Nummer zum Ablesen bei der Prüfung.
+  startTemplate('kabel', 'Kabel', { width: 30, height: 15, margin: 1 }, [
+    ['logo', { size: 3 }],
+    ['company', { size: 7, lines: 1, captionAt: 'none' }],
+    ['length'],
+    ['divider'],
+    ['title', { place: 'side', size: 8.5, lines: 1 }],
+    ['tag', { place: 'side', size: 7.5, captionAt: 'none', push: true }],
+    ['line', { place: 'foot' }],
+    ['phone', { place: 'foot', size: 7, bold: true, captionAt: 'none' }],
   ]),
   startTemplate('case', 'Case, hochkant', { width: 50, height: 80, margin: 2.5 }, [
     ['logo', { size: 7 }],

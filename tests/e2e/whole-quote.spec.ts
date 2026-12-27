@@ -128,10 +128,13 @@ test('fertig ist es ein PDF mit Nummer, das eine neue Steuerwahl nicht mehr änd
   await chef.getByRole('dialog').getByRole('button', { name: 'Fertigstellen' }).click();
   await expect(chef.getByRole('button', { name: 'Neue Version' })).toBeVisible();
   await expect(chef.getByRole('heading', { name: /^Angebot AN-/ })).toBeVisible();
-  const pdf = await chef.evaluate(async (url) => {
-    const response = await fetch(url);
-    return [response.headers.get('content-type'), (await response.text()).slice(0, 5)];
-  }, `/api${quote.replace('angebote', 'belege')}/pdf`);
+  const pdf = await chef.evaluate(
+    async (url) => {
+      const response = await fetch(url);
+      return [response.headers.get('content-type'), (await response.text()).slice(0, 5)];
+    },
+    `/api${quote.replace('angebote', 'belege')}/pdf`,
+  );
   expect(pdf).toEqual(['application/pdf', '%PDF-']);
 
   const choose = async (taxation: string) => {

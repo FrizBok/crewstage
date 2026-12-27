@@ -261,8 +261,8 @@ describe('Prüfung der Eingaben', () => {
   it('nimmt an, was der Editor schickt', () => {
     const content = contentOf([group('Ton', item({ source: { type: 'service', id: 'x' } }))]);
     expect(checkedContent(JSON.parse(JSON.stringify(content)))).toEqual(content);
-    const { id: _, ...template } = startTemplate;
-    expect(checkedTemplate(JSON.parse(JSON.stringify(startTemplate)))).toEqual(template);
+    const template = checkedTemplate(JSON.parse(JSON.stringify(startTemplate)));
+    expect({ id: 'start', ...template }).toEqual(startTemplate);
   });
 
   it.each([

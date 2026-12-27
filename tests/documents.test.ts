@@ -159,17 +159,7 @@ describe('Positionen aus dem Auftrag', () => {
   });
 
   it('gleicht Änderungen am Auftrag ab und lässt Eigenes stehen', async () => {
-    const {
-      chef,
-      tenant: _,
-      orderId,
-      speakers,
-      cables,
-      quantityOf,
-      book,
-      get,
-      edit,
-    } = await company();
+    const { chef, orderId, speakers, cables, quantityOf, book, get, edit } = await company();
     const id = await stock.documents.create(chef, orderId, 'quote');
     await edit(id, (content) => ({
       ...content,

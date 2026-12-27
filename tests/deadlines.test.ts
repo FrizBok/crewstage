@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addMonths, endOfMonth } from '../src/server/dates.ts';
 import { seenKey, type Target } from '../src/server/deadlines/deadlines.ts';
 import { type DeadlineKind, kindsFor, stateOf } from '../src/server/deadlines/kinds.ts';
+import { findNumber } from '../src/server/deadlines/find-number.ts';
 import { type Stock, stockCompany, stockServices } from './setup/stock.ts';
 import { appPool, ownerPool } from './setup/tenants.ts';
 
@@ -82,6 +83,27 @@ describe('Rechnen mit Monaten', () => {
       'due',
       'overdue',
     ]);
+  });
+});
+
+describe('Geräte über ihre Nummer finden', () => {
+  const numbers = ['ABC-K-00012', 'ABC-K-00120', 'ABC-K-00003', 'Nr. 7', 'alt/12b'];
+  it.each([
+    ['ABC-K-00012', 0],
+    [' abc-k-00120 ', 1],
+    ['12', 0],
+    ['0012', 0],
+    ['3', 2],
+    ['7', 3],
+    ['nr 7', 3],
+    ['ALT/12B', 4],
+  ])('%s', (text, index) => {
+    expect(findNumber(text, numbers)).toEqual({ index });
+  });
+  it('sagt, warum es nichts findet', () => {
+    expect(findNumber('', numbers)).toEqual({ problem: 'empty' });
+    expect(findNumber('99', numbers)).toEqual({ problem: 'unknown' });
+    expect(findNumber('2', ['ABC-K-0002', 'ABC-T-0002'])).toEqual({ problem: 'ambiguous' });
   });
 });
 
@@ -271,6 +293,28 @@ describe('Erledigen', () => {
     expect(await stored()).toEqual([]);
     expect(await stock.deadlines.list(chef)).toHaveLength(1);
     expect(await devicesIn(lamp)).toHaveLength(3);
+  });
+
+  it('zeigt, welche Geräte schon geprüft sind und welche noch offen', async () => {
+    const { chef, devicesOf, add, check } = await company();
+    const cable = await devicesOf('HDMI 5 m', { count: '4' });
+    await add({ type: 'article', id: cable }, 'electrical', monday);
+    const [row] = await stock.deadlines.coverage(chef, cable);
+    expect(row).toMatchObject({ count: 4, due: 4 });
+    const before = (await stock.deadlines.get(chef, row!.id))!.same;
+    expect(before.map((one) => one.lastCheck)).toEqual([null, null, null, null]);
+
+    await check(before.slice(0, 2));
+    await check(before.slice(2, 3), { result: 'failed' });
+    expect(await stock.deadlines.coverage(chef, cable)).toMatchObject([{ count: 4, due: 2 }]);
+    const after = (await stock.deadlines.get(chef, before[3]!.id))!.same;
+    // Offenes zuerst.
+    expect(after.map((one) => [one.detail, one.state, one.lastCheck])).toEqual([
+      ['Nr. 3', 'due', { doneOn: monday, passed: false }],
+      ['Nr. 4', 'due', null],
+      ['Nr. 1', 'ok', { doneOn: monday, passed: true }],
+      ['Nr. 2', 'ok', { doneOn: monday, passed: true }],
+    ]);
   });
 
   it('rückt nur einmal weiter, wenn zwei Leute gleichzeitig abhaken', async () => {

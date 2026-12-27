@@ -1,7 +1,7 @@
 'use client';
 
-import { Copy, Star, Trash2 } from 'lucide-react';
-import type { LabelTemplate } from '../../../../../server/stock/label-model.ts';
+import { Copy, Plus, Star, Trash2 } from 'lucide-react';
+import { type LabelTemplate, startTemplates } from '../../../../../server/stock/label-model.ts';
 import { measures } from '../formats.ts';
 import type { LabelData } from '../picture.ts';
 import { type Parts, Thumbnail } from './preview.tsx';
@@ -13,6 +13,7 @@ export function TemplateList({
   parts,
   onChoose,
   onCopy,
+  onAdd,
   onMakeDefault,
   onRemove,
 }: {
@@ -22,9 +23,12 @@ export function TemplateList({
   parts: Parts;
   onChoose: (id: string) => void;
   onCopy: () => void;
+  /** Nimmt eine mitgelieferte Vorlage dazu. */
+  onAdd: (template: LabelTemplate) => void;
   onMakeDefault: () => void;
   onRemove: () => void;
 }) {
+  const more = startTemplates.filter((one) => !templates.some(({ name }) => name === one.name));
   return (
     <>
       <h2 className="cs-title-2">Vorlagen</h2>
@@ -67,6 +71,24 @@ export function TemplateList({
           </button>
         )}
       </div>
+      {more.length > 0 && (
+        <div className="label-setting">
+          <h3 className="cs-field__label">Fertige Vorlagen</h3>
+          <div className="label-sizes">
+            {more.map((template) => (
+              <button
+                key={template.id}
+                type="button"
+                className="cs-button cs-button--secondary"
+                onClick={() => onAdd(template)}
+              >
+                <Plus className="cs-icon" aria-hidden />
+                {template.name}, {measures(template)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }
