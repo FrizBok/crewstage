@@ -1,10 +1,6 @@
 import { type Browser, devices, expect, type Page, test } from '@playwright/test';
 
 const password = 'Traverse und Käse 42';
-const png = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -76,13 +72,38 @@ test('der Chef trägt Firmendaten und Logo ein', async () => {
     buffer: Buffer.from('kein Bild'),
   });
   await expect(chef.getByText('Nimm ein Bild als PNG, JPG oder WebP.')).toBeVisible();
-  await chef
-    .getByLabel('Logo wählen')
-    .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
-  const logo = chef.getByRole('img', { name: 'Aktuelles Logo' });
-  await expect(logo).toBeVisible();
-  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  for (const [width, height] of [
+    [900, 900],
+    [1600, 300],
+    [300, 1600],
+  ] as const) {
+    await chef.getByLabel('Logo wählen').setInputFiles({
+      name: 'logo.png',
+      mimeType: 'image/png',
+      buffer: await image(width, height),
+    });
+    const logo = chef.getByRole('img', { name: 'Aktuelles Logo' });
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(width);
+    const overflow = await logo.evaluate((img) => {
+      const [inner, outer] = [img, img.parentElement!].map((e) => e.getBoundingClientRect());
+      return Math.max(inner!.bottom - outer!.bottom, inner!.right - outer!.right);
+    });
+    expect(overflow, `Logo ${width} x ${height} bleibt im Rahmen`).toBeLessThanOrEqual(0);
+  }
 });
+
+function image(width: number, height: number): Promise<Buffer> {
+  return chef
+    .evaluate(
+      ([w, h]) => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+        canvas.getContext('2d')!.fillRect(0, 0, w!, h!);
+        return canvas.toDataURL('image/png').split(',')[1]!;
+      },
+      [width, height],
+    )
+    .then((data) => Buffer.from(data, 'base64'));
+}
 
 test('der Chef lädt jemanden ein, der am Handy beitritt', async () => {
   await chef.goto('/einstellungen/nutzer');
