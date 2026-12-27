@@ -14,7 +14,9 @@ url=http://localhost:$HTTP_PORT
 cleanup() {
   status=$?
   [ "$status" -eq 0 ] || docker compose logs --tail 40
-  docker compose --profile backup down --volumes --timeout 2 >/dev/null 2>&1
+  docker rm -f crewstage-smoke-other >/dev/null 2>&1
+  docker compose --profile backup --profile caddy down --volumes --timeout 2 >/dev/null 2>&1
+  docker network rm crewstage-smoke-proxy >/dev/null 2>&1
   docker volume rm -f crewstage-smoke-repository >/dev/null 2>&1
   exit "$status"
 }
@@ -99,3 +101,14 @@ docker compose down --timeout 5
 docker compose up -d --wait
 [ "$accounts" -gt 0 ] && [ "$(query 'select count(*) from auth.accounts')" = "$accounts" ] || fail "Daten nach dem Neustart verloren"
 echo "ok: Daten überstehen den Neustart"
+
+# Dasselbe hinter einem fremden Proxy in Docker. Ein Container namens "db" in dessen Netz darf nicht stören.
+docker compose stop --timeout 5 web
+docker compose rm -f web
+docker network create crewstage-smoke-proxy >/dev/null
+docker run -d --name crewstage-smoke-other --network crewstage-smoke-proxy --network-alias db nginx:alpine >/dev/null
+export COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml}:compose.npm.yaml" PROXY_NETWORK=crewstage-smoke-proxy
+docker compose up -d --wait
+[ -z "$(docker compose ps -q web)" ] || fail "Der eigene Webserver läuft trotz Proxy"
+docker exec crewstage-smoke-other wget -q -O - http://crewstage:3000/api/health >/dev/null || fail "Für den Proxy nicht erreichbar"
+echo "ok: läuft hinter einem fremden Proxy"

@@ -36,6 +36,25 @@ HTTP_PORT=80
 HTTPS_PORT=443
 ```
 
+### Hinter Nginx Proxy Manager
+
+Belegt schon ein Proxy die Ports 80 und 443, bleibt der mitgelieferte Webserver aus, und der Proxy holt das Zertifikat. Dafür kommen diese Zeilen in die `.env`:
+
+```sh
+SITE_ADDRESS=crewstage.example.com
+COMPOSE_FILE=compose.yaml:compose.npm.yaml
+PROXY_NETWORK=npm_default   # Docker-Netz des Proxys, siehe: docker network ls
+```
+
+Im Proxy Manager einen Proxy Host für die Domain anlegen: Schema `http`, Ziel `crewstage`, Port `3000`, mit SSL-Zertifikat und „Force SSL“. Ein anderer Proxy muss `Host`, `X-Forwarded-For` und `X-Forwarded-Proto` weitergeben und Uploads bis 20 MB zulassen.
+
+### Neue Fassung einspielen
+
+```sh
+git pull
+docker compose up --build -d --wait
+```
+
 Auf einem echten Server ist das noch nicht erprobt, und eine Überwachung fehlt noch. Bis dahin gehören keine echten Daten hinein.
 
 ### Sicherung
