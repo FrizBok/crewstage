@@ -2,7 +2,7 @@
 
 Verwaltungssoftware für Veranstaltungstechnik: Lager, Fuhrpark, Personal, Stunden, Werkstattaufträge und Angebote.
 
-Stand: Phase 1, Fundament. Man kann sich anmelden, Leute einladen, Firmendaten mit Logo pflegen, den E-Mail-Versand einrichten und das Änderungsprotokoll lesen. Lager, Aufträge und alles Weitere folgen. Der Plan steht in [docs/plaene/phase-1-fundament.md](docs/plaene/phase-1-fundament.md).
+Stand: Phase 2, Lager. Man kann sich anmelden, Leute einladen, Firmendaten mit Logo pflegen, den E-Mail-Versand einrichten und das Änderungsprotokoll lesen. Im Lager lassen sich Material, Einzelgeräte und Cases erfassen, Etiketten mit QR-Code drucken und am Handy scannen. Aufträge und alles Weitere folgen. Die Pläne stehen in [docs/plaene](docs/plaene).
 
 ## Starten
 

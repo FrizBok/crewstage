@@ -28,8 +28,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <section className="app-section">
         <h2 className="cs-title-2">Protokoll</h2>
         <form className="app-filter-dates" action="/einstellungen/protokoll">
-          <DateField name="von" label="Von" defaultValue={from} max={today} />
-          <DateField name="bis" label="Bis" defaultValue={to} max={today} />
+          <DateField required name="von" label="Von" defaultValue={from} max={today} />
+          <DateField required name="bis" label="Bis" defaultValue={to} max={today} />
           <button className="cs-button cs-button--secondary" type="submit">
             Anzeigen
           </button>

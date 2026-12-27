@@ -1,6 +1,6 @@
-import { and, desc, inArray, lt, sql } from 'drizzle-orm';
-import { auditLog, users } from '../db/schema.ts';
-import type { createWithTenant, TenantContext } from '../db/tenant.ts';
+import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
+import { auditLog } from '../db/schema.ts';
+import type { createWithTenant, TenantContext, TenantTransaction } from '../db/tenant.ts';
 
 export const auditPageSize = 50;
 export const timeZone = 'Europe/Berlin';
@@ -15,7 +15,7 @@ export interface AuditEntry {
   actor: string | null;
   table: string;
   action: 'insert' | 'update' | 'delete';
-  /** Name der betroffenen Person, sofern es um einen Nutzer geht. */
+  /** Name des betroffenen Nutzers, Materials, Geräts und so weiter, solange es ihn gibt. */
   subject: string | null;
   oldValues: Record<string, unknown>;
   newValues: Record<string, unknown>;
@@ -52,31 +52,107 @@ export function createAuditService({
         .orderBy(desc(auditLog.id))
         .limit(auditPageSize + 1);
 
-      const page = rows.slice(0, auditPageSize);
-      const names = await userNames(page.flatMap((row) => [row.actorUserId, row.rowId]));
-      const entries: AuditEntry[] = page.map((row) => ({
-        id: row.id,
-        at: row.at,
-        actor: names.get(row.actorUserId ?? '') ?? null,
-        table: row.tableName,
-        action: row.action,
-        subject: row.tableName === 'users' ? (names.get(row.rowId) ?? null) : null,
-        oldValues: row.oldValues ?? {},
-        newValues: row.newValues ?? {},
-      }));
+      const entries = await describe(tx, rows.slice(0, auditPageSize));
       return { entries, hasMore: rows.length > auditPageSize };
-
-      async function userNames(ids: (string | null)[]) {
-        const wanted = [...new Set(ids.filter((id) => id !== null))];
-        if (wanted.length === 0) return new Map<string, string>();
-        const found = await tx
-          .select({ id: users.id, name: users.name })
-          .from(users)
-          .where(inArray(users.id, wanted));
-        return new Map(found.map((user) => [user.id, user.name]));
-      }
     });
   }
 
-  return { list };
+  /**
+   * Verlauf eines einzelnen Eintrags, das Neueste zuerst. Anders als das Protokoll sehen ihn auch
+   * andere Rollen, deshalb bleiben die Spalten weg, die der Leser nicht sehen darf.
+   */
+  async function history(
+    tenant: TenantContext,
+    table: string,
+    id: string,
+    hiddenColumns: string[],
+  ): Promise<AuditEntry[]> {
+    return withTenant(tenant, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.tableName, table),
+            eq(auditLog.rowId, id),
+            // Einträge, die nur Verborgenes ändern, würden sonst als leere Zeilen auftauchen.
+            sql`(${auditLog.action} <> 'update' or exists (
+              select from jsonb_object_keys(${auditLog.newValues}) as key
+               where ${hiddenColumns.length ? notInArray(sql`key`, hiddenColumns) : sql`true`}))`,
+          ),
+        )
+        .orderBy(desc(auditLog.id))
+        .limit(auditPageSize);
+      const withoutHidden = (values: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(values).filter(([key]) => !hiddenColumns.includes(key)));
+      return (await describe(tx, rows)).map((entry) => ({
+        ...entry,
+        oldValues: withoutHidden(entry.oldValues),
+        newValues: withoutHidden(entry.newValues),
+      }));
+    });
+  }
+
+  return { list, history };
+}
+
+/** Spalten, die auf einen anderen Eintrag zeigen. Im Protokoll steht dort dessen Name. */
+const references = ['category_id', 'location_id', 'parent_id', 'article_id', 'case_id'];
+
+/** Setzt Namen ein, wo im Protokoll nur Kennungen stehen. */
+async function describe(
+  tx: TenantTransaction,
+  rows: (typeof auditLog.$inferSelect)[],
+): Promise<AuditEntry[]> {
+  const referenced = (values: Record<string, unknown> | null) =>
+    references.map((column) => values?.[column]).filter((id) => typeof id === 'string');
+  const names = await namesOf(
+    tx,
+    rows
+      .flatMap((row) => [
+        row.actorUserId ?? [],
+        row.rowId,
+        ...referenced(row.oldValues),
+        ...referenced(row.newValues),
+      ])
+      .flat(),
+  );
+  const withNames = (values: Record<string, unknown> | null) =>
+    Object.fromEntries(
+      Object.entries(values ?? {}).map(([column, value]) => [
+        column,
+        typeof value === 'string' && references.includes(column)
+          ? (names.get(value) ?? 'inzwischen gelöscht')
+          : value,
+      ]),
+    );
+  return rows.map((row) => ({
+    id: row.id,
+    at: row.at,
+    actor: names.get(row.actorUserId ?? '') ?? null,
+    table: row.tableName,
+    action: row.action,
+    subject: names.get(row.rowId) ?? null,
+    oldValues: withNames(row.oldValues),
+    newValues: withNames(row.newValues),
+  }));
+}
+
+/** Neue Tabellen mit einem Namen hier ergänzen. */
+async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return new Map();
+  const { rows } = await tx.execute<{ id: string; name: string }>(sql`
+    select id, name from (
+      select id, name from users
+      union all select id, name from categories
+      union all select id, name from locations
+      union all select id, name from articles
+      union all select id, name from cases
+      union all select d.id, a.name || ', Nr. ' || d.inventory_number
+        from devices d join articles a on a.id = d.article_id
+      union all select i.id, a.name || ' in ' || c.name
+        from case_items i join articles a on a.id = i.article_id join cases c on c.id = i.case_id
+    ) as named where id in ${wanted}`);
+  return new Map(rows.map((row) => [row.id, row.name]));
 }

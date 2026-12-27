@@ -3,16 +3,19 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgSchema,
   pgTable,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -138,6 +141,229 @@ export const auditLog = pgTable(
   },
   (t) => [index().on(t.companyId, t.tableName, t.rowId, t.at)],
 );
+
+/* Lager, siehe docs/plaene/phase-2-lager.md */
+
+const companyId = () =>
+  uuid()
+    .notNull()
+    .references(() => companies.id);
+
+/** Steht im QR-Code des Etiketts. Zufällig, damit sich Kennungen nicht erraten lassen. */
+const code = () => text().notNull();
+
+export const categories = pgTable(
+  'categories',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('categories_company_id_id_unique').on(t.companyId, t.id),
+    uniqueIndex('categories_name_unique').on(t.companyId, sql`lower(${t.name})`),
+  ],
+);
+
+export const locations = pgTable(
+  'locations',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    parentId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('locations_company_id_id_unique').on(t.companyId, t.id),
+    foreignKey({
+      name: 'locations_parent_fk',
+      columns: [t.companyId, t.parentId],
+      foreignColumns: [t.companyId, t.id],
+    }),
+    // Ohne übergeordneten Ort zählt die Firma als solcher, sonst wären zwei „Halle 1“ möglich.
+    uniqueIndex('locations_name_unique').on(
+      t.companyId,
+      sql`coalesce(${t.parentId}, ${t.companyId})`,
+      sql`lower(${t.name})`,
+    ),
+  ],
+);
+
+/** device: jedes Stück einzeln in devices. quantity: nur eine Stückzahl. */
+export const articleKind = pgEnum('article_kind', ['device', 'quantity']);
+
+/** Mietpreis über mehrere Tage: Tagespreis mal Tage oder nach der Staffel der Firma. */
+export const pricing = pgEnum('pricing', ['daily', 'scale']);
+
+export const articles = pgTable(
+  'articles',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    note: text().notNull().default(''),
+    kind: articleKind().notNull(),
+    categoryId: uuid().notNull(),
+    locationId: uuid(),
+    /** Nur bei Mengen. Bei Einzelgeräten zählen die Geräte. */
+    quantity: integer().notNull().default(0),
+    minStock: integer(),
+    /** Netto. Leer heißt: noch kein Preis. */
+    dailyPriceCents: integer(),
+    pricing: pricing().notNull().default('daily'),
+    photoFileId: uuid(),
+    code: code(),
+    /** Ausgelistetes Material verschwindet aus den Listen, bleibt aber für alte Aufträge erhalten. */
+    active: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    unique('articles_company_id_id_unique').on(t.companyId, t.id),
+    unique('articles_code_unique').on(t.companyId, t.code),
+    uniqueIndex('articles_name_unique').on(t.companyId, sql`lower(${t.name})`),
+    foreignKey({
+      name: 'articles_category_fk',
+      columns: [t.companyId, t.categoryId],
+      foreignColumns: [categories.companyId, categories.id],
+    }),
+    foreignKey({
+      name: 'articles_location_fk',
+      columns: [t.companyId, t.locationId],
+      foreignColumns: [locations.companyId, locations.id],
+    }),
+    foreignKey({
+      name: 'articles_photo_fk',
+      columns: [t.companyId, t.photoFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    check(
+      'articles_quantity',
+      sql`${t.quantity} >= 0 and (${t.kind} = 'quantity' or ${t.quantity} = 0)`,
+    ),
+    check('articles_min_stock', sql`${t.minStock} is null or ${t.minStock} > 0`),
+    check('articles_daily_price', sql`${t.dailyPriceCents} is null or ${t.dailyPriceCents} >= 0`),
+  ],
+);
+
+export const cases = pgTable(
+  'cases',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    note: text().notNull().default(''),
+    locationId: uuid(),
+    code: code(),
+    labelPrinted: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    unique('cases_company_id_id_unique').on(t.companyId, t.id),
+    unique('cases_code_unique').on(t.companyId, t.code),
+    uniqueIndex('cases_name_unique').on(t.companyId, sql`lower(${t.name})`),
+    foreignKey({
+      name: 'cases_location_fk',
+      columns: [t.companyId, t.locationId],
+      foreignColumns: [locations.companyId, locations.id],
+    }),
+  ],
+);
+
+export const deviceCondition = pgEnum('device_condition', ['ok', 'defective', 'retired']);
+
+export const devices = pgTable(
+  'devices',
+  {
+    id: id(),
+    companyId: companyId(),
+    articleId: uuid().notNull(),
+    /** Fortlaufend je Firma, steht lesbar auf dem Etikett. */
+    inventoryNumber: integer().notNull(),
+    serialNumber: text().notNull().default(''),
+    condition: deviceCondition().notNull().default('ok'),
+    /** Leer heißt: dort, wo das Material liegt. Steckt das Gerät in einem Case, gilt dessen Ort. */
+    locationId: uuid(),
+    caseId: uuid(),
+    purchasedOn: date(),
+    purchaseValueCents: integer(),
+    note: text().notNull().default(''),
+    code: code(),
+    labelPrinted: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    unique('devices_company_id_id_unique').on(t.companyId, t.id),
+    unique('devices_code_unique').on(t.companyId, t.code),
+    unique('devices_inventory_number_unique').on(t.companyId, t.inventoryNumber),
+    uniqueIndex('devices_serial_number_unique')
+      .on(t.companyId, t.articleId, sql`lower(${t.serialNumber})`)
+      .where(sql`${t.serialNumber} <> ''`),
+    index().on(t.companyId, t.caseId),
+    foreignKey({
+      name: 'devices_article_fk',
+      columns: [t.companyId, t.articleId],
+      foreignColumns: [articles.companyId, articles.id],
+    }),
+    foreignKey({
+      name: 'devices_location_fk',
+      columns: [t.companyId, t.locationId],
+      foreignColumns: [locations.companyId, locations.id],
+    }),
+    foreignKey({
+      name: 'devices_case_fk',
+      columns: [t.companyId, t.caseId],
+      foreignColumns: [cases.companyId, cases.id],
+    }),
+    check(
+      'devices_purchase_value',
+      sql`${t.purchaseValueCents} is null or ${t.purchaseValueCents} >= 0`,
+    ),
+    check('devices_retired_without_case', sql`${t.condition} <> 'retired' or ${t.caseId} is null`),
+  ],
+);
+
+/** Mengenartikel in einem Case. Einzelgeräte verweisen selbst auf ihr Case. */
+export const caseItems = pgTable(
+  'case_items',
+  {
+    id: id(),
+    companyId: companyId(),
+    caseId: uuid().notNull(),
+    articleId: uuid().notNull(),
+    quantity: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('case_items_article_unique').on(t.companyId, t.caseId, t.articleId),
+    index().on(t.companyId, t.articleId),
+    foreignKey({
+      name: 'case_items_case_fk',
+      columns: [t.companyId, t.caseId],
+      foreignColumns: [cases.companyId, cases.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'case_items_article_fk',
+      columns: [t.companyId, t.articleId],
+      foreignColumns: [articles.companyId, articles.id],
+    }),
+    check('case_items_quantity', sql`${t.quantity} > 0`),
+  ],
+);
+
+/** Mietstaffel einer Firma, höchstens eine. Fehlt sie, gilt der Vorschlag aus stock/pricing.ts. */
+export const priceScales = pgTable('price_scales', {
+  id: id(),
+  companyId: companyId().unique(),
+  /** Stelle 1: Faktor für einen Miettag, Stelle 2: für zwei Miettage und so weiter. */
+  factors: numeric({ precision: 6, scale: 2, mode: 'number' }).array().notNull(),
+  /** Kommt für jeden Tag hinzu, der über die Liste hinausgeht. */
+  extraDayFactor: numeric({ precision: 6, scale: 2, mode: 'number' }).notNull(),
+  ...timestamps,
+});
 
 /*
  * Schema "auth": alles, was keiner Firma gehört, also die Anmeldung und der Versand von CrewStage

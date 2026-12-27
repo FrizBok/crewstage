@@ -6,11 +6,14 @@ import { type Area, Navigation } from './navigation.tsx';
 export function Shell({
   main,
   personal,
+  tabs = [...main, ...personal],
   label,
   children,
 }: {
   main: Area[];
   personal: Area[];
+  /** Leiste am Handy, falls sie vom Menü am PC abweicht. */
+  tabs?: Area[];
   /** Steht unter dem Logo, wenn man sich nicht in einer Firma befindet. */
   label?: string;
   children: ReactNode;
@@ -32,7 +35,7 @@ export function Shell({
         <div className="app-topbar">{brand}</div>
         <div className="app-main">{children}</div>
       </main>
-      <Navigation className="cs-tabbar" label="Hauptmenü" items={[...main, ...personal]} />
+      <Navigation className="cs-tabbar" label="Hauptmenü" items={tabs} />
     </div>
   );
 }

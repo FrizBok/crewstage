@@ -1,0 +1,312 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, devices, expect, type Page, test } from '@playwright/test';
+
+/* Setzt auf first-day.spec.ts auf: Firma, Chef und der Techniker Jo sind schon da. */
+
+const password = 'Traverse und Käse 42';
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+test.describe.configure({ mode: 'serial' });
+
+let chef: Page;
+let technician: Page;
+
+async function login(page: Page, email: string) {
+  await page.goto('/anmelden');
+  await page.getByLabel('E-Mail').fill(email);
+  await page.getByLabel('Passwort', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible();
+}
+
+test.beforeAll(async ({ browser }) => {
+  chef = await browser.newPage();
+  await login(chef, process.env.E2E_EMAIL!);
+  const { viewport, userAgent, isMobile, hasTouch } = devices['Pixel 7'];
+  const phone = await browser.newContext({ viewport, userAgent, isMobile, hasTouch });
+  technician = await phone.newPage();
+  await login(technician, 'jo@example.com');
+});
+
+test('ohne Anmeldung ist das Lager zu', async ({ page }) => {
+  for (const path of ['/lager', '/lager/neu', '/scannen', '/e/0123456789', '/mehr']) {
+    await page.goto(path);
+    await expect(page).toHaveURL('/anmelden');
+  }
+  expect((await page.request.get('/api/foto/x')).status()).toBe(401);
+});
+
+test('Schnellerfassung legt mehrere Geräte mit Foto und neuem Lagerort an', async () => {
+  await chef.goto('/lager');
+  await chef.getByRole('link', { name: 'Material anlegen' }).click();
+  await chef.getByLabel('Foto aufnehmen').setInputFiles({
+    name: 'foto.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  await expect(chef.getByRole('img', { name: 'Gewähltes Foto' })).toBeVisible();
+  await chef.getByLabel('Bezeichnung').fill('Robe Spiider');
+  await chef.getByLabel('Gewerk').selectOption('Licht');
+  await chef.getByLabel('Lagerort').selectOption('Neuer Lagerort …');
+  await chef.getByLabel('Name des neuen Orts').fill('Halle 2');
+  await chef.getByLabel('Miete pro Tag').fill('viel');
+  await chef.getByLabel('Seriennummern').fill('RS-1\nRS-2\nRS-3');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+
+  // Nach einem Fehler steht alles noch da, auch das Foto.
+  await expect(chef.getByText('Trag den Betrag als Zahl ein')).toBeVisible();
+  await expect(chef.getByLabel('Bezeichnung')).toHaveValue('Robe Spiider');
+  await expect(chef.getByLabel('Name des neuen Orts')).toHaveValue('Halle 2');
+  await expect(chef.getByRole('img', { name: 'Gewähltes Foto' })).toBeVisible();
+  await chef.getByLabel('Miete pro Tag').fill('75,00');
+  await chef.getByLabel('Mehrere Tage').selectOption('Nach Staffel');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('Robe Spiider angelegt')).toBeVisible();
+  await expect(chef.getByText('3 Geräte.')).toBeVisible();
+});
+
+test('Gewerk und Lagerort bleiben für das nächste Teil stehen', async () => {
+  await expect(chef.getByLabel('Bezeichnung')).toHaveValue('');
+  await expect(chef.getByRole('img', { name: 'Gewähltes Foto' })).toHaveCount(0);
+  await expect(chef.getByLabel('Gewerk').locator('option:checked')).toHaveText('Licht');
+  await expect(chef.getByLabel('Lagerort').locator('option:checked')).toHaveText('Halle 2');
+
+  await chef.getByRole('radio', { name: /Als Menge/ }).check();
+  await chef.getByLabel('Bezeichnung').fill('CEE-Kabel 32 A, 25 m');
+  await chef.getByLabel('Gewerk').selectOption('Strom');
+  await chef.getByLabel('Mindestbestand').fill('50');
+  await chef.getByLabel('Stückzahl', { exact: true }).fill('40');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('CEE-Kabel 32 A, 25 m angelegt')).toBeVisible();
+  await expect(chef.getByRole('radio', { name: /Als Menge/ })).toBeChecked();
+
+  await chef.getByLabel('Bezeichnung').fill('cee-kabel 32 a, 25 m');
+  await chef.getByLabel('Stückzahl', { exact: true }).fill('1');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('Material mit dieser Bezeichnung gibt es schon.')).toBeVisible();
+});
+
+test('die Übersicht sucht beim Tippen, filtert und warnt', async () => {
+  await chef
+    .getByRole('link', { name: 'Fertig' })
+    .or(chef.getByRole('link', { name: 'Abbrechen' }))
+    .click();
+  await expect(chef.getByText('1 Artikel ist unter dem Mindestbestand')).toBeVisible();
+  const lamp = chef.getByRole('link', { name: /Robe Spiider/ });
+  const cable = chef.getByRole('link', { name: /CEE-Kabel/ });
+  await expect(lamp).toBeVisible();
+  await chef.getByLabel('Material suchen').pressSequentially('rs-2');
+  await expect(cable).toHaveCount(0);
+  await expect(lamp).toBeVisible();
+  await expect(chef).toHaveURL(/suche=rs-2/);
+  await chef.getByLabel('Material suchen').fill('');
+  await chef.getByRole('button', { name: 'Strom' }).click();
+  await expect(lamp).toHaveCount(0);
+  await expect(cable).toBeVisible();
+  await chef.getByRole('button', { name: 'Alles' }).click();
+  await expect(chef.getByRole('row', { name: /Robe Spiider.*Halle 2.*3.*75,00/ })).toBeVisible();
+});
+
+test('Zugang, Entnahme und Zählung ändern den Bestand', async () => {
+  await chef.getByRole('link', { name: /CEE-Kabel/ }).click();
+  const book = async (amount: string, button: string) => {
+    await chef.getByLabel('Stück', { exact: true }).fill(amount);
+    await chef.getByRole('button', { name: button }).click();
+  };
+  await book('20', 'Zugang');
+  await expect(chef.getByText('Zugang gebucht, jetzt 60 Stück')).toBeVisible();
+  await book('70', 'Entnahme');
+  await expect(chef.getByText('Es sind nur 60 Stück da.')).toBeVisible();
+  await book('55', 'Gezählt');
+  await expect(chef.getByText('Zählung übernommen, jetzt 55 Stück')).toBeVisible();
+  await expect(chef.getByText('Stückzahl: 60 → 55')).toBeVisible();
+});
+
+test('ein Gerät hat Zustand, Angaben und Verlauf', async () => {
+  await chef.goto('/lager');
+  await chef.getByRole('link', { name: /Robe Spiider/ }).click();
+  const photo = chef.getByRole('img', { name: 'Robe Spiider' });
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await expect(chef.getByText('150,00 € für 3 Tage')).toBeVisible();
+
+  await chef.getByRole('link', { name: /Nr\. 2/ }).click();
+  await expect(chef.getByRole('heading', { name: 'Robe Spiider, Nr. 2' })).toBeVisible();
+  await chef.getByRole('button', { name: 'Als defekt markieren' }).click();
+  await expect(chef.getByText('Zustand: Einsatzbereit → Defekt')).toBeVisible();
+  await chef.getByLabel('Kaufdatum').fill('2024-03-01');
+  await chef.getByLabel('Wert je Stück').fill('4.900,00');
+  await chef.getByRole('button', { name: 'Speichern' }).click();
+  await expect(chef.getByText('Kaufdatum: leer → 01.03.2024')).toBeVisible();
+  await expect(chef.getByText(/Anschaffungswert: leer → 4\.900,00/)).toBeVisible();
+});
+
+test('ein Case wird gepackt und nimmt nichts doppelt', async () => {
+  await chef.goto('/lager/cases');
+  await chef.getByRole('link', { name: 'Case anlegen' }).click();
+  await chef.getByLabel('Name', { exact: true }).fill('Lichtcase 1');
+  await chef.getByRole('button', { name: 'Case anlegen' }).click();
+  await expect(chef.getByRole('heading', { name: 'Lichtcase 1' })).toBeVisible();
+  const pack = async (text: string) => {
+    await chef.getByLabel('Inventarnummer oder Seriennummer').fill(text);
+    await chef.getByRole('button', { name: 'Einpacken' }).click();
+  };
+  await pack('1');
+  await expect(chef.getByText('Robe Spiider, Nr. 1 eingepackt')).toBeVisible();
+  await pack('rs-1');
+  await expect(chef.getByText('steckt schon in diesem Case')).toBeVisible();
+  await chef.getByLabel('Stück im Case').fill('56');
+  await chef.getByRole('button', { name: 'Menge eintragen' }).click();
+  await expect(chef.getByText('nur 55 Stück übrig')).toBeVisible();
+  await chef.getByLabel('Stück im Case').fill('5');
+  await chef.getByRole('button', { name: 'Menge eintragen' }).click();
+  await expect(chef.getByText('5 Stück', { exact: true })).toBeVisible();
+});
+
+test('Etiketten haben die richtige Größe, und die Kamera liest sie', async ({ baseURL }) => {
+  await chef.goto('/lager/etiketten');
+  await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 4' })).toBeVisible();
+  expect(await pdfPages()).toEqual(Array(4).fill([62, 29]));
+
+  await chef.getByLabel('Etiketten').selectOption('A4-Bogen, 24 Stück zu 70 × 37 mm');
+  await chef.getByLabel('Erstes freies Etikett').fill('22');
+  await chef.getByLabel('Erstes freies Etikett').blur();
+  await expect(chef).toHaveURL(/ab=22/);
+  await expect(chef.locator('.app-sheet')).toHaveCount(2);
+  expect(await pdfPages()).toEqual([
+    [210, 297],
+    [210, 297],
+  ]);
+
+  const film = await filmLabel('Nr. 3', baseURL!);
+  const browser = await chromium.launch({
+    args: [
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      `--use-file-for-fake-video-capture=${film}`,
+    ],
+  });
+  try {
+    const context = await browser.newContext({ baseURL });
+    await context.addCookies(await technician.context().cookies());
+    const phone = await context.newPage();
+    await phone.goto('/scannen');
+    await expect(phone.getByRole('heading', { name: 'Robe Spiider, Nr. 3' })).toBeVisible();
+  } finally {
+    await browser.close();
+  }
+
+  await chef.evaluate(() => {
+    window.print = () => {};
+  });
+  await chef.getByRole('button', { name: 'Drucken' }).click();
+  await chef.getByRole('button', { name: 'Ja, als gedruckt abhaken' }).click();
+  await expect(chef.getByText('Alle Geräte und Cases haben ihr Etikett.')).toBeVisible();
+});
+
+/** Kamerabild mit dem Etikett, leicht schräg gehalten. */
+async function filmLabel(text: string, baseURL: string) {
+  const context = await chef.context().browser()!.newContext({ baseURL, deviceScaleFactor: 4 });
+  await context.addCookies(await chef.context().cookies());
+  const page = await context.newPage();
+  await page.goto('/lager/etiketten');
+  const label = await page.locator('.app-label', { hasText: text }).screenshot();
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.setContent(
+    `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#666">
+      <img style="width:125px;rotate:7deg" src="data:image/png;base64,${label.toString('base64')}">`,
+  );
+  // Nicht in outputPath(): Der Testname hat ein „ß“, und damit findet Chromium die Datei nicht.
+  const film = join(test.info().project.outputDir, 'kamera.mjpeg');
+  await mkdir(test.info().project.outputDir, { recursive: true });
+  await writeFile(film, await page.screenshot({ type: 'jpeg', quality: 85 }));
+  await context.close();
+  return film;
+}
+
+/** Seitengrößen des Ausdrucks in ganzen Millimetern. */
+async function pdfPages(): Promise<[number, number][]> {
+  const pdf = (await chef.pdf({ preferCSSPageSize: true })).toString('latin1');
+  return [...pdf.matchAll(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/g)].map(([, w, h]) => [
+    Math.round((Number(w) * 25.4) / 72),
+    Math.round((Number(h) * 25.4) / 72),
+  ]);
+}
+
+test('der Techniker findet Material am Handy, sieht aber keine Preise und ändert nichts', async () => {
+  await technician.getByRole('link', { name: 'Scannen' }).click();
+  await technician.getByLabel('Oder Nummer eintippen').fill('gibt es nicht');
+  await technician.getByRole('button', { name: 'Suchen' }).click();
+  await expect(technician.getByText('Dazu gibt es in eurem Lager nichts.')).toBeVisible();
+  await technician.getByLabel('Oder Nummer eintippen').fill('RS-2');
+  await technician.getByRole('button', { name: 'Suchen' }).click();
+  await expect(technician.getByRole('heading', { name: 'Robe Spiider, Nr. 2' })).toBeVisible();
+  await expect(technician.getByText('Halle 2')).toBeVisible();
+  await expect(technician.getByText('Zustand: Einsatzbereit → Defekt')).toBeVisible();
+  await expect(technician.getByText(/Anschaffungswert|4\.900/)).toHaveCount(0);
+  await expect(technician.getByRole('button')).toHaveCount(0);
+  const device = technician.url();
+
+  await technician.getByRole('link', { name: 'Robe Spiider' }).first().click();
+  await expect(technician.getByRole('heading', { name: 'Robe Spiider' })).toBeVisible();
+  await expect(technician.getByText(/75,00|Miete/)).toHaveCount(0);
+  for (const path of ['neu', 'etiketten', 'orte', 'gewerke', 'staffel', 'cases/neu']) {
+    await technician.goto(`/lager/${path}`);
+    await expect(
+      technician.getByRole('heading', { name: 'Diese Seite gibt es nicht' }),
+    ).toBeVisible();
+  }
+  await technician.goto(`${device}x`);
+  await expect(
+    technician.getByRole('heading', { name: 'Diese Seite gibt es nicht' }),
+  ).toBeVisible();
+});
+
+test('die Mietstaffel lässt sich ändern und wirkt auf den Preis', async () => {
+  await chef.goto('/lager/staffel');
+  await expect(chef.getByText('Das ist ein Vorschlag.')).toBeVisible();
+  await chef.getByLabel('3 Tage').fill('1,2');
+  await chef.getByRole('button', { name: 'Staffel speichern' }).click();
+  await expect(chef.getByText('Mehr Tage dürfen nicht billiger sein')).toBeVisible();
+  await chef.getByLabel('3 Tage').fill('1,8');
+  await chef.getByRole('button', { name: 'Staffel speichern' }).click();
+  await expect(chef.getByText('Gespeichert')).toBeVisible();
+  await chef.goto('/lager?suche=spiider');
+  await chef.getByRole('link', { name: /Robe Spiider/ }).click();
+  await expect(chef.getByText('135,00 € für 3 Tage')).toBeVisible();
+});
+
+test('keine Seite im Lager lässt sich am Handy seitlich verschieben', async ({ browser }) => {
+  await chef.goto('/lager');
+  const article = await chef.getByRole('link', { name: /Robe Spiider/ }).getAttribute('href');
+  await chef.goto(article!);
+  const device = await chef.getByRole('link', { name: /Nr\. 1/ }).getAttribute('href');
+  await chef.goto('/lager/cases');
+  const packed = await chef.getByRole('link', { name: /Lichtcase/ }).getAttribute('href');
+
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+  await context.addCookies(await chef.context().cookies());
+  const page = await context.newPage();
+  for (const path of ['/lager', '/lager/neu', '/lager/cases', '/lager/cases/neu', '/lager/orte']
+    .concat(['/lager/gewerke', '/lager/staffel', '/lager/etiketten?format=bogen', '/scannen'])
+    .concat([article!, `${article}/bearbeiten`, `${article}/geraete`, device!, packed!, '/mehr'])
+    .concat([`/lager/etiketten?format=bogen&geraete=${article!.split('/').at(-1)}`])) {
+    await page.goto(path);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect([path, overflow]).toEqual([path, 0]);
+  }
+  // Der Betreiber mit eigener Firma hat mehr Bereiche, als in die Leiste passen.
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Mehr' }).click();
+  await expect(page.getByRole('link', { name: 'Einstellungen' })).toBeVisible();
+
+  await page.goto(`${article}/geraete`);
+  const date = await page.getByLabel('Kaufdatum').boundingBox();
+  expect(date!.height).toBe(44);
+  await context.close();
+});

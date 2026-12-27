@@ -12,7 +12,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   return (
     <>
       <h1 className="cs-title-1">Einstellungen</h1>
-      {items.length > 1 && <Tabs items={items} />}
+      {items.length > 1 && <Tabs label="Einstellungen" items={items} />}
       {children}
     </>
   );

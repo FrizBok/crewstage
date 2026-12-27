@@ -2,13 +2,19 @@ import type { userRole } from '../db/schema.ts';
 
 export type Role = (typeof userRole.enumValues)[number];
 
-/** Rechte von Phase 1. Jedes Modul ergänzt hier seine eigenen. */
+/** Jedes Modul ergänzt hier seine eigenen Rechte. */
 const permissions = {
   'company:update': ['chef'],
   'mail:manage': ['chef'],
   'users:read': ['chef', 'buero'],
   'users:manage': ['chef'],
   'audit:read': ['chef'],
+  'stock:read': ['chef', 'buero', 'lager', 'techniker'],
+  'stock:manage': ['chef', 'lager'],
+  /** Mietpreise sehen und ändern. */
+  'prices:manage': ['chef', 'buero'],
+  /** Anschaffungswerte sehen und ändern. */
+  'purchase:manage': ['chef'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof permissions;
