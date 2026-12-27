@@ -1,6 +1,6 @@
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
+import { ImageUp, TriangleAlert } from 'lucide-react';
 import { useActionState, useState } from 'react';
 import { TextField } from '../../../../components/fields.tsx';
 import { DoneMessage, SubmitButton } from '../../../../components/form.tsx';
@@ -82,23 +82,24 @@ export function LogoForm({ logoUrl }: { logoUrl: string | null }) {
       )}
       <form className="app-form" action={action}>
         <div className="cs-field">
-          <label className="cs-field__label" htmlFor="logo">
+          <label className="cs-button cs-button--secondary app-file">
+            <ImageUp className="cs-icon" aria-hidden />
             {logoUrl ? 'Anderes Logo wählen' : 'Logo wählen'}
+            <input
+              className="app-visually-hidden"
+              name="logo"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'logo-error' : 'logo-hint'}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                const isTooLarge = (file?.size ?? 0) > maxMegabytes * 1024 * 1024;
+                setTooLarge(isTooLarge);
+                if (file && !isTooLarge) event.target.form?.requestSubmit();
+              }}
+            />
           </label>
-          <input
-            id="logo"
-            name="logo"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'logo-error' : 'logo-hint'}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              const isTooLarge = (file?.size ?? 0) > maxMegabytes * 1024 * 1024;
-              setTooLarge(isTooLarge);
-              if (file && !isTooLarge) event.target.form?.requestSubmit();
-            }}
-          />
           {error ? (
             <span className="cs-field__error" id="logo-error">
               <TriangleAlert className="cs-icon" aria-hidden />
