@@ -8,15 +8,17 @@
 
 ## Begriffe und Tabellen
 
-| In der Oberfläche | Tabelle        | Inhalt                                                                                             |
-| ----------------- | -------------- | -------------------------------------------------------------------------------------------------- |
-| Material          | `articles`     | Bezeichnung, Gewerk, Art (Einzelgeräte oder Menge), Lagerort, Mietpreis, Mindestbestand            |
-| Gerät             | `devices`      | Ein einzelnes Stück: Geräte-ID, Inventarnummer, Seriennummer, Zustand, Kaufdatum, Anschaffungswert |
-| Case              | `cases`        | Behälter mit festem Inhalt, auch für Sets und Zubehör                                              |
-| Menge im Case     | `case_items`   | Stückzahl eines Mengenartikels in einem Case. Geräte verweisen selbst auf ihr Case                 |
-| Lagerort          | `locations`    | Halle, Regal, Fach; ein Ort kann in einem anderen liegen                                           |
-| Gewerk            | `categories`   | Ton, Licht, Video, Bühne, Strom als Start, je Firma änderbar                                       |
-| Mietstaffel       | `price_scales` | Eine Zeile je Firma: Faktor je Zahl der Miettage, dazu der Faktor für jeden weiteren Tag           |
+| In der Oberfläche | Tabelle           | Inhalt                                                                                             |
+| ----------------- | ----------------- | -------------------------------------------------------------------------------------------------- |
+| Material          | `articles`        | Bezeichnung, Gewerk, Art (Einzelgeräte oder Menge), Lagerort, Mietpreis, Mindestbestand            |
+| Gerät             | `devices`         | Ein einzelnes Stück: Geräte-ID, Inventarnummer, Seriennummer, Zustand, Kaufdatum, Anschaffungswert |
+| Case              | `cases`           | Behälter mit festem Inhalt, auch für Sets und Zubehör                                              |
+| Menge im Case     | `case_items`      | Stückzahl eines Mengenartikels in einem Case. Geräte verweisen selbst auf ihr Case                 |
+| Lagerort          | `locations`       | Halle, Regal, Fach; ein Ort kann in einem anderen liegen                                           |
+| Gewerk            | `categories`      | Ton, Licht, Video, Bühne, Strom als Start, je Firma änderbar                                       |
+| Etiketten-Vorlage | `label_templates` | Größe, Drucker und Bausteine eines Etiketts, eine davon ist der Standard                           |
+| Etikettengröße    | `label_sizes`     | Eigene Größe zum Auswählen in den Vorlagen                                                         |
+| Mietstaffel       | `price_scales`    | Eine Zeile je Firma: Faktor je Zahl der Miettage, dazu der Faktor für jeden weiteren Tag           |
 
 ## Regeln
 
@@ -29,6 +31,7 @@
 7. **Mietpreis** ist netto pro Tag. Über mehrere Tage gilt je Material entweder Tagespreis mal Tage („Jeder Tag voll“) oder die Staffel der Firma.
 8. **QR-Code** enthält `<Adresse>/e/<Kennung>`. So öffnet auch die normale Handykamera das richtige Teil. Beim Scannen in CrewStage zählt nur die Kennung, alte Etiketten überstehen also einen Umzug auf eine andere Adresse. Geräte, Cases und Mengenartikel (für das Regal) haben je eine Kennung.
 9. **Geräte-ID** ist freiwillig und folgt dem Muster Firma, Gewerk, laufende Nummer: `ABC-TON-0001`. Vorhandene IDs lassen sich übernehmen, auch mit anderem Aufbau. Haben Firma und Gewerk ein Kürzel, vergibt CrewStage sie beim Anlegen selbst und zählt dabei je Gewerk von der höchsten weiter. Ohne ID gilt die Inventarnummer.
+10. **Etiketten-Vorlage.** Die Bausteine liegen in vier Bereichen (oben, links, rechts, unten) statt frei verschiebbar, damit ein langer Name nichts überdeckt. Text wird erst kleiner und dann gekürzt; was gar nicht passt, fehlt mit einer Meldung. Solange eine Firma nichts gespeichert hat, gelten die mitgelieferten Vorlagen aus `label-model.ts`. Beim Speichern gehen nur die geänderten Vorlagen an den Server, damit sich zwei Leute nicht gegenseitig überschreiben.
 
 ## Rechte
 
@@ -60,8 +63,9 @@ Preise und Werte entfernt schon der Dienst auf dem Server, nicht erst die Oberfl
 
 ### C Etiketten und Scan
 
-- [x] Etiketten für Etikettendrucker (62 × 29 mm) und A4-Bogen (70 × 37 mm, 24 Stück), auch ab einer bestimmten Stelle auf dem Bogen
-- [x] Etiketten mit 50 × 30 mm für kleine Thermodrucker mit 203 oder 300 dpi. CrewStage zeichnet sie Punkt für Punkt in der Auflösung des Druckers (`lager/etiketten/picture.ts`), damit jedes Feld des QR-Codes auf ganzen Druckpunkten sitzt. Dasselbe Bild gibt es als PNG für die App des Druckers
+- [x] Etiketten nach eigenen Vorlagen für Etikettendrucker mit 203 oder 300 dpi. CrewStage zeichnet sie Punkt für Punkt in der Auflösung des Druckers (`lager/etiketten/picture.ts`), damit jedes Feld des QR-Codes auf ganzen Druckpunkten sitzt. Dasselbe Bild gibt es als PNG für die App des Druckers
+- [x] A4-Bogen (70 × 37 mm, 24 Stück) mit festem Aufbau, auch ab einer bestimmten Stelle auf dem Bogen
+- [x] Editor für die Vorlagen (`lager/etiketten/vorlagen`): Bausteine hinzufügen, entfernen und umsortieren, eigene Etikettengrößen, mehrere Vorlagen mit einem Standard
 - [x] Scannen mit der Kamera, mit einem Handscanner am PC oder durch Eintippen der Nummer
 - [x] Cases per Scan packen
 - **Prüfung:** gedrucktes PDF hat die richtigen Maße, der QR-Code darauf ist lesbar und führt zum Gerät

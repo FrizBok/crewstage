@@ -1,25 +1,28 @@
 'use client';
 
 import { Check, ImageDown, Printer } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { SelectField, TextField } from '../../../../components/fields.tsx';
 import { markPrinted } from './actions.ts';
-import { type FormatName, formats } from './formats.ts';
-import { drawLabel, loadParts, type PictureLabel, type Sender } from './picture.ts';
+import type { LabelTemplate } from '../../../../server/stock/label-model.ts';
+import { measures, sheet, sheetFormat } from './formats.ts';
+import { dataOf, drawLabel, loadParts } from './picture.ts';
+import type { Pictures } from './pictures.tsx';
 
 export function PrintPanel({
   ids,
-  format,
+  templates,
   first,
   pictures,
 }: {
   /** Was nach dem Drucken als erledigt gilt. */
   ids: string[];
-  format: FormatName;
+  templates: LabelTemplate[];
   first: number;
-  /** Nur bei Formaten, die CrewStage selbst Punkt für Punkt zeichnet. */
-  pictures: { labels: PictureLabel[]; sender: Sender; dpi: number } | null;
+  /** null: Gedruckt wird auf einen A4-Bogen statt mit einer Vorlage. */
+  pictures: Pictures | null;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -35,20 +38,23 @@ export function PrintPanel({
     <>
       <div className="app-form">
         <SelectField
-          name="format"
-          label="Etiketten"
-          defaultValue={format}
-          options={Object.entries(formats).map(([value, { name }]) => ({ value, label: name }))}
-          onChange={(event) => show('format', event.target.value)}
+          name="vorlage"
+          label="Vorlage"
+          defaultValue={pictures?.template.id ?? sheetFormat}
+          options={[
+            ...templates.map((one) => ({ value: one.id, label: `${one.name}, ${measures(one)}` })),
+            { value: sheetFormat, label: sheet.name },
+          ]}
+          onChange={(event) => show('vorlage', event.target.value)}
         />
-        {format === 'bogen' && (
+        {!pictures && (
           <TextField
             key={first}
             name="ab"
             label="Erstes freies Etikett auf dem Bogen"
             type="number"
             min={1}
-            max={formats.bogen.perPage}
+            max={sheet.perPage}
             hint="Gezählt von links nach rechts. Bei einem neuen Bogen ist es die 1."
             defaultValue={first}
             onBlur={(event) => show('ab', event.target.value)}
@@ -83,11 +89,17 @@ export function PrintPanel({
             Als Bild
           </button>
         )}
+        <Link
+          className="cs-button cs-button--quiet"
+          href={`/lager/etiketten/vorlagen${pictures ? `?vorlage=${pictures.template.id}` : ''}`}
+        >
+          Vorlagen bearbeiten
+        </Link>
       </div>
       <p className="cs-small cs-muted">
         Stell im Druckfenster „Tatsächliche Größe“ oder 100 % ein, ohne Ränder.
         {pictures &&
-          ' Druckst du über die App des Druckers, nimm „Als Bild“ und füg das Bild dort auf einem Etikett von 50 × 30 mm ein.'}
+          ` Druckst du über die App des Druckers, nimm „Als Bild“ und füg das Bild dort auf einem Etikett von ${measures(pictures.template)} ein.`}
       </p>
       {wasPrinted && ids.length > 0 && (
         <div className="cs-notice" role="status">
@@ -112,20 +124,12 @@ export function PrintPanel({
   );
 }
 
-async function filesOf({
-  labels,
-  sender,
-  dpi,
-}: {
-  labels: PictureLabel[];
-  sender: Sender;
-  dpi: number;
-}): Promise<File[]> {
-  const logo = await loadParts(sender);
+async function filesOf({ labels, sender, template }: Pictures): Promise<File[]> {
+  const logo = await loadParts(sender.logoUrl);
   return Promise.all(
     labels.map(async (label) => {
       const canvas = document.createElement('canvas');
-      drawLabel(canvas, label, sender, logo, dpi);
+      drawLabel(canvas, template, dataOf(label, sender), logo);
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
       const name = `${label.tag || label.code} ${label.title}`.replace(/[^\p{L}\p{N}._-]+/gu, ' ');
       return new File([blob!], `${name.trim()}.png`, { type: 'image/png' });

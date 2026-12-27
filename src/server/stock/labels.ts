@@ -14,6 +14,7 @@ export interface Label {
   detail: string;
   /** Geräte-ID, falls das Gerät eine hat. */
   tag: string;
+  serial: string;
   code: string;
 }
 
@@ -36,6 +37,7 @@ export function createLabelService({ withTenant }: StockOptions) {
               description: articles.description,
               group: categories.name,
               tag: devices.tag,
+              serial: devices.serialNumber,
               inventoryNumber: devices.inventoryNumber,
               code: devices.code,
             })
@@ -63,6 +65,7 @@ export function createLabelService({ withTenant }: StockOptions) {
           ...row,
           type: 'case',
           tag: '',
+          serial: '',
           description: '',
           group: 'Case',
           detail: 'Case',
@@ -90,7 +93,7 @@ export function createLabelService({ withTenant }: StockOptions) {
               .from(articles)
               .innerJoin(categories, eq(categories.id, articles.categoryId))
               .where(and(eq(articles.id, selection.id), eq(articles.kind, 'quantity')))
-          ).map((row) => ({ ...row, tag: '', type: 'article', detail: 'Menge' }));
+          ).map((row) => ({ ...row, tag: '', serial: '', type: 'article', detail: 'Menge' }));
         default:
           return [
             ...(await caseLabels(and(eq(cases.labelPrinted, false), cases.active)!)),

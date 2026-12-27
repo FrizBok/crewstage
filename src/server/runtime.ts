@@ -12,6 +12,7 @@ import { createOrderService } from './orders/orders.ts';
 import { createArticleService } from './stock/articles.ts';
 import { createCaseService } from './stock/cases.ts';
 import { createDeviceService } from './stock/devices.ts';
+import { createLabelTemplateService } from './stock/label-templates.ts';
 import { createLabelService } from './stock/labels.ts';
 import { createLookupService } from './stock/lookup.ts';
 import { createCategoryService, createLocationService } from './stock/places.ts';
@@ -43,6 +44,7 @@ export const locations = createLocationService({ withTenant });
 export const categories = createCategoryService({ withTenant });
 export const priceScale = createScaleService({ withTenant });
 export const labels = createLabelService({ withTenant });
+export const labelTemplates = createLabelTemplateService({ withTenant });
 export const lookup = createLookupService({ withTenant });
 
 export const customers = createCustomerService({ withTenant });

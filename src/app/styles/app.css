@@ -801,6 +801,12 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
 }
 
 /* Etiketten: in Millimetern und immer hell, auf dem Bildschirm wie auf dem Papier */
+.app-print-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
 .app-sheets {
   /* Platz für den Rahmen der Etiketten, den das Scrollen sonst abschneidet. */
   padding: 1px;
@@ -822,14 +828,15 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   grid-template-columns: repeat(3, 70mm);
 }
 .app-sheet--picture {
-  width: 400px;
+  /* Quer bis 400 Pixel breit, hochkant bis 400 Pixel hoch */
+  width: min(400px, 400px * var(--label-width) / var(--label-height));
   max-width: 100%;
 }
 /* Ein Bildpunkt ist ein Druckpunkt, deshalb nicht weichzeichnen, außer verkleinert am Handy. */
 .app-label-picture {
   display: block;
   width: 100%;
-  aspect-ratio: 5 / 3;
+  aspect-ratio: var(--label-width) / var(--label-height);
 }
 @media (min-width: 440px) {
   .app-label-picture {
@@ -909,6 +916,7 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-main,
   .app-split,
   .app-split__column,
+  .app-print-area,
   .app-sheets {
     display: block;
     max-width: none;
@@ -925,8 +933,8 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
     image-rendering: pixelated;
   }
   .app-sheet--picture {
-    width: 50mm;
-    height: 30mm;
+    width: calc(var(--label-width) * 1mm);
+    height: calc(var(--label-height) * 1mm);
     max-width: none;
   }
   .app-sheet + .app-sheet {

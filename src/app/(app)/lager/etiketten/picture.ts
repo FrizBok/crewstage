@@ -1,10 +1,20 @@
 import encodeQR from 'qr';
+import {
+  type Block,
+  type BlockType,
+  kindOf,
+  type LabelTemplate,
+  type Place,
+} from '../../../../server/stock/label-model.ts';
 import type { Label } from '../../../../server/stock/labels.ts';
 import { logoInk, textInk } from './ink.ts';
 
 /*
- * Zeichnet ein Etikett von 50 × 30 mm Punkt für Punkt in der Auflösung des Druckers. So sitzt jedes
- * Feld des QR-Codes auf ganzen Druckpunkten, und Vorschau, Ausdruck und Bild sind genau gleich.
+ * Setzt ein Etikett aus Bausteinen und zeichnet es Punkt für Punkt in der Auflösung des Druckers. So
+ * sitzt jedes Feld des QR-Codes auf ganzen Druckpunkten, und Vorschau, Ausdruck und Bild sind gleich.
+ *
+ * „head“ und „foot“ sind Zeilen über die ganze Breite. Dazwischen liegen die Spalten „main“ (links)
+ * und „side“ (rechts, so breit wie ihr Inhalt). Alle Maße in Millimetern, Schriftgrößen in Punkt.
  */
 
 export interface Sender {
@@ -13,29 +23,85 @@ export interface Sender {
   logoUrl: string | null;
 }
 
-export interface PictureLabel extends Label {
-  /** Inhalt des QR-Codes. */
+/** Was auf den Bausteinen steht. Leeres lässt den Baustein weg. */
+export type LabelData = Record<Exclude<BlockType, 'logo' | 'code' | 'text' | 'line'>, string> & {
   url: string;
+  /** Ersetzt „GERÄTE-ID“, wo die Nummer etwas anderes ist. */
+  tagCaption?: string;
+};
+
+export function dataOf(label: Label & { url: string }, sender: Sender): LabelData {
+  const isDevice = label.type === 'device';
+  return {
+    company: sender.name,
+    phone: sender.phone,
+    group: label.group,
+    title: label.title,
+    description: label.description,
+    tag: isDevice ? label.detail : label.code,
+    tagCaption: label.tag ? undefined : isDevice ? 'GERÄT' : 'KENNUNG',
+    serial: label.serial,
+    url: label.url,
+  };
 }
 
-const width = 50;
-const height = 30;
-/** Bis hierhin druckt auch ein Druckkopf, der schmaler ist als das Etikett. */
-const margin = 2;
-/** Größe eines Felds im QR-Code. Darunter lesen ihn Handykameras nur noch mühsam. */
-const moduleSize = 0.5;
-/** So viele Felder Weiß verlangt die Norm rund um den Code. */
-const quietModules = 4;
+/** Wo ein Baustein auf dem Etikett liegt. */
+export interface Box {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-const pointsPerMm = 72 / 25.4;
+export interface Issue {
+  /** Mit „danger“ fehlt etwas auf dem Etikett oder der QR-Code ist nicht zu lesen. */
+  level: 'warning' | 'danger';
+  /** Baustein, um den es geht. */
+  id?: string;
+  text: string;
+  /** Was der Editor auf Knopfdruck ändern kann. */
+  fix?: { size: number } | 'add-code' | 'margin';
+}
+
+const mmPerInch = 25.4;
+const mmPerPoint = mmPerInch / 72;
+const smallestText = 5.5;
+const gaps = { row: 1.2, stack: 0.55, line: 0.9, area: 1.1 };
+const lineThickness = 0.25;
+/** Größe eines Felds im QR-Code: Ab 0,4 mm lesen ihn Handykameras sicher, unter 0,3 mm nicht mehr. */
+const goodCell = 0.4;
+const usableCell = 0.3;
+/** So viele Felder Weiß verlangt die Norm rund um den Code. */
+const quietCells = 4;
+
+/** Ein Baustein mit seiner Größe, bevor feststeht, wo er liegt. */
+interface Item {
+  block: Block;
+  width: number;
+  height: number;
+  text?: {
+    points: number;
+    lines: string[];
+    isCut: boolean;
+    caption: string;
+    captionHeight: number;
+  };
+  /** Größe eines Felds in Druckpunkten und ob der Platz die gewünschte Größe verhindert. */
+  code?: { cell: number; isLimited: boolean };
+  /** Abstand, den der QR-Code zu allem anderen braucht. */
+  quiet: number;
+}
+
+const isLine = (item: Item) => item.block.type === 'line';
 
 /** Alles, was vor dem ersten Zeichnen geladen sein muss. */
-export async function loadParts(sender: Sender): Promise<HTMLImageElement | null> {
+export async function loadParts(logoUrl: string | null): Promise<HTMLImageElement | null> {
   const fonts = [500, 700].map((weight) => document.fonts.load(`${weight} 20px "Funnel Sans"`));
   await Promise.all(fonts);
-  if (!sender.logoUrl) return null;
+  if (!logoUrl) return null;
   const logo = new Image();
-  logo.src = sender.logoUrl;
+  logo.src = logoUrl;
   // Ohne Logo ist das Etikett immer noch brauchbar.
   return logo.decode().then(
     () => logo,
@@ -45,12 +111,15 @@ export async function loadParts(sender: Sender): Promise<HTMLImageElement | null
 
 export function drawLabel(
   canvas: HTMLCanvasElement,
-  label: PictureLabel,
-  sender: Sender,
+  template: LabelTemplate,
+  data: LabelData,
   logo: HTMLImageElement | null,
-  dpi: number,
-): void {
-  const dots = (mm: number) => Math.round((mm * dpi) / 25.4);
+): { boxes: Box[]; issues: Issue[] } {
+  const { width, height, margin, dpi } = template;
+  const dots = (mm: number) => Math.round((mm * dpi) / mmPerInch);
+  const mm = (count: number) => (count * mmPerInch) / dpi;
+  /** So viele ganze Druckpunkte braucht ein Feld des QR-Codes mindestens. */
+  const cellDots = (size: number) => Math.ceil((size * dpi) / mmPerInch);
   canvas.width = dots(width);
   canvas.height = dots(height);
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -58,132 +127,352 @@ export function drawLabel(
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = '#000000';
 
-  const setFont = (points: number, weight: 500 | 700) => {
-    context.font = `${weight} ${(points / pointsPerMm / 25.4) * dpi}px "Funnel Sans", sans-serif`;
-  };
-  const widthOf = (text: string) => (context.measureText(text).width * 25.4) / dpi;
-  /** Größte Schrift, mit der der Text in so viele Zeilen passt. Reicht es nicht, endet er mit „…“. */
-  const fit = (text: string, max: number, sizes: number[], weight: 500 | 700, lines = 1) => {
-    for (const points of sizes) {
-      setFont(points, weight);
-      const wrapped = wrap(text, max, widthOf);
-      if (wrapped.length <= lines && wrapped.every((line) => widthOf(line) <= max)) {
-        return { points, lines: wrapped, isCut: false };
-      }
-    }
-    const wrapped = wrap(text, max, widthOf);
-    const kept = wrapped.slice(0, lines);
-    const rest = wrapped.slice(lines - 1).join(' ');
-    kept[lines - 1] = shorten(rest, max, widthOf);
-    return {
-      points: sizes.at(-1)!,
-      lines: kept.map((line) => shorten(line, max, widthOf)),
-      isCut: true,
-    };
-  };
-  const write = (text: string, x: number, baseline: number) =>
-    context.fillText(text, dots(x), dots(baseline));
-
-  /* Unten rechts der QR-Code */
+  const boxes: Box[] = [];
+  const issues: Issue[] = [];
+  /** Kommt erst nach der Schrift aufs Etikett, denn dort gelten andere Grenzen für Schwarz. */
+  const images: (() => void)[] = [];
+  const inner = width - margin * 2;
   // Den Rand legt das Etikett selbst an; ganz ohne gibt die Bibliothek den Code nicht her.
-  const rows = encodeQR(label.url, 'raw', { ecc: 'medium', border: 1 })
+  const codeRows = encodeQR(data.url, 'raw', { ecc: 'medium', border: 1 })
     .slice(1, -1)
     .map((row) => row.slice(1, -1));
-  const cell = dots(moduleSize);
-  const codeLeft = canvas.width - dots(margin) - rows.length * cell;
-  const codeTop = canvas.height - dots(margin) - rows.length * cell;
-  const textRight = ((codeLeft - quietModules * cell) * 25.4) / dpi;
 
-  /* Oben rechts das Gewerk */
-  const group = fit(label.group.toUpperCase(), 14, [6.5, 6, 5.5], 700);
-  const badgeWidth = widthOf(group.lines[0]!) + 3;
-  const badgeLeft = width - margin - badgeWidth;
-  context.lineWidth = Math.max(1, dots(0.2));
-  context.beginPath();
-  context.roundRect(dots(badgeLeft), dots(2.3), dots(badgeWidth), dots(4.2), dots(2.1));
-  context.stroke();
-  write(group.lines[0]!, badgeLeft + 1.5, 4.4 + (group.points / pointsPerMm) * 0.35);
+  const setFont = (points: number, isBold: boolean) => {
+    context.font = `${isBold ? 700 : 500} ${(points * mmPerPoint * dpi) / mmPerInch}px "Funnel Sans", sans-serif`;
+  };
+  const measure = (text: string) => mm(context.measureText(text).width);
+  const captionSize = (points: number) => Math.max(smallestText, Math.min(points * 0.6, 8));
 
-  /* Oben links die Firma */
-  const logoBox = { width: 12, height: 5.6 };
-  let senderLeft = margin;
-  let logoArea: { x: number; y: number; width: number; height: number } | null = null;
-  if (logo) {
-    const scale = Math.min(
-      dots(logoBox.width) / logo.naturalWidth,
-      dots(logoBox.height) / logo.naturalHeight,
-    );
-    const size = {
-      width: Math.max(1, Math.round(logo.naturalWidth * scale)),
-      height: Math.max(1, Math.round(logo.naturalHeight * scale)),
+  /** Größte Schrift, mit der der Text passt. Reicht auch die kleinste nicht, endet er mit „…“. */
+  function fitText(text: string, block: Block, max: number, scale: number) {
+    const from = Math.max(smallestText, block.size * scale);
+    const to = Math.max(smallestText, Math.min(from, block.size * 0.65));
+    for (let count = 1; count <= block.lines; count++) {
+      // Lieber eine Zeile mehr als sehr kleine Schrift.
+      const floor = count === block.lines ? to : Math.max(to, from * 0.85);
+      for (let points = from; points >= floor - 0.01; points -= 0.5) {
+        setFont(points, block.bold);
+        const lines = wrap(text, max, measure);
+        if (lines.length <= count && lines.every((line) => measure(line) <= max + 0.01)) {
+          return { points, lines, isCut: false };
+        }
+      }
+    }
+    setFont(to, block.bold);
+    const wrapped = wrap(text, max, measure);
+    const kept = [
+      ...wrapped.slice(0, block.lines - 1),
+      wrapped.slice(block.lines - 1).join(' '),
+    ].filter(Boolean);
+    return { points: to, lines: kept.map((line) => shorten(line, max, measure)), isCut: true };
+  }
+
+  /** null: Dazu gibt es bei diesem Gerät nichts. */
+  function layOut(block: Block, max: number, scale: number, maxHeight: number): Item | null {
+    if (block.type === 'line') return { block, width: max, height: lineThickness, quiet: 0 };
+    if (block.type === 'logo') {
+      if (!logo) return null;
+      const factor = Math.min(
+        block.size / logo.naturalHeight,
+        max / logo.naturalWidth,
+        maxHeight / logo.naturalHeight,
+      );
+      const size = { width: logo.naturalWidth * factor, height: logo.naturalHeight * factor };
+      return { block, ...size, quiet: 0 };
+    }
+    if (block.type === 'code') {
+      const cells = codeRows.length;
+      const cell = Math.max(
+        1,
+        Math.floor(dots(Math.min(block.size, max, maxHeight)) / cells + 0.02),
+      );
+      return {
+        block,
+        width: mm(cell * cells),
+        height: mm(cell * cells),
+        code: { cell, isLimited: Math.min(max, maxHeight) < block.size - 0.1 },
+        quiet: mm(cell * quietCells),
+      };
+    }
+    const content = block.type === 'text' ? block.text : data[block.type];
+    if (!content) return null;
+    const caption = (block.type === 'tag' && data.tagCaption) || block.caption;
+    const before = block.captionAt === 'before' ? `${caption} ` : '';
+    const padding = block.badge ? 3 : 0;
+    const shown = (before + (block.badge ? content.toUpperCase() : content)).trim();
+    const fitted = fitText(shown, block, max - padding, scale);
+    const size = fitted.points * mmPerPoint;
+    setFont(fitted.points, block.bold);
+    let widest = Math.max(...fitted.lines.map(measure));
+    let captionAbove = '';
+    let captionHeight = 0;
+    if (block.captionAt === 'above' && caption) {
+      setFont(captionSize(fitted.points), false);
+      captionAbove = shorten(caption, max, measure);
+      captionHeight = captionSize(fitted.points) * mmPerPoint * 1.12;
+      widest = Math.max(widest, measure(captionAbove));
+    }
+    return {
+      block,
+      width: widest + padding,
+      height: captionHeight + size * 1.06 * fitted.lines.length + (block.badge ? size * 0.75 : 0),
+      text: { ...fitted, caption: captionAbove, captionHeight },
+      quiet: 0,
     };
-    logoArea = {
-      x: dots(margin),
-      y: dots(1.6) + Math.round((dots(logoBox.height) - size.height) / 2),
-      ...size,
+  }
+
+  function paint(item: Item, x: number, y: number, room: number): void {
+    const { block, text, code } = item;
+    const itemWidth = isLine(item) ? room : item.width;
+    const left = x + aligned(block, Math.max(0, room - itemWidth));
+    boxes.push({ id: block.id, x: left, y, width: itemWidth, height: item.height });
+    if (block.type === 'line') {
+      context.fillRect(dots(left), dots(y), dots(room), Math.max(2, dots(lineThickness)));
+    } else if (block.type === 'logo') {
+      images.push(() => paintLogo(item, dots(left), dots(y)));
+    } else if (code) {
+      images.push(() => paintCode(code.cell, dots(left), dots(y)));
+      reportCode(item, code);
+    } else if (text) {
+      paintText(item, text, left, y);
+    }
+  }
+
+  function paintText(item: Item, text: NonNullable<Item['text']>, left: number, y: number): void {
+    const { block } = item;
+    const size = text.points * mmPerPoint;
+    const padding = block.badge ? 1.5 : 0;
+    let top = y;
+    if (block.badge) {
+      context.lineWidth = Math.max(1, dots(0.2));
+      context.beginPath();
+      const [boxWidth, boxHeight] = [dots(item.width), dots(item.height)];
+      context.roundRect(dots(left), dots(y), boxWidth, boxHeight, boxHeight / 2);
+      context.stroke();
+      top += size * 0.375;
+    }
+    const write = (line: string, baseline: number) => {
+      const free = item.width - padding * 2 - measure(line);
+      context.fillText(line, dots(left + padding + aligned(block, free)), dots(baseline));
     };
-    senderLeft += (size.width * 25.4) / dpi + 1.2;
-  }
-  const senderWidth = badgeLeft - 1.2 - senderLeft;
-  const name = fit(sender.name, senderWidth, [9, 8.5, 8, 7.5, 7, 6.5], 700);
-  if (name.isCut) {
-    // Lange Namen brauchen den Platz beider Zeilen.
-    fit(sender.name, senderWidth, [7, 6.5, 6], 700, 2).lines.forEach((line, i) =>
-      write(line, senderLeft, 3.9 + i * 2.7),
-    );
-  } else {
-    write(name.lines[0]!, senderLeft, 6.4);
-    setFont(5.5, 500);
-    write('Eigentum von', senderLeft, 3.2);
-  }
-
-  /* Unten links Nummer und Telefon, von unten nach oben */
-  const textWidth = textRight - margin;
-  let bottom = height - margin;
-  if (sender.phone) {
-    const phone = fit(`Bei Fund: ${sender.phone}`, textWidth, [7, 6.5, 6, 5.5], 500);
-    write(phone.lines[0]!, margin, bottom);
-    bottom -= 3.4;
-  }
-  const isDevice = label.type === 'device';
-  const number = fit(isDevice ? label.detail : label.code, textWidth, [12, 11, 10, 9, 8, 7], 700);
-  write(number.lines[0]!, margin, bottom);
-  bottom -= 0.75 * (number.points / pointsPerMm) + 0.7;
-  setFont(5.5, 500);
-  write(label.tag ? 'GERÄTE-ID' : isDevice ? 'GERÄT' : 'KENNUNG', margin, bottom);
-  bottom -= 2.4;
-  context.fillRect(dots(margin), dots(bottom), dots(textWidth), Math.max(2, dots(0.25)));
-
-  /* Dazwischen, was es ist */
-  const titleTop = 8.6;
-  // Lieber eine Zeile als zwei, lieber kleiner als abgeschnitten.
-  const title = [
-    fit(label.title, textWidth, [11, 10, 9.5], 700),
-    fit(label.title, textWidth, [11, 10, 9.5, 9, 8.5, 8], 700, 2),
-    fit(label.title, textWidth, [8, 7.5], 700, 3),
-  ].reduce((best, next) => (best.isCut ? next : best));
-  const lineHeight = (title.points / pointsPerMm) * 1.08;
-  setFont(title.points, 700);
-  title.lines.forEach((line, i) => write(line, margin, titleTop + lineHeight * (i + 0.8)));
-  const descriptionBaseline = titleTop + lineHeight * title.lines.length + 2.4;
-  if (label.description && descriptionBaseline < bottom - 0.8) {
-    const description = fit(label.description, textWidth, [7, 6.5], 500);
-    write(description.lines[0]!, margin, descriptionBaseline);
+    if (text.caption) {
+      setFont(captionSize(text.points), false);
+      write(text.caption, top + text.captionHeight * 0.78);
+      top += text.captionHeight;
+    }
+    setFont(text.points, block.bold);
+    for (const line of text.lines) {
+      write(line, top + size * 0.86);
+      top += size * 1.06;
+    }
+    if (text.isCut) {
+      issues.push({
+        level: 'warning',
+        id: block.id,
+        text: 'Der Text ist gekürzt. Nimm eine kleinere Schrift, mehr Zeilen oder mehr Platz.',
+      });
+    }
   }
 
-  toInk(context, textInk, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-  if (logo && logoArea) {
-    context.clearRect(logoArea.x, logoArea.y, logoArea.width, logoArea.height);
+  function paintLogo(item: Item, x: number, y: number): void {
+    const area = {
+      x,
+      y,
+      width: Math.max(1, dots(item.width)),
+      height: Math.max(1, dots(item.height)),
+    };
+    context.clearRect(area.x, area.y, area.width, area.height);
     context.imageSmoothingQuality = 'high';
-    context.drawImage(logo, logoArea.x, logoArea.y, logoArea.width, logoArea.height);
-    toInk(context, logoInk, logoArea);
+    context.drawImage(logo!, area.x, area.y, area.width, area.height);
+    toInk(context, logoInk, area);
   }
-  rows.forEach((row, y) =>
-    row.forEach((isDark, x) => {
-      if (isDark) context.fillRect(codeLeft + x * cell, codeTop + y * cell, cell, cell);
-    }),
+
+  function paintCode(cell: number, left: number, top: number): void {
+    codeRows.forEach((row, y) =>
+      row.forEach((isDark, x) => {
+        if (isDark) context.fillRect(left + x * cell, top + y * cell, cell, cell);
+      }),
+    );
+  }
+
+  function reportCode(item: Item, { cell, isLimited }: NonNullable<Item['code']>): void {
+    if (mm(cell) >= goodCell) return;
+    const shown = item.width.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+    const wanted = Math.ceil(mm(cellDots(goodCell) * codeRows.length) * 2) / 2;
+    issues.push({
+      level: mm(cell) < usableCell ? 'danger' : 'warning',
+      id: item.block.id,
+      text: isLimited
+        ? `Hier ist nur Platz für ${shown} mm, das ist knapp zum Scannen. Mach das Etikett größer oder nimm etwas weg.`
+        : `Mit ${shown} mm ist der QR-Code zu klein, um ihn sicher zu scannen.`,
+      fix: isLimited ? undefined : { size: wanted },
+    });
+  }
+
+  const blocksIn = (place: Place) => template.blocks.filter((block) => block.place === place);
+  const distance = (a: Item, b: Item, usual: number) => Math.max(usual, a.quiet, b.quiet);
+  const isItem = (item: Item | null): item is Item => item !== null;
+
+  /** Bausteine nebeneinander. Texte teilen sich den Platz, den die übrigen lassen. */
+  function row(place: Place, maxHeight: number) {
+    const blocks = blocksIn(place);
+    // Ein breites Logo soll dem Text daneben nicht den Platz nehmen.
+    const widest = (block: Block) =>
+      block.type === 'logo' && blocks.length > 1 ? inner / 3 : inner;
+    const natural = blocks
+      .map((block) => layOut(block, widest(block), 1, maxHeight))
+      .filter(isItem);
+    const between = natural.slice(1).map((item, i) => distance(natural[i]!, item, gaps.row));
+    const isFlexible = (item: Item) => (item.text && !item.block.badge) || isLine(item);
+    const flexible = natural.filter(isFlexible).sort((a, b) => a.width - b.width);
+    let rest =
+      inner -
+      sum(between) -
+      sum(natural.filter((item) => !isFlexible(item)).map((item) => item.width));
+    // Schmale Texte bekommen, was sie brauchen, der letzte den ganzen Rest.
+    const rooms = new Map<Item, number>();
+    flexible.forEach((item, i) => {
+      const share = Math.max(0, rest / (flexible.length - i));
+      const isLast = i === flexible.length - 1;
+      const room = isLast || isLine(item) ? share : Math.min(item.width, share);
+      rooms.set(item, room);
+      rest -= room;
+    });
+    const items = natural.map((item) => {
+      const room = rooms.get(item) ?? item.width;
+      const fitted = rooms.has(item) ? layOut(item.block, room, 1, maxHeight)! : item;
+      return { item: fitted, room };
+    });
+    const slack = flexible.length ? 0 : Math.max(0, rest);
+    return { items, between, slack, height: Math.max(0, ...items.map(({ item }) => item.height)) };
+  }
+
+  function paintRow(
+    { items, between, slack, height: rowHeight }: ReturnType<typeof row>,
+    y: number,
+  ) {
+    // Ohne Text entscheidet die Ausrichtung, wo der freie Platz liegt.
+    const pushed = items.findIndex(({ item }) => item.block.align !== 'left');
+    let x = margin;
+    items.forEach(({ item, room }, i) => {
+      if (i === pushed) x += item.block.align === 'center' ? slack / 2 : slack;
+      paint(item, x, y + (rowHeight - item.height) / 2, room);
+      x += room + (between[i] ?? 0);
+    });
+    if (x - margin > inner + 0.6) {
+      issues.push({
+        level: 'warning',
+        id: items.at(-1)!.item.block.id,
+        text: 'In dieser Zeile ist es zu voll. Verschieb oder entfern einen Baustein.',
+      });
+    }
+  }
+
+  /** Bausteine untereinander. Reicht die Höhe nicht, wird die Schrift gemeinsam kleiner. */
+  function column(place: Place, room: number, maxHeight: number) {
+    const lay = (scale: number, limit: number) => {
+      const items = blocksIn(place)
+        .map((block) => layOut(block, room, scale, limit))
+        .filter(isItem);
+      const between = items.slice(1).map((item, i) => {
+        const isAtLine = isLine(item) || isLine(items[i]!);
+        return distance(items[i]!, item, isAtLine ? gaps.line : gaps.stack);
+      });
+      return { items, between, height: sum(items.map((item) => item.height)) + sum(between) };
+    };
+    let result = lay(1, maxHeight);
+    for (const scale of [1, 0.94, 0.88, 0.82, 0.76, 0.7]) {
+      result = lay(scale, maxHeight);
+      const code = result.items.find((item) => item.code);
+      if (code && result.height > maxHeight) {
+        // Der QR-Code nimmt, was die anderen übrig lassen, bis an die Grenze des Lesbaren.
+        const left = maxHeight - (result.height - code.height);
+        const least = mm(cellDots(usableCell) * codeRows.length) + 0.1;
+        result = lay(scale, Math.max(left, Math.min(code.height, least)));
+      }
+      if (result.height <= maxHeight + 0.05) break;
+    }
+    return result;
+  }
+
+  function paintColumn(
+    { items, between, height: used }: ReturnType<typeof column>,
+    x: number,
+    top: number,
+    room: number,
+    maxHeight: number,
+  ) {
+    const pushed = items.findIndex((item) => item.block.push);
+    let y = top;
+    items.forEach((item, i) => {
+      if (i === pushed) y += Math.max(0, maxHeight - used);
+      // Was nicht mehr passt, fehlt lieber ganz, als etwas anderes zu überdecken.
+      if (y + item.height <= top + maxHeight + 0.3) paint(item, x, y, room);
+      else {
+        issues.push({
+          level: 'danger',
+          id: item.block.id,
+          text: 'Passt nicht mehr aufs Etikett. Entfern etwas oder nimm kleinere Schrift.',
+        });
+      }
+      y += item.height + (between[i] ?? 0);
+    });
+  }
+
+  const head = row('head', height - margin * 2);
+  const foot = row('foot', height - margin * 2 - head.height);
+  const top = margin + head.height + (head.items.length ? gaps.area : 0);
+  const bottom = height - margin - foot.height - (foot.items.length ? gaps.area : 0);
+  const room = Math.max(0, bottom - top);
+
+  // Neben der linken Spalte darf der QR-Code bis zu drei Fünftel der Breite nehmen, Text zwei.
+  const hasMain = blocksIn('main').length > 0;
+  const widest = hasMain ? inner * 0.6 : inner;
+  let side = column('side', widest, room);
+  const sideWidth = Math.max(
+    0,
+    ...side.items
+      .filter((item) => !isLine(item))
+      .map((item) => Math.min(item.width, item.text && hasMain ? inner * 0.4 : widest)),
   );
+  if (side.items.some((item) => item.text || isLine(item))) side = column('side', sideWidth, room);
+  const quiet = Math.max(gaps.row, ...side.items.map((item) => item.quiet));
+  const mainWidth = side.items.length ? inner - sideWidth - quiet : inner;
+
+  paintRow(head, margin);
+  paintRow(foot, height - margin - foot.height);
+  paintColumn(column('main', mainWidth, room), margin, top, mainWidth, room);
+  paintColumn(side, width - margin - sideWidth, top, sideWidth, room);
+  toInk(context, textInk, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+  images.forEach((paintImage) => paintImage());
+
+  if (!template.blocks.some((block) => block.type === 'code')) {
+    issues.push({
+      level: 'warning',
+      text: 'Ohne QR-Code lässt sich das Etikett nicht scannen.',
+      fix: 'add-code',
+    });
+  }
+  if (margin < 1) {
+    issues.push({
+      level: 'warning',
+      text: 'Am äußersten Rand drucken viele Etikettendrucker nicht. Nimm mindestens 1 mm.',
+      fix: 'margin',
+    });
+  }
+  return { boxes, issues };
 }
+
+/** Name des Bausteins, um den es in einer Meldung geht. */
+export function subjectOf({ id }: Issue, template: LabelTemplate): string | null {
+  const block = template.blocks.find((one) => one.id === id);
+  return block ? kindOf(block.type).name : null;
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+const aligned = ({ align }: Block, free: number) =>
+  align === 'right' ? free : align === 'center' ? free / 2 : 0;
 
 /** Ersetzt einen Ausschnitt durch reines Schwarz und Weiß. */
 function toInk(
