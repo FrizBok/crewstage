@@ -257,9 +257,6 @@
 .doc-item__name > span > span {
   display: block;
 }
-.doc-item__name .cs-muted > span + span {
-  margin-left: 0.6em;
-}
 .doc-item__sum {
   min-width: 96px;
   text-align: right;

@@ -52,20 +52,20 @@ Die Positionen stehen als ein Stück JSON am Beleg und nicht in einer eigenen Ta
 
 ### A Fachlogik (`src/server/documents`)
 
-- [ ] Tabellen, Firmentrennung, Rechte; läuft auf einer Datenbank mit Daten aus Phase 6, vorhandene Werte bleiben gleich
-- [ ] `totals.ts`: reine Rechnung; `from-order.ts`: Übernahme und Abgleich mit dem Auftrag
-- [ ] `layout.ts`, `pdf.ts`: Anordnung und PDF
-- [ ] `documents.ts`, `templates.ts`, `services.ts`, `numbers.ts`
-- [ ] E-Mails an Kunden mit PDF im Anhang
+- [x] Tabellen, Firmentrennung, Rechte; läuft auf einer Datenbank mit Daten aus Phase 6, vorhandene Werte bleiben gleich
+- [x] `totals.ts`: reine Rechnung; `from-order.ts`: Übernahme und Abgleich mit dem Auftrag
+- [x] `layout.ts`, `pdf.ts`: Anordnung und PDF
+- [x] `documents.ts`, `templates.ts`, `services.ts`, `numbers.ts`
+- [x] E-Mails an Kunden mit PDF im Anhang
 - **Prüfung:** jede Regel oben hat einen Test, dazu Firmentrennung und Rollen
 
 ### B Oberfläche
 
-- [ ] Angebote, Auftragsbestätigungen, Lieferscheine als Listen; Belege am Auftrag
-- [ ] Beleg bearbeiten mit Live-Vorschau, fertigstellen, senden, annehmen, ablehnen, neue Version
-- [ ] Preisliste
-- [ ] Vorlagen gestalten: Logo, Farben, Schrift, Blöcke, Spalten, Texte
-- [ ] Angaben für Belege und Nummernkreise in den Einstellungen
+- [x] Angebote, Auftragsbestätigungen, Lieferscheine als Listen; Belege am Auftrag
+- [x] Beleg bearbeiten mit Live-Vorschau, fertigstellen, senden, annehmen, ablehnen, neue Version
+- [x] Preisliste
+- [x] Vorlagen gestalten: Logo, Farben, Schrift, Blöcke, Spalten, Texte
+- [x] Angaben für Belege und Nummernkreise in den Einstellungen
 
 ## Worauf bei der Prüfung besonders zu achten ist
 

@@ -91,12 +91,14 @@ export function ItemRow({
                   (priceCents === null ? ', Preis fehlt' : ` × ${formatEuro(unitCents(item))}`)}
                 {discount > 0 && `, ${german(discount)} % Rabatt`}
               </span>
-              {hasPrices && days !== null && (
+              {hasPrices && (
                 <span className="doc-wide">
-                  {days === 1 ? '1 Tag' : `${days} Tage`}, Faktor {german(factor)}
+                  {days === null
+                    ? units[item.unit].choice
+                    : `${days === 1 ? '1 Tag' : `${days} Tage`}, Faktor ${german(factor)}`}
                 </span>
               )}
-              {item.isOptional && <span>Optional</span>}
+              {item.isOptional && ', optional'}
             </span>
           </span>
         </button>
