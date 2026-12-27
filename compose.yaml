@@ -65,8 +65,8 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Nächtliche, verschlüsselte Sicherung an einen Ort außerhalb des Servers. Läuft nur mit
-  # COMPOSE_PROFILES=backup in der .env, siehe README.
+  # Nächtliche, verschlüsselte Sicherung in einen Ordner, den ein NAS abholt, oder an einen
+  # S3-kompatiblen Speicher. Läuft nur mit COMPOSE_PROFILES=backup in der .env, siehe README.
   backup:
     profiles: [backup]
     build:
@@ -77,7 +77,7 @@ services:
       PGHOST: crewstage-db
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
-      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-/repository}
       RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
       AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY:-}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY:-}
@@ -85,6 +85,7 @@ services:
     volumes:
       - files:/data/files
       - backup_state:/state
+      - ${BACKUP_DIR:-backup_repository}:/repository
     networks: [internal, edge]
     depends_on:
       db:
@@ -117,5 +118,6 @@ volumes:
   db:
   files:
   backup_state:
+  backup_repository:
   caddy_data:
   caddy_config:

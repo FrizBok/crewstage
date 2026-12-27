@@ -8,7 +8,7 @@ export COMPOSE_PROJECT_NAME=crewstage-smoke
 export SITE_ADDRESS=:80 HTTP_PORT=18080 HTTPS_PORT=18443
 export POSTGRES_PASSWORD=smoke-admin DB_OWNER_PASSWORD="smoke'owner" DB_APP_PASSWORD=smoke-app
 export DB_AUTH_PASSWORD=smoke-auth SECRET_KEY=$(printf '0%.0s' $(seq 64))
-export COMPOSE_PROFILES= BACKUP_REPOSITORY=/repository BACKUP_PASSWORD=smoke-backup
+export COMPOSE_PROFILES= BACKUP_DIR= BACKUP_REPOSITORY= BACKUP_PASSWORD=smoke-backup
 url=http://localhost:$HTTP_PORT
 
 cleanup() {
@@ -17,7 +17,7 @@ cleanup() {
   docker rm -f crewstage-smoke-other >/dev/null 2>&1
   docker compose --profile backup --profile caddy down --volumes --timeout 2 >/dev/null 2>&1
   docker network rm crewstage-smoke-proxy >/dev/null 2>&1
-  docker volume rm -f crewstage-smoke-repository >/dev/null 2>&1
+  docker volume rm -f crewstage-smoke-nas >/dev/null 2>&1
   exit "$status"
 }
 trap cleanup EXIT
@@ -53,6 +53,9 @@ docker compose exec -T app sh -c '[ "$(id -u)" != 0 ] && ! env | grep -qE "POSTG
   fail "Die Anwendung läuft als root oder kennt zu viele Passwörter"
 echo "ok: Anwendung ohne Sonderrechte"
 
+docker compose run --rm backup now >/dev/null && fail "Eine leere Datenbank wurde gesichert"
+echo "ok: sichert keine leere Datenbank"
+
 link=$(docker compose run --rm migrate node scripts/create-operator.ts \
   --name "Test Chef" --email chef@example.com | grep -o 'http[^ ]*/passwort/[^ ]*') ||
   fail "Betreiber anlegen"
@@ -67,7 +70,13 @@ if [ "${E2E:-}" = 1 ]; then
 fi
 
 backup() {
-  docker compose run --rm -v crewstage-smoke-repository:/repository backup "$@"
+  docker compose run --rm backup "$@"
+}
+# Ein Ort für Sicherungen und ein NAS, das nur zur Gruppe des Ordners gehört.
+nas_group=4711
+as_nas() {
+  docker run --rm --user "$1" -v crewstage-smoke_backup_repository:/server -v crewstage-smoke-nas:/nas \
+    postgres:18-alpine sh -c "$2"
 }
 query() {
   docker compose exec -T db psql -U postgres -d crewstage -Atc "$1"
@@ -76,11 +85,18 @@ file_count() {
   docker compose exec -T app sh -c 'find /data/files -type f | wc -l'
 }
 files_before=$(file_count)
+as_nas 0:0 "chgrp $nas_group /server && chmod 2750 /server && chown $nas_group:$nas_group /nas"
+# Der Dienst sichert beim ersten Start sofort. Ein Aufruf von Hand kommt ihm dabei nicht in die Quere.
+docker compose --profile backup up -d --wait backup || fail "Der Dienst sichert nicht gleich beim Start"
 backup now || fail "Sicherung"
 backup healthy || fail "Sicherung meldet sich nicht als frisch"
 query "alter table users disable trigger all; delete from auth.password_links; delete from auth.sessions;
   delete from auth.accounts; update users set name = 'Zerstört'" >/dev/null
 docker compose exec -T app sh -c 'rm -rf /data/files/*'
+docker compose rm -sf backup
+as_nas $nas_group:$nas_group 'cp -r /server/. /nas/' || fail "Das NAS darf die Sicherung nicht lesen"
+as_nas $nas_group:$nas_group 'touch /server/fremd' 2>/dev/null && fail "Das NAS darf in die Sicherung schreiben"
+as_nas 0:0 'rm -rf /server/* && cp -r /nas/. /server/'
 docker compose stop --timeout 5 app
 backup restore || fail "Wiederherstellung"
 docker compose up -d --wait
@@ -88,7 +104,7 @@ wait_for_health 200
 [ "$(query "select count(*) from auth.accounts where operator_name = 'Test Chef'")" = 1 ] || fail "Daten nicht wiederhergestellt"
 [ "$(file_count)" = "$files_before" ] || fail "Dateien nicht wiederhergestellt"
 curl -fsL "$url/" | grep -q Anmelden || fail "Anwendung läuft nach der Wiederherstellung nicht"
-echo "ok: gesichert, zerstört, wiederhergestellt"
+echo "ok: gesichert, aufs NAS geholt, zerstört, von dort wiederhergestellt"
 
 docker compose stop --timeout 5 db
 wait_for_health 503
