@@ -10,7 +10,7 @@ import {
   textLimits,
 } from '../../../../../server/stock/label-model.ts';
 import { measures } from '../formats.ts';
-import { Amount, Choice, TextInput } from './controls.tsx';
+import { Amount, Choice, TextInput } from '../../../../../components/controls.tsx';
 
 const usual = [
   [50, 30],

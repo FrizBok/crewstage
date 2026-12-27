@@ -3,7 +3,7 @@ import path from 'node:path';
 import { create, type Font } from 'fontkit';
 import type { FontName } from './model.ts';
 
-/** Schriften der Belege. Der Browser lädt dieselben Dateien, siehe src/app/belege.css. */
+/** Schriften der Belege. Der Browser lädt dieselben Dateien, siehe src/app/styles/documents.css. */
 export const fontFile = (font: FontName, isBold: boolean) =>
   path.join(process.cwd(), 'public', 'belegschriften', `${font}-${isBold ? 700 : 400}.ttf`);
 

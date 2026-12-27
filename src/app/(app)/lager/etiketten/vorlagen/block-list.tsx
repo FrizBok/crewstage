@@ -30,7 +30,8 @@ import {
   textLimits,
 } from '../../../../../server/stock/label-model.ts';
 import type { LabelData } from '../picture.ts';
-import { Amount, Check, Choice, PlacePlan, TextInput } from './controls.tsx';
+import { Amount, Check, Choice, TextInput } from '../../../../../components/controls.tsx';
+import { PlacePlan } from './place-plan.tsx';
 import { inOrder } from './setup-state.ts';
 
 const icons: Record<BlockType, LucideIcon> = {

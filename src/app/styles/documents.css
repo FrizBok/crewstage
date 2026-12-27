@@ -1,0 +1,462 @@
+/* Belege: Editor, Vorschau und Papier. */
+/* Dieselben Dateien wie im PDF (src/server/documents/fonts.ts), sonst stimmt die Vorschau nicht. */
+@font-face {
+  font-family: 'beleg-open-sans';
+  src: url('/belegschriften/open-sans-400.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'beleg-open-sans';
+  src: url('/belegschriften/open-sans-700.ttf') format('truetype');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'beleg-roboto';
+  src: url('/belegschriften/roboto-400.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'beleg-roboto';
+  src: url('/belegschriften/roboto-700.ttf') format('truetype');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'beleg-lato';
+  src: url('/belegschriften/lato-400.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'beleg-lato';
+  src: url('/belegschriften/lato-700.ttf') format('truetype');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'beleg-montserrat';
+  src: url('/belegschriften/montserrat-400.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'beleg-montserrat';
+  src: url('/belegschriften/montserrat-700.ttf') format('truetype');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'beleg-source-serif';
+  src: url('/belegschriften/source-serif-400.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'beleg-source-serif';
+  src: url('/belegschriften/source-serif-700.ttf') format('truetype');
+  font-weight: 700;
+}
+
+/* Papier: immer weiß, auch im dunklen Design */
+.doc-paper {
+  display: grid;
+  gap: var(--space-4);
+}
+.doc-paper svg,
+.doc-paper--empty {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 595.28 / 841.89;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px #0a0f1d1a,
+    0 4px 16px #0a0f1d1f;
+}
+.doc-paper text {
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+.doc-live {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Editor: am Handy ein Bereich nach dem anderen, am PC links bearbeiten und rechts sehen */
+.doc-editor {
+  container: doc-editor / inline-size;
+}
+.doc-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-1));
+  padding: var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
+}
+.doc-tabs {
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.doc-tabs button {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: 0 10px;
+}
+.doc-bar__state {
+  flex: 1;
+}
+.doc-notices {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+}
+.doc-notices:empty {
+  display: none;
+}
+.doc-hints {
+  display: grid;
+  gap: var(--space-2);
+}
+.doc-hints li {
+  display: flex;
+  gap: var(--space-2);
+}
+.doc-form {
+  container: doc-form / inline-size;
+  min-width: 0;
+}
+.doc-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+.doc-panel[data-open='false'],
+.doc-preview[data-open='false'] {
+  display: none;
+}
+.doc-preview {
+  padding: var(--space-4) 0;
+}
+.doc-preview > .cs-filter {
+  margin-bottom: var(--space-3);
+}
+.doc-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+.doc-pairs .cs-field--date {
+  max-width: none;
+}
+.doc-two,
+.doc-texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-6);
+}
+.doc-switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 0 var(--space-6);
+}
+.doc-placeholders summary {
+  width: fit-content;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.doc-placeholders ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px var(--space-4);
+}
+.doc-block {
+  display: block;
+}
+
+/* Am Ende der Reihe steht der Pfeil nur blass da, statt wie ein Knopf auszusehen. */
+.doc-editor .cs-button--icon:disabled {
+  background: none;
+  opacity: 0.35;
+}
+
+/* Positionen */
+.doc-positions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+.doc-columns {
+  display: none;
+}
+.doc-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+/* Wie eine Überschrift, bis man hineintippt */
+.doc-group__name {
+  flex: 1;
+  min-width: 0;
+  margin-left: -10px;
+  padding-inline: 9px;
+  border-color: transparent;
+  background: none;
+  font-weight: 600;
+}
+.doc-group__name:hover,
+.doc-group__name:focus {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.doc-group__sum {
+  min-width: 104px;
+  text-align: right;
+}
+.doc-item {
+  border-top: 1px solid var(--line);
+}
+.doc-item__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 60px;
+}
+.doc-item__name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.doc-item__name > .cs-icon {
+  color: var(--ink-muted);
+  transform: rotate(-90deg);
+  transition: transform 0.12s;
+}
+.doc-item[data-open='true'] .doc-item__name > .cs-icon {
+  transform: none;
+}
+.doc-item__name > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-item__name > span > span {
+  display: block;
+}
+.doc-item__name .cs-muted > span + span {
+  margin-left: 0.6em;
+}
+.doc-item__sum {
+  min-width: 96px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.doc-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.doc-item__more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.doc-item__more .cs-input {
+  background: var(--ground);
+}
+.doc-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+.doc-item__actions .cs-field {
+  flex: 1 1 200px;
+  max-width: 320px;
+  margin-right: auto;
+}
+.doc-wide {
+  display: none !important;
+}
+.doc-narrow-grid {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.doc-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+.doc-add .cs-select {
+  flex: 0 1 260px;
+}
+.doc-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.doc-totals {
+  flex: 0 1 340px;
+  display: grid;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+.doc-totals__discount .cs-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: var(--space-3);
+}
+.doc-totals dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.doc-totals dl > .cs-strong {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 18px;
+}
+
+/* Vorlage gestalten */
+.doc-colour {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.doc-colour input[type='color'] {
+  width: 100%;
+  height: var(--control);
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+.doc-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.doc-swatches button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  outline: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+.doc-swatches button[aria-pressed='true'] {
+  outline: 2px solid var(--accent-ink);
+}
+.doc-swatch {
+  flex: none;
+  width: 24px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+/* Fertiger Beleg: am Handy zuerst, was zu tun ist, darunter das Papier */
+@media (max-width: 1399px) {
+  .doc-finished__side {
+    order: -1;
+  }
+  .app-split.doc-finished > .doc-finished__side {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+.doc-finished__paper .doc-paper {
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+}
+
+/* Genug Platz in der Spalte: Menge und Preis direkt in der Zeile */
+@container doc-form (min-width: 660px) {
+  .doc-item .doc-wide {
+    display: revert !important;
+  }
+  .doc-item .doc-narrow,
+  .doc-item .doc-narrow-grid {
+    display: none !important;
+  }
+  .doc-columns,
+  .doc-item__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px 104px 76px 112px;
+    gap: var(--space-2);
+  }
+  .doc-item__row:not(:has(.doc-item__sum)) {
+    grid-template-columns: minmax(0, 1fr) 104px;
+  }
+  .doc-columns {
+    margin-bottom: calc(-1 * var(--space-4));
+    text-align: right;
+  }
+  .doc-columns > :first-child {
+    text-align: left;
+  }
+  .doc-item__cell .cs-input {
+    padding-inline: 10px;
+  }
+}
+/* Bearbeiten und Vorschau nebeneinander */
+@container doc-editor (min-width: 960px) {
+  .doc-areas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 44%);
+    align-items: start;
+    gap: var(--space-8);
+  }
+  .doc-panel[data-open='false'],
+  .doc-panel {
+    display: grid;
+  }
+  .doc-panel + .doc-panel {
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--line);
+  }
+  .doc-preview,
+  .doc-preview[data-open='false'] {
+    display: block;
+    position: sticky;
+    top: 76px;
+    max-height: calc(100dvh - 92px);
+    margin-top: var(--space-4);
+    overflow-y: auto;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .doc-tabs {
+    display: none;
+  }
+}

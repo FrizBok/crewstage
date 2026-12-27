@@ -361,7 +361,7 @@ describe('Belege an Kunden', () => {
     expect(content.text).toContain('Ort: Park {{firma_name}}\n');
     expect(content.text).toContain('Ihre Antwort geht direkt an post@example.com.');
     expect(content.html).toContain('Weg 1<br>Ort');
-    expect(content.html).toContain('>Ton GmbH</p>');
+    expect(content.html).toMatch(/>\s*Ton GmbH\s*<\/p>/);
     expect(content.html).not.toContain('cid:');
     expect(content.attachments).toEqual([]);
   });

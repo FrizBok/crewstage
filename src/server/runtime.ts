@@ -84,7 +84,7 @@ export const hours = createHoursService({ withTenant, now: () => new Date() });
 /** Auch die Vorschau der Vorlagen zeigt es. */
 export const loadLogo = createLogoLoader({ withTenant, files });
 export const services = createServiceService({ withTenant });
-export const templates = createTemplateService({ withTenant });
+export const templates = createTemplateService({ withTenant, today, loadLogo });
 export const numbers = createNumberService({ withTenant, today });
 export const documents = createDocumentService({ withTenant, today, files, loadLogo });
 export const documentMail = createDocumentMailService({

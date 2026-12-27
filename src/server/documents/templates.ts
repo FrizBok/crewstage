@@ -1,10 +1,21 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
-import { documents, documentTemplates } from '../../db/schema.ts';
+import { companies, documents, documentTemplates, users } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError } from '../input.ts';
-import { type Actor, isId, type StockOptions, tenantOf } from '../stock/shared.ts';
-import { checkedTemplate, type DocumentTemplate, startTemplate } from './model.ts';
+import type { OrderOptions } from '../orders/shared.ts';
+import { type Actor, isId, tenantOf } from '../stock/shared.ts';
+import { measureWith } from './fonts.ts';
+import { layOut } from './layout.ts';
+import type { LoadLogo } from './logo.ts';
+import {
+  checkedTemplate,
+  type DocumentKind,
+  type DocumentTemplate,
+  startTemplate,
+} from './model.ts';
+import type { Pages } from './paper.ts';
+import { sampleFacts } from './sample.ts';
 
 const maxTemplates = 50;
 const violations = {
@@ -25,7 +36,11 @@ export async function loadTemplates(tx: TenantTransaction): Promise<DocumentTemp
 export const templateFor = (all: DocumentTemplate[], id: string | null): DocumentTemplate =>
   all.find((one) => one.id === id) ?? all.find((one) => one.isDefault) ?? all[0]!;
 
-export function createTemplateService({ withTenant }: StockOptions) {
+export function createTemplateService({
+  withTenant,
+  today,
+  loadLogo,
+}: OrderOptions & { loadLogo: LoadLogo }) {
   const list = (actor: Actor) => withTenant(tenantOf(actor), loadTemplates);
 
   /** Speichert eine neue oder vorhandene Vorlage und gibt ihre Kennung zurück. */
@@ -61,7 +76,27 @@ export function createTemplateService({ withTenant }: StockOptions) {
     });
   }
 
-  return { list, save, remove };
+  /** Die Vorlage an einem erfundenen Auftrag, mit den Angaben der eigenen Firma. */
+  async function preview(actor: Actor, kind: DocumentKind, input: unknown): Promise<Pages> {
+    const template = checkedTemplate(input);
+    const logo = await loadLogo(tenantOf(actor));
+    return withTenant(tenantOf(actor), async (tx) => {
+      const [company] = await tx.select().from(companies);
+      const [contact] = await tx.select().from(users).where(eq(users.id, actor.id));
+      const facts = sampleFacts({
+        kind,
+        template,
+        company: company!,
+        taxation: company!.taxation,
+        contactName: contact!.name,
+        today: today(),
+        logo: logo && { ...logo, source: `/api/logo/${logo.fileId}` },
+      });
+      return layOut(facts, measureWith(template.layout.font));
+    });
+  }
+
+  return { list, save, remove, preview };
 }
 
 /** Es gibt immer genau einen Standard: den gewünschten, sonst den bisherigen, sonst die älteste Vorlage. */

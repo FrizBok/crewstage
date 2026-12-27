@@ -1,10 +1,17 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 /** Fragt nach, bevor ungespeicherte Änderungen durch einen Klick auf einen Link verloren gehen. */
-export function LeaveGuard({ isActive }: { isActive: boolean }) {
+export function LeaveGuard({
+  isActive,
+  children,
+}: {
+  isActive: boolean;
+  /** Nennt, was verloren geht. */
+  children: ReactNode;
+}) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState('');
@@ -33,7 +40,7 @@ export function LeaveGuard({ isActive }: { isActive: boolean }) {
       <h2 className="cs-title-2" id="leave-question">
         Ohne Speichern verlassen?
       </h2>
-      <p>Deine Änderungen an den Vorlagen gehen dabei verloren.</p>
+      <p>{children}</p>
       <div className="cs-dialog__actions">
         <button
           type="button"

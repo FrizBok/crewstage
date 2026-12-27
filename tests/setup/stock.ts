@@ -51,7 +51,7 @@ export async function stockServices(
   return {
     loadLogo,
     services: createServiceService({ withTenant }),
-    templates: createTemplateService({ withTenant }),
+    templates: createTemplateService({ withTenant, today, loadLogo }),
     numbers: createNumberService({ withTenant, today }),
     documents: createDocumentService({ withTenant, today, files, loadLogo }),
     directory,
