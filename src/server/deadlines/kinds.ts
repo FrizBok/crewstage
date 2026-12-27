@@ -18,6 +18,8 @@ export interface KindInfo {
   isInspection: boolean;
   /** Gilt bis zum letzten Tag des Monats, wie auf der Plakette. */
   endsWithMonth?: boolean;
+  /** Ein Vertrag, für den in der Werkstatt nichts zu tun ist. */
+  isContract?: boolean;
 }
 
 export const deadlineKinds: Record<DeadlineKind, KindInfo> = {
@@ -38,9 +40,27 @@ export const deadlineKinds: Record<DeadlineKind, KindInfo> = {
   uvv: { label: 'UVV-Prüfung', on: 'vehicle', months: 12, isInspection: true },
   service: { label: 'Inspektion', on: 'vehicle', months: 12, isInspection: false },
   tires: { label: 'Reifenwechsel', on: 'vehicle', months: 6, isInspection: false },
-  insurance: { label: 'Versicherung', on: 'vehicle', months: 12, isInspection: false },
-  leasing_end: { label: 'Leasingende', on: 'vehicle', months: null, isInspection: false },
-  rental_end: { label: 'Mietende', on: 'vehicle', months: null, isInspection: false },
+  insurance: {
+    label: 'Versicherung',
+    on: 'vehicle',
+    months: 12,
+    isInspection: false,
+    isContract: true,
+  },
+  leasing_end: {
+    label: 'Leasingende',
+    on: 'vehicle',
+    months: null,
+    isInspection: false,
+    isContract: true,
+  },
+  rental_end: {
+    label: 'Mietende',
+    on: 'vehicle',
+    months: null,
+    isInspection: false,
+    isContract: true,
+  },
   electrical: { label: 'Elektrische Prüfung', on: 'stock', months: 12, isInspection: true },
   rigging: {
     label: 'Prüfung von Anschlagmitteln und Hebezeugen',

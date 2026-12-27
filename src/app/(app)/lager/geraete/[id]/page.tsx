@@ -13,8 +13,9 @@ import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { today } from '../../../../../server/today.ts';
 import { DeadlineSection } from '../../../fristen/_teile/deadline-section.tsx';
 import { DueDate } from '../../../fristen/_teile/due-date.tsx';
+import { RepairSection } from '../../../werkstatt/_teile/repair-section.tsx';
 import { BackLink, Condition, Facts, History, locationOptions } from '../../_teile/details.tsx';
-import { removeDevice, setCondition } from '../../actions.ts';
+import { reinstateDevice, removeDevice, retireDevice } from '../../actions.ts';
 import { DeviceForm } from './form.tsx';
 
 export const metadata: Metadata = { title: 'Gerät' };
@@ -90,14 +91,9 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
 
           {canManage && (
             <div className="app-actions">
-              {condition !== 'ok' && (
-                <ActionButton action={setCondition.bind(null, id, 'ok')}>
-                  {condition === 'retired' ? 'Wieder aufnehmen' : 'Wieder einsatzbereit'}
-                </ActionButton>
-              )}
-              {condition === 'ok' && (
-                <ActionButton action={setCondition.bind(null, id, 'defective')}>
-                  Als defekt markieren
+              {condition === 'retired' && (
+                <ActionButton action={reinstateDevice.bind(null, id)}>
+                  Wieder aufnehmen
                 </ActionButton>
               )}
               <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?geraet=${id}`}>
@@ -109,7 +105,7 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
                   label="Ausmustern"
                   question={`${name} ausmustern?`}
                   confirm="Ausmustern"
-                  action={setCondition.bind(null, id, 'retired')}
+                  action={retireDevice.bind(null, id)}
                 >
                   Das Gerät zählt nicht mehr zum Bestand{device.case && ' und verlässt sein Case'}.
                   Der Verlauf bleibt erhalten, und du kannst es jederzeit wieder aufnehmen.
@@ -117,6 +113,12 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
               )}
             </div>
           )}
+          <RepairSection
+            user={user}
+            target={{ type: 'device', id }}
+            today={today()}
+            canReport={condition !== 'retired'}
+          />
           {condition !== 'retired' && (
             <DeadlineSection user={user} target={{ type: 'device', id }} today={today()} />
           )}

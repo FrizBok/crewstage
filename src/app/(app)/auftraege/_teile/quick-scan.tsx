@@ -40,6 +40,7 @@ export function QuickScan({
       {state.errors?.amount && <span className="cs-field__error">{state.errors.amount}</span>}
       {/* Die Zeile zeigt das Ergebnis selbst, und die Stückzahl steht schon im Feld. */}
       <ScanAnswer
+        orderId={orderId}
         mode={mode}
         state={{ ...state, done: undefined, errors: withoutAmount(state.errors) }}
         action={action}

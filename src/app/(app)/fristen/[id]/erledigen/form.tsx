@@ -20,6 +20,7 @@ export function CheckForm({
   action: save,
   choices,
   isInspection,
+  isQuantity,
   endsWithMonth,
   intervalMonths,
   today,
@@ -28,6 +29,8 @@ export function CheckForm({
   action: (state: FormState, data: FormData) => Promise<FormState>;
   choices: Choice[];
   isInspection: boolean;
+  /** Eine Menge, keine einzelnen Geräte. */
+  isQuantity: boolean;
   endsWithMonth: boolean;
   intervalMonths: number | null;
   today: string;
@@ -99,9 +102,11 @@ export function CheckForm({
           <div className="cs-notice cs-notice--warning">
             <TriangleAlert className="cs-icon" aria-hidden />
             <p className="cs-notice__text">
-              {isGroup
-                ? 'Die ausgewählten Geräte gelten danach als defekt.'
-                : 'Danach gilt es als defekt.'}{' '}
+              {isQuantity
+                ? 'Danach fragt CrewStage, wie viele Stück in die Werkstatt müssen.'
+                : isGroup
+                  ? 'Die ausgewählten Geräte gelten danach als defekt und bekommen je einen Werkstattauftrag.'
+                  : 'Danach gilt es als defekt und bekommt einen Werkstattauftrag.'}{' '}
               Die Frist bleibt offen, bis die Prüfung bestanden ist.
             </p>
           </div>

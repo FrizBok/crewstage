@@ -7,10 +7,11 @@ import { orderKindLabels } from '../../../../server/audit-texts.ts';
 import { formatMoment } from '../../../../server/dates.ts';
 import { phaseOf } from '../../../../server/orders/orders.ts';
 import { can } from '../../../../server/permissions.ts';
-import { audit, company, orders } from '../../../../server/runtime.ts';
+import { audit, company, orders, repairs } from '../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { today } from '../../../../server/today.ts';
 import { BackLink, Facts, History } from '../../lager/_teile/details.tsx';
+import { RepairList } from '../../werkstatt/_teile/repair-list.tsx';
 import { LineTable } from '../_teile/line-table.tsx';
 import { ShortageNotice } from '../_teile/shortage-notice.tsx';
 import { PhaseStatus } from '../_teile/status.tsx';
@@ -25,8 +26,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const order = await orders.get(user, id);
   if (!order) notFound();
-  const [history, { taxation }] = await Promise.all([
+  const [history, damage, { taxation }] = await Promise.all([
     audit.history(tenantOf(user), 'orders', id, []),
+    repairs.ofOrder(user, id),
     company.get(tenantOf(user)),
   ]);
 
@@ -145,11 +147,23 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   vehicles={vehicles}
                   shortages={shortages}
                   today={day}
+                  orderId={id}
                   canOpen={can(user.roles, 'fleet:read')}
                 />
               ) : (
                 <p className="cs-muted">Noch keins gebucht.</p>
               )}
+            </section>
+          )}
+          {damage.length > 0 && (
+            <section className="app-section">
+              <h2 className="cs-title-2">Schäden</h2>
+              <RepairList
+                repairs={damage}
+                today={day}
+                canOpen={can(user.roles, 'repairs:read')}
+                showTarget
+              />
             </section>
           )}
         </div>

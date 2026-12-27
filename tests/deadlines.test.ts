@@ -116,7 +116,7 @@ describe('Fristen anlegen', () => {
     const id = await devicesOf('Robe Spiider', { count: '3' });
     const article = { type: 'article', id } as const;
     const [first, , last] = await devicesIn(id);
-    await stock.devices.setCondition(chef, last!.id, 'retired');
+    await stock.devices.retire(chef, last!.id);
     expect(await add({ type: 'device', id: first!.id }, 'electrical', '2027-05-01')).toBe(1);
     expect(await add(article, 'electrical', '2027-06-01')).toBe(1);
     await expect(add(article, 'electrical', '2027-06-01')).rejects.toMatchObject({
@@ -189,8 +189,8 @@ describe('Die Fristenliste', () => {
     await add({ type: 'article', id: lamp }, 'electrical', monday);
     await add({ type: 'article', id: cable }, 'electrical', monday);
     expect(await stock.deadlines.list(chef)).toHaveLength(3);
-    await stock.vehicles.setCondition(chef, van, 'retired');
-    await stock.devices.setCondition(chef, (await devicesIn(lamp))[0]!.id, 'retired');
+    await stock.vehicles.retire(chef, van);
+    await stock.devices.retire(chef, (await devicesIn(lamp))[0]!.id);
     await stock.articles.setActive(chef, cable, false);
     expect(await stock.deadlines.list(chef)).toEqual([]);
   });

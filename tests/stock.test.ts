@@ -11,6 +11,7 @@ import { appPool, ownerPool } from './setup/tenants.ts';
 let owner: Pool;
 let app: Pool;
 let stock: Stock;
+const broken = { title: 'Defekt', blocksUse: '1' };
 
 beforeAll(async () => {
   owner = ownerPool();
@@ -150,7 +151,7 @@ describe('Suche und Filter', () => {
     const old = await quantityOf('Altes Kabel', 1, { minStock: '5' });
     await stock.articles.setActive(chef, old, false);
     const device = (await stock.articles.get(chef, lamp))!.devices[0]!;
-    await stock.devices.setCondition(chef, device.id, 'defective');
+    await stock.repairs.report(chef, { type: 'device', id: device.id }, broken);
 
     expect(await names(chef, { only: 'low' })).toEqual(['Gaffa schwarz']);
     expect(await names(chef, { only: 'defective' })).toEqual(['Robe Spiider']);
@@ -190,8 +191,8 @@ describe('Bestand', () => {
     const { chef, devicesOf } = await stockCompany(owner, stock);
     const id = await devicesOf('Robe Spiider', { count: '3' });
     const [a, b] = (await stock.articles.get(chef, id))!.devices;
-    await stock.devices.setCondition(chef, a!.id, 'retired');
-    await stock.devices.setCondition(chef, b!.id, 'defective');
+    await stock.devices.retire(chef, a!.id);
+    await stock.repairs.report(chef, { type: 'device', id: b!.id }, broken);
     expect(await stock.articles.get(chef, id)).toMatchObject({ stock: 2, defective: 1 });
   });
 
@@ -244,7 +245,7 @@ describe('Cases', () => {
     const cable = await quantityOf('XLR 5 m', 10);
     const { code } = (await stock.articles.get(chef, cable))!;
     await stock.cases.addDevice(chef, caseId, '1');
-    await stock.devices.setCondition(chef, second.id, 'retired');
+    await stock.devices.retire(chef, second.id);
     for (const [target, text, message] of [
       [caseId, '1', 'steckt schon in diesem Case'],
       [other, '1', 'steckt in Funkcase 1'],
@@ -291,7 +292,7 @@ describe('Cases', () => {
     const { chef, caseId, first, second } = await packed();
     await stock.cases.addDevice(chef, caseId, '1');
     await stock.cases.addDevice(chef, caseId, '2');
-    await stock.devices.setCondition(chef, first.id, 'retired');
+    await stock.devices.retire(chef, first.id);
     expect((await stock.cases.get(chef, caseId))!.devices).toHaveLength(1);
     await stock.cases.remove(chef, caseId);
     expect(await stock.devices.get(chef, second.id)).toMatchObject({ case: null, condition: 'ok' });
@@ -430,7 +431,7 @@ describe('Etiketten', () => {
     const id = await devicesOf('Robe Spiider', { count: '3' });
     await stock.cases.create(chef, { name: 'Lichtcase' });
     const retired = (await stock.articles.get(chef, id))!.devices[2]!;
-    await stock.devices.setCondition(chef, retired.id, 'retired');
+    await stock.devices.retire(chef, retired.id);
 
     const open = await stock.labels.list(chef, null);
     expect(open.map((label) => [label.title, label.detail])).toEqual([
@@ -463,7 +464,7 @@ describe('Geräte-IDs', () => {
     const { chef, devicesOf, useShortCodes } = await stockCompany(owner, stock);
     const id = await devicesOf('Shure SM58', { count: '3' });
     const [, second, retired] = (await stock.articles.get(chef, id))!.devices;
-    await stock.devices.setCondition(chef, retired!.id, 'retired');
+    await stock.devices.retire(chef, retired!.id);
     await stock.labels.markPrinted(chef, [second!.id]);
     expect(await tagsOf(chef, id)).toEqual(['', '', '']);
     expect(await stock.devices.nextTag(chef, id)).toBeNull();
@@ -567,7 +568,7 @@ describe('Firmentrennung', () => {
     const fails = [
       () => stock.articles.changeStock(b.chef, cable, { mode: 'add', amount: '1' }),
       () => stock.articles.setActive(b.chef, articleId, false),
-      () => stock.devices.setCondition(b.chef, device.id, 'retired'),
+      () => stock.devices.retire(b.chef, device.id),
       () => stock.devices.add(b.chef, articleId, { count: '1' }),
       () => b.devicesOf('Fremder Ort', { locationId: place }),
       () => b.devicesOf('Fremdes Gewerk', { categoryId: a.categoryId }),
@@ -589,7 +590,7 @@ describe('Verlauf', () => {
     const device = (await stock.articles.get(chef, articleId))!.devices[0]!;
     const caseId = await stock.cases.create(chef, { name: 'Pultcase' });
     await stock.cases.addDevice(chef, caseId, '1');
-    await stock.devices.setCondition(chef, device.id, 'defective');
+    await stock.repairs.report(chef, { type: 'device', id: device.id }, broken);
     await stock.devices.update(chef, device.id, { purchaseValue: '24900' });
 
     const tenant = { companyId: chef.companyId, userId: chef.id };
@@ -609,6 +610,9 @@ describe('Verlauf', () => {
       [],
     ]);
 
+    const target = { type: 'device', id: device.id } as const;
+    const [repair] = await stock.repairs.ofTarget(chef, target);
+    await stock.repairs.remove(chef, repair!.id);
     await stock.devices.remove(chef, device.id);
     const [last] = (await stock.audit.list(tenant, {})).entries;
     expect(auditTitle(last!)).toMatch(/hat das Gerät Yamaha DM7, Nr\. 1 gelöscht$/);

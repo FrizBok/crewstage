@@ -12,6 +12,7 @@ import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { dailyRentLabel } from '../../../../../server/taxation.ts';
 import { today } from '../../../../../server/today.ts';
 import { CoverageSection, DeadlineSection } from '../../../fristen/_teile/deadline-section.tsx';
+import { RepairSection } from '../../../werkstatt/_teile/repair-section.tsx';
 import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, History } from '../../_teile/details.tsx';
 import { dayCount, FreeStrip } from '../../_teile/free.tsx';
@@ -105,7 +106,10 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
                   <span key="stock">
                     <span className="cs-figure">{article.stock.toLocaleString('de-DE')}</span>
                     {article.defective > 0 && (
-                      <span className="app-warning"> davon {article.defective} defekt</span>
+                      <span className="app-warning app-nowrap">
+                        {' '}
+                        davon {article.defective} defekt
+                      </span>
                     )}
                   </span>,
                 ],
@@ -123,6 +127,15 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
             <FreeStrip from={day} {...free.get(id)!} />
             <Bookings bookings={orderList} today={day} />
           </section>
+
+          {isQuantity && (
+            <RepairSection
+              user={user}
+              target={{ type: 'article', id }}
+              today={day}
+              canReport={article.active}
+            />
+          )}
 
           {article.active &&
             (isQuantity ? (

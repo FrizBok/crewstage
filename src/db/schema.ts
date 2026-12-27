@@ -829,6 +829,154 @@ export const deadlineChecks = pgTable(
   ],
 );
 
+/* Werkstatt, siehe docs/plaene/phase-5-werkstatt.md */
+
+/** Die letzten beiden schließen den Auftrag: freigegeben oder nicht zu retten. */
+export const repairStatus = pgEnum('repair_status', [
+  'reported',
+  'in_progress',
+  'waiting',
+  'done',
+  'released',
+  'scrapped',
+]);
+
+/** Werkstattauftrag für ein Fahrzeug, ein Gerät oder eine Stückzahl eines Mengenartikels. */
+export const repairs = pgTable(
+  'repairs',
+  {
+    id: id(),
+    companyId: companyId(),
+    /** Fortlaufend je Firma. */
+    number: integer().notNull(),
+    vehicleId: uuid(),
+    deviceId: uuid(),
+    articleId: uuid(),
+    quantity: integer().notNull().default(1),
+    /** Was kaputt oder zu tun ist, in wenigen Worten. */
+    title: text().notNull(),
+    description: text().notNull().default(''),
+    status: repairStatus().notNull().default('reported'),
+    /** Nicht einsatzfähig: gesperrt bis zur Freigabe, siehe src/server/workshop/blocking.ts */
+    blocksUse: boolean().notNull(),
+    /** Fremde Werkstatt. Leer heißt: im eigenen Haus. */
+    workshop: text().notNull().default(''),
+    /** Der Auftrag, bei dem es aufgefallen ist. */
+    orderId: uuid(),
+    /** Die Prüfung oder Wartung, aus der er entstanden ist. */
+    deadlineId: uuid(),
+    photoFileId: uuid(),
+    reportedOn: date().notNull(),
+    /** Leer bei allem, was schon vor den Werkstattaufträgen defekt war. */
+    reportedBy: uuid(),
+    closedOn: date(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('repairs_company_id_id_unique').on(t.companyId, t.id),
+    unique('repairs_number_unique').on(t.companyId, t.number),
+    index().on(t.companyId, t.closedOn),
+    index().on(t.companyId, t.vehicleId),
+    index().on(t.companyId, t.deviceId),
+    index().on(t.companyId, t.articleId),
+    index().on(t.companyId, t.orderId),
+    index().on(t.companyId, t.deadlineId),
+    // Ohne „cascade“: Was in der Werkstatt war, verhindert das Löschen.
+    foreignKey({
+      name: 'repairs_vehicle_fk',
+      columns: [t.companyId, t.vehicleId],
+      foreignColumns: [vehicles.companyId, vehicles.id],
+    }),
+    foreignKey({
+      name: 'repairs_device_fk',
+      columns: [t.companyId, t.deviceId],
+      foreignColumns: [devices.companyId, devices.id],
+    }),
+    foreignKey({
+      name: 'repairs_article_fk',
+      columns: [t.companyId, t.articleId],
+      foreignColumns: [articles.companyId, articles.id],
+    }),
+    foreignKey({
+      name: 'repairs_order_fk',
+      columns: [t.companyId, t.orderId],
+      foreignColumns: [orders.companyId, orders.id],
+    }),
+    foreignKey({
+      name: 'repairs_deadline_fk',
+      columns: [t.companyId, t.deadlineId],
+      foreignColumns: [deadlines.companyId, deadlines.id],
+    }),
+    foreignKey({
+      name: 'repairs_photo_fk',
+      columns: [t.companyId, t.photoFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    foreignKey({
+      name: 'repairs_reported_by_fk',
+      columns: [t.companyId, t.reportedBy],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    check('repairs_target', sql`num_nonnulls(${t.vehicleId}, ${t.deviceId}, ${t.articleId}) = 1`),
+    check(
+      'repairs_quantity',
+      sql`${t.quantity} > 0 and (${t.articleId} is not null or ${t.quantity} = 1)`,
+    ),
+    check(
+      'repairs_closed',
+      sql`(${t.closedOn} is not null) = (${t.status} in ('released', 'scrapped'))`,
+    ),
+  ],
+);
+
+/** labor: Arbeitszeit in Minuten. Alles andere sind Kosten. */
+export const repairEntryKind = pgEnum('repair_entry_kind', ['labor', 'part', 'service', 'other']);
+
+export const repairEntries = pgTable(
+  'repair_entries',
+  {
+    id: id(),
+    companyId: companyId(),
+    repairId: uuid().notNull(),
+    kind: repairEntryKind().notNull(),
+    enteredOn: date().notNull(),
+    minutes: integer(),
+    /** Brutto, wie auf dem Beleg. */
+    amountCents: integer(),
+    note: text().notNull().default(''),
+    /** Wer es eingetragen hat, bei Arbeitszeit also, wer gearbeitet hat. */
+    userId: uuid().notNull(),
+    receiptFileId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('repair_entries_company_id_id_unique').on(t.companyId, t.id),
+    index().on(t.companyId, t.repairId),
+    foreignKey({
+      name: 'repair_entries_repair_fk',
+      columns: [t.companyId, t.repairId],
+      foreignColumns: [repairs.companyId, repairs.id],
+    }),
+    foreignKey({
+      name: 'repair_entries_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    foreignKey({
+      name: 'repair_entries_receipt_fk',
+      columns: [t.companyId, t.receiptFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    check(
+      'repair_entries_values',
+      sql`(${t.kind} = 'labor') = (${t.minutes} is not null)
+        and (${t.kind} = 'labor') = (${t.amountCents} is null)
+        and (${t.minutes} is null or ${t.minutes} > 0)
+        and (${t.amountCents} is null or ${t.amountCents} >= 0)`,
+    ),
+  ],
+);
+
 /*
  * Schema "auth": alles, was keiner Firma gehört, also die Anmeldung und der Versand von CrewStage
  * selbst. Nur die Datenbankrolle crewstage_auth kommt heran, die Anwendungsrolle nicht.

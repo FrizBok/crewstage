@@ -9,7 +9,15 @@ import { formatDay, formatPeriod, formatTime } from '../../server/dates.ts';
 import type { DeadlineGroup } from '../../server/deadlines/rows.ts';
 import { type OrderSummary, phaseOf } from '../../server/orders/orders.ts';
 import { can } from '../../server/permissions.ts';
-import { articles, bookings, company, deadlines, orders, team } from '../../server/runtime.ts';
+import {
+  articles,
+  bookings,
+  company,
+  deadlines,
+  orders,
+  repairs,
+  team,
+} from '../../server/runtime.ts';
 import { requireUser, tenantOf } from '../../server/session.ts';
 import { today } from '../../server/today.ts';
 import { shortageText } from './auftraege/_teile/shortage-notice.tsx';
@@ -17,21 +25,28 @@ import { PhaseStatus } from './auftraege/_teile/status.tsx';
 import { checkHref, groupDetail } from './fristen/_teile/deadline-table.tsx';
 import { DueDate } from './fristen/_teile/due-date.tsx';
 import { groupHref } from './fristen/_teile/links.ts';
+import { RepairList } from './werkstatt/_teile/repair-list.tsx';
 
 export const metadata: Metadata = { title: 'Heute' };
 
 export default async function TodayPage() {
   const user = await requireUser();
   const day = today();
-  const [steps, agenda, shortages, due] = await Promise.all([
+  const [steps, agenda, shortages, due, { repairs: broken, hasMore }] = await Promise.all([
     can(user.roles, 'users:manage') ? firstSteps(user) : [],
     orders.agenda(user),
     can(user.roles, 'orders:read-all') ? bookings.allShortages(user) : [],
     can(user.roles, 'deadlines:read') ? deadlines.due(user) : [],
+    can(user.roles, 'repairs:read')
+      ? repairs.list(user, { limit: repairLimit })
+      : { repairs: [], hasMore: false },
   ]);
   const { overdue, leaving, returning, upcoming } = agenda;
   const isSettingUp = steps.some((step) => !step.done);
-  const isEmpty = [overdue, leaving, returning, upcoming, due].every((list) => list.length === 0);
+  const isEmpty = [overdue, leaving, returning, upcoming, due, broken].every(
+    (list) => list.length === 0,
+  );
+  const hasSide = due.length + broken.length > 0;
   return (
     <>
       <h1 className="cs-title-1">Heute</h1>
@@ -61,7 +76,7 @@ export default async function TodayPage() {
           </div>
         )
       ) : (
-        <div className={due.length > 0 ? 'app-split app-today' : 'app-split'}>
+        <div className={hasSide ? 'app-split app-today' : 'app-split'}>
           <div className="app-split__column">
             <Orders title="Überfällig" orders={overdue} today={day}>
               {(order) => `Rückgabe war ${formatDay(order.endsOn, day)}`}
@@ -78,9 +93,20 @@ export default async function TodayPage() {
               {(order) => formatTime(order.endsAt)}
             </Orders>
           </div>
-          {due.length > 0 && (
+          {hasSide && (
             <div className="app-split__column">
-              <Due groups={due} today={day} canManage={can(user.roles, 'deadlines:manage')} />
+              {due.length > 0 && (
+                <Due groups={due} today={day} canManage={can(user.roles, 'deadlines:manage')} />
+              )}
+              {broken.length > 0 && (
+                <section className="app-section">
+                  <h2 className="cs-title-2">Werkstatt</h2>
+                  <RepairList repairs={broken} today={day} canOpen showTarget />
+                  <Link className="cs-button cs-button--secondary" href="/werkstatt">
+                    {hasMore ? 'Alle ansehen' : 'Zur Werkstatt'}
+                  </Link>
+                </section>
+              )}
             </div>
           )}
           <div className="app-split__column">
@@ -139,6 +165,7 @@ function Orders({
 }
 
 const dueLimit = 8;
+const repairLimit = 6;
 
 /** Prüfungen und Termine, die überfällig sind oder bald anstehen. */
 function Due({

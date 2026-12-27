@@ -15,6 +15,7 @@ let today = monday;
 let owner: Pool;
 let app: Pool;
 let stock: Stock;
+const broken = { title: 'Defekt', blocksUse: '1' };
 
 beforeAll(async () => {
   owner = ownerPool();
@@ -187,8 +188,8 @@ describe('Verfügbarkeit', () => {
     const { chef, devicesOf, devicesIn, free } = await company();
     const lamp = await devicesOf('Robe Spiider', { count: '4' });
     const [a, b] = await devicesIn(lamp);
-    await stock.devices.setCondition(chef, a!.id, 'defective');
-    await stock.devices.setCondition(chef, b!.id, 'retired');
+    await stock.repairs.report(chef, { type: 'device', id: a!.id }, broken);
+    await stock.devices.retire(chef, b!.id);
     expect(await free(lamp)).toEqual([2]);
   });
 
@@ -200,7 +201,7 @@ describe('Verfügbarkeit', () => {
     for (const number of ['1', '2', '3']) await stock.cases.addDevice(chef, box, number);
     await stock.cases.setQuantity(chef, box, { articleId: cable, quantity: '5' });
     const third = (await devicesIn(radio))[2]!;
-    await stock.devices.setCondition(chef, third.id, 'defective');
+    await stock.repairs.report(chef, { type: 'device', id: third.id }, broken);
 
     const gala = await plan('Gala', '2027-01-07', '2027-01-08');
     await book(gala, box, 1, { type: 'case' });
@@ -323,8 +324,8 @@ describe('Laden', () => {
   it('lässt Defektes und Ausgemustertes stehen', async () => {
     const { chef, lamp, devicesIn, load } = await gala();
     const [a, b] = await devicesIn(lamp);
-    await stock.devices.setCondition(chef, a!.id, 'defective');
-    await stock.devices.setCondition(chef, b!.id, 'retired');
+    await stock.repairs.report(chef, { type: 'device', id: a!.id }, broken);
+    await stock.devices.retire(chef, b!.id);
     await expect(load('1')).rejects.toThrow('defekt');
     await expect(load('2')).rejects.toThrow('ausgemustert');
   });
@@ -382,7 +383,11 @@ describe('Laden', () => {
     await stock.cases.addDevice(chef, box, '3');
     await stock.cases.addDevice(chef, box, '4');
     await stock.cases.setQuantity(chef, box, { articleId: cable, quantity: '5' });
-    await stock.devices.setCondition(chef, (await devicesIn(lamp))[3]!.id, 'defective');
+    await stock.repairs.report(
+      chef,
+      { type: 'device', id: (await devicesIn(lamp))[3]!.id },
+      broken,
+    );
     const { code } = (await stock.cases.get(chef, box))!;
     expect((await load(code)).question).toBe('Lichtcase ist nicht gebucht.');
     await book(order, box, 1, { type: 'case' });

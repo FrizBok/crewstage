@@ -3,19 +3,11 @@
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { type FormState, handleForm } from '../../../server/form.ts';
-import { InputError } from '../../../server/input.ts';
 import type { ItemType } from '../../../server/orders/availability.ts';
 import type { ScanResult } from '../../../server/orders/loading.ts';
 import type { OrderStatus } from '../../../server/orders/shared.ts';
-import { can, type Permission } from '../../../server/permissions.ts';
-import {
-  bookings,
-  customers,
-  devices,
-  loading,
-  orders,
-  orderVehicles,
-} from '../../../server/runtime.ts';
+import type { Permission } from '../../../server/permissions.ts';
+import { bookings, customers, loading, orders, orderVehicles } from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
 
@@ -202,18 +194,6 @@ export async function takeBackAll(
   return run('orders:load', data, async (user) => {
     await loading.takeBackAll(user, orderId);
     return {};
-  });
-}
-
-export async function markDefective(
-  deviceId: string,
-  _: FormState,
-  data: FormData,
-): Promise<FormState> {
-  return run('orders:load', data, async (user) => {
-    if (!can(user.roles, 'stock:manage')) throw new InputError('form', 'Das darf nur das Lager.');
-    await devices.setCondition(user, deviceId, 'defective');
-    return { done: 'Als defekt markiert' };
   });
 }
 

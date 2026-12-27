@@ -23,6 +23,8 @@ import { createCategoryService, createLocationService } from './stock/places.ts'
 import { createScaleService } from './stock/scale.ts';
 import { today } from './today.ts';
 import { createUserService } from './users.ts';
+import { createRepairEntryService } from './workshop/entries.ts';
+import { createRepairService } from './workshop/repairs.ts';
 
 /* Die Dienste der laufenden Anwendung. Tests bauen sich eigene. */
 
@@ -42,7 +44,7 @@ export const files = createFileService({
 });
 
 export const articles = createArticleService({ withTenant, files });
-export const devices = createDeviceService({ withTenant });
+export const devices = createDeviceService({ withTenant, today });
 export const cases = createCaseService({ withTenant });
 export const locations = createLocationService({ withTenant });
 export const categories = createCategoryService({ withTenant });
@@ -60,3 +62,6 @@ export const orderVehicles = createOrderVehicleService({ withTenant, today });
 export const vehicles = createVehicleService({ withTenant, today, files });
 export const vehicleEntries = createEntryService({ withTenant, today, files });
 export const deadlines = createDeadlineService({ withTenant, today, files });
+
+export const repairs = createRepairService({ withTenant, today, files });
+export const repairEntries = createRepairEntryService({ withTenant, today, files });

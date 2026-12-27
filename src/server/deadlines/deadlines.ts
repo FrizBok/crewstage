@@ -1,4 +1,15 @@
-import { and, desc, eq, inArray, isNull, ne, notExists, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
 import {
   articles,
@@ -6,6 +17,7 @@ import {
   deadlineKind,
   deadlines,
   devices,
+  repairs,
   vehicles,
 } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
@@ -15,6 +27,7 @@ import type { FleetOptions } from '../fleet/vehicles.ts';
 import { InputError, optionalText, requiredText } from '../input.ts';
 import { wholeNumber } from '../stock/amounts.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
+import { repairFailed } from '../workshop/blocking.ts';
 import {
   type DeadlineKind,
   deadlineKinds,
@@ -85,16 +98,7 @@ export function createDeadlineService({
     filter: { search?: string; only?: 'vehicle' | 'stock' } = {},
   ): Promise<DeadlineGroup[]> {
     const words = (filter.search ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
-    const rows = await read(actor, (tx) =>
-      openDeadlines(
-        tx,
-        today(),
-        filter.only &&
-          (filter.only === 'vehicle'
-            ? sql`${deadlines.vehicleId} is not null`
-            : isNull(deadlines.vehicleId)),
-      ),
-    );
+    const rows = await read(actor, (tx) => openDeadlines(tx, today(), onlyArea(filter.only)));
     return grouped(
       rows.filter((row) =>
         words.every((word) =>
@@ -107,6 +111,27 @@ export function createDeadlineService({
   /** Für die Startseite: überfällig oder bald fällig. */
   const due = async (actor: Actor): Promise<DeadlineGroup[]> =>
     grouped(await read(actor, (tx) => openDeadlines(tx, today(), isDue(today()))));
+
+  /** Für die Werkstatt: fällige Prüfungen und Wartungen, für die noch kein Auftrag läuft. */
+  async function dueWork(actor: Actor, only?: 'vehicle' | 'stock'): Promise<DeadlineGroup[]> {
+    const rows = await read(actor, (tx) =>
+      openDeadlines(
+        tx,
+        today(),
+        and(
+          isDue(today()),
+          onlyArea(only),
+          notExists(
+            tx
+              .select({ id: repairs.id })
+              .from(repairs)
+              .where(and(eq(repairs.deadlineId, deadlines.id), isNull(repairs.closedOn))),
+          ),
+        ),
+      ),
+    );
+    return grouped(rows.filter((row) => !deadlineKinds[row.kind].isContract));
+  }
 
   /** Was als Nächstes fällig ist, je Fahrzeug. */
   async function nextPerVehicle(actor: Actor): Promise<Map<string, DeadlineRow>> {
@@ -322,7 +347,13 @@ export function createDeadlineService({
       const documented = tx
         .select({ id: deadlineChecks.deadlineId })
         .from(deadlineChecks)
-        .where(inArray(deadlineChecks.deadlineId, ids));
+        .where(inArray(deadlineChecks.deadlineId, ids))
+        .union(
+          tx
+            .select({ id: sql<string>`${repairs.deadlineId}` })
+            .from(repairs)
+            .where(inArray(repairs.deadlineId, ids)),
+        );
       await tx
         .update(deadlines)
         .set({ closedOn: today() })
@@ -342,7 +373,7 @@ export function createDeadlineService({
 
   /**
    * Hakt eine oder viele gleiche Fristen ab. Bestanden oder erledigt: Sie rücken weiter oder sind
-   * abgeschlossen. Nicht bestanden: Sie bleiben offen, und das Teil gilt als defekt.
+   * abgeschlossen. Nicht bestanden: Sie bleiben offen, und jedes Teil bekommt einen Werkstattauftrag.
    */
   async function check(
     actor: Actor,
@@ -412,16 +443,17 @@ export function createDeadlineService({
             );
         }
       } else {
-        await markDefective(
-          tx,
-          devices,
-          rows.flatMap((row) => row.deviceId ?? []),
-        );
-        await markDefective(
-          tx,
-          vehicles,
-          rows.flatMap((row) => row.vehicleId ?? []),
-        );
+        const failed = rows.map(({ id: deadlineId, vehicleId, deviceId }) => ({
+          deadlineId,
+          vehicleId,
+          deviceId,
+        }));
+        await repairFailed(tx, actor.companyId, failed, {
+          title: `${deadlineLabel(rows[0]!)} nicht bestanden`,
+          description: documented.note,
+          reportedBy: actor.id,
+          reportedOn: today(),
+        });
       }
       return null;
     });
@@ -485,6 +517,7 @@ export function createDeadlineService({
   return {
     list,
     due,
+    dueWork,
     nextPerVehicle,
     ofTarget,
     coverage,
@@ -506,23 +539,14 @@ const columnOf = (type: DeadlineTarget) =>
     article: deadlines.articleId,
   })[type];
 
+const onlyArea = (only?: 'vehicle' | 'stock') =>
+  only && (only === 'vehicle' ? isNotNull(deadlines.vehicleId) : isNull(deadlines.vehicleId));
+
 const devicesOf = (tx: TenantTransaction, articleId: string): SQL =>
   inArray(
     deadlines.deviceId,
     tx.select({ id: devices.id }).from(devices).where(eq(devices.articleId, articleId)),
   );
-
-async function markDefective(
-  tx: TenantTransaction,
-  table: typeof devices | typeof vehicles,
-  ids: string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  await tx
-    .update(table)
-    .set({ condition: 'defective' })
-    .where(and(inArray(table.id, ids), eq(table.condition, 'ok')));
-}
 
 /** Eine Plakette nennt nur den Monat und gilt bis zu dessen Ende. */
 const lastValidDay = (kind: DeadlineKind, day: string) =>

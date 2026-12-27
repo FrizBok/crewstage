@@ -23,7 +23,7 @@ export function ScanPanel({ orderId, mode }: { orderId: string; mode: ScanMode }
           }}
         />
       )}
-      <ScanAnswer mode={mode} state={state} action={action} />
+      <ScanAnswer orderId={orderId} mode={mode} state={state} action={action} />
       <form className="app-form app-form--inline" action={action} noValidate>
         <TextField
           name="text"

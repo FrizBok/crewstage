@@ -112,6 +112,9 @@ const references = [
   'vehicle_id',
   'driver_id',
   'deadline_id',
+  'repair_id',
+  'reported_by',
+  'user_id',
 ];
 
 /** Setzt Namen ein, wo im Protokoll nur Kennungen stehen. */
@@ -166,6 +169,12 @@ const deadlineTargetSql = sql`
   left join vehicles v on v.id = f.vehicle_id left join devices d on d.id = f.device_id
   left join articles a on a.id = coalesce(f.article_id, d.article_id)`;
 
+/** „Kabel gebrochen, Shure SM58, Nr. 2“, in Abfragen, in denen repairs „r“ heißt. */
+const repairNameSql = sql`r.title || ', ' || coalesce(v.name, a.name || coalesce(', ' || ${deviceNumberSql}, ''))`;
+const repairTargetSql = sql`
+  left join vehicles v on v.id = r.vehicle_id left join devices d on d.id = r.device_id
+  left join articles a on a.id = coalesce(r.article_id, d.article_id)`;
+
 /** Neue Tabellen mit einem Namen hier ergänzen. */
 async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string, string>> {
   const wanted = [...new Set(ids)];
@@ -199,6 +208,9 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
       union all select f.id, ${deadlineNameSql} from deadlines f ${deadlineTargetSql}
       union all select k.id, ${deadlineNameSql} from deadline_checks k
         join deadlines f on f.id = k.deadline_id ${deadlineTargetSql}
+      union all select r.id, ${repairNameSql} from repairs r ${repairTargetSql}
+      union all select w.id, ${repairNameSql} from repair_entries w
+        join repairs r on r.id = w.repair_id ${repairTargetSql}
     ) as named where id in ${wanted}`);
   return new Map(rows.map((row) => [row.id, row.name]));
 }

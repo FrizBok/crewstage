@@ -1,6 +1,13 @@
 import type { Permission } from '../../../../../server/permissions.ts';
 import { can } from '../../../../../server/permissions.ts';
-import { deadlines, files, vehicleEntries, vehicles } from '../../../../../server/runtime.ts';
+import {
+  deadlines,
+  files,
+  repairEntries,
+  repairs,
+  vehicleEntries,
+  vehicles,
+} from '../../../../../server/runtime.ts';
 import { currentSession, tenantOf } from '../../../../../server/session.ts';
 import type { Actor } from '../../../../../server/stock/shared.ts';
 
@@ -15,6 +22,8 @@ const documents: Record<
   },
   beleg: { permission: 'fleet:costs', find: vehicleEntries.receipt },
   pruefbericht: { permission: 'deadlines:read', find: deadlines.report },
+  werkstattfoto: { permission: 'repairs:read', find: repairs.photo },
+  werkstattbeleg: { permission: 'repairs:read', find: repairEntries.receipt },
 };
 
 export async function GET(

@@ -24,6 +24,7 @@ import {
 } from './devices.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
 import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
+import { blockedOf, blockedQuantity } from '../workshop/blocking.ts';
 
 export type ArticleKind = (typeof articleKind.enumValues)[number];
 
@@ -32,7 +33,7 @@ export const articlePageSize = 100;
 export interface ArticleFilter {
   search?: string;
   categoryId?: string;
-  /** low: unter Mindestbestand. defective: mit defekten Geräten. inactive: ausgelistet. */
+  /** low: unter Mindestbestand. defective: davon ist etwas defekt. inactive: ausgelistet. */
   only?: 'low' | 'defective' | 'inactive';
   limit?: number;
 }
@@ -59,7 +60,9 @@ const devicesOf = (condition: SQL) => sql<number>`(
 /** Bestand: gezählte Menge oder die Zahl der Geräte, die nicht ausgemustert sind. */
 const stock = sql<number>`case when ${articles.kind} = 'quantity' then ${articles.quantity}
   else ${devicesOf(sql`${devices.condition} <> 'retired'`)} end`;
-const defective = devicesOf(sql`${devices.condition} = 'defective'`);
+/** Defekte Geräte oder die Stückzahl, die laut Werkstatt nicht einsatzfähig ist. */
+const defective = sql<number>`case when ${articles.kind} = 'quantity' then ${blockedQuantity}
+  else ${devicesOf(sql`${devices.condition} = 'defective'`)} end`;
 const isLow = sql`${articles.quantity} < ${articles.minStock}`;
 
 export function createArticleService({
@@ -73,7 +76,7 @@ export function createArticleService({
         eq(articles.active, filter.only !== 'inactive'),
         isId(filter.categoryId) ? eq(articles.categoryId, filter.categoryId) : undefined,
         filter.only === 'low' ? isLow : undefined,
-        filter.only === 'defective' ? sql`${defective} > 0` : undefined,
+        filter.only === 'defective' ? sql`(${defective}) > 0` : undefined,
         ...searchWords(filter.search).map((word) => matches(tx, word, paths)),
       );
       const limit = filter.limit ?? articlePageSize;
@@ -233,6 +236,13 @@ export function createArticleService({
           `${packed} Stück stecken laut Liste in Cases. Nimm dort zuerst welche heraus.`,
         );
       }
+      const blocked = await blockedOf(tx, id);
+      if (quantity < blocked) {
+        throw new InputError(
+          'amount',
+          `${blocked} Stück sind in der Werkstatt. Gib sie dort zuerst frei oder muster sie aus.`,
+        );
+      }
       return { quantity };
     });
     return quantity;
@@ -258,6 +268,10 @@ export function createArticleService({
         case_items_article_fk: ['form', 'Davon steckt noch etwas in einem Case.'],
         bookings_article_fk: ['form', inOrders],
         issued_items_article_fk: ['form', inOrders],
+        repairs_article_fk: [
+          'form',
+          'Dafür gibt es Werkstattaufträge. List es aus, statt es zu löschen.',
+        ],
         deadline_checks_deadline_fk: [
           'form',
           'Dafür sind Prüfungen dokumentiert. List es aus, statt es zu löschen.',

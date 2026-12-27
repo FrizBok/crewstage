@@ -135,7 +135,11 @@ test('ein Gerät hat Zustand, Angaben und Verlauf', async () => {
 
   await chef.getByRole('link', { name: /Nr\. 2/ }).click();
   await expect(chef.getByRole('heading', { name: 'Robe Spiider, Nr. 2' })).toBeVisible();
-  await chef.getByRole('button', { name: 'Als defekt markieren' }).click();
+  await chef.getByRole('link', { name: 'Defekt melden' }).click();
+  await chef.getByLabel('Was ist kaputt oder zu tun?').fill('Lüfter schleift');
+  await chef.getByRole('button', { name: 'Melden' }).click();
+  await expect(chef.getByRole('heading', { name: 'Lüfter schleift' })).toBeVisible();
+  await chef.getByRole('link', { name: 'Robe Spiider, Nr. 2' }).click();
   await expect(chef.getByText('Zustand: Einsatzbereit → Defekt')).toBeVisible();
   await chef.getByLabel('Kaufdatum').fill('2024-03-01');
   await chef.getByLabel('Wert je Stück').fill('4.900,00');

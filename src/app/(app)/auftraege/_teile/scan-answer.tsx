@@ -1,9 +1,14 @@
 'use client';
 
 import { Check, TriangleAlert } from 'lucide-react';
-import { useActionState } from 'react';
+import Link from 'next/link';
+import { useActionState, useState } from 'react';
+import { TextField } from '../../../../components/fields.tsx';
 import { DoneMessage, FormError, SubmitButton } from '../../../../components/form.tsx';
-import { type ScanState, loadItem, markDefective, takeBackItem } from '../actions.ts';
+import type { ScanResult } from '../../../../server/orders/loading.ts';
+import { reportReturned } from '../../werkstatt/actions.ts';
+import { reportHref } from '../../werkstatt/_teile/links.ts';
+import { type ScanState, loadItem, takeBackItem } from '../actions.ts';
 
 export type ScanMode = 'load' | 'return';
 export const scanActions = { load: loadItem, return: takeBackItem };
@@ -11,15 +16,17 @@ export type ScanAction = (data: FormData) => void;
 
 /** Antwort auf einen Scan: Bestätigung, Rückfrage oder die Frage nach der Stückzahl. */
 export function ScanAnswer({
+  orderId,
   mode,
   state,
   action,
 }: {
+  orderId: string;
   mode: ScanMode;
   state: ScanState;
   action: ScanAction;
 }) {
-  const { done, question, retry, amount, device, errors } = state;
+  const { done, question, retry, amount, returned, errors } = state;
   // Ein Fehler bei der Stückzahl lässt die Frage danach stehen.
   const articleId = amount?.articleId ?? (errors?.amount && state.values?.articleId);
   return (
@@ -49,10 +56,20 @@ export function ScanAnswer({
           <div className="cs-notice">
             <Check className="cs-icon" aria-hidden />
             <p className="cs-notice__text cs-strong">{done}</p>
-            {device && <DefectForm key={device.id} id={device.id} />}
+            {returned?.type === 'article' && (
+              <Link
+                className="cs-button cs-button--secondary"
+                href={reportHref(returned, { auftrag: orderId, von: 'ruecknahme' })}
+              >
+                Defekt melden
+              </Link>
+            )}
           </div>
         )}
       </div>
+      {done && returned?.type === 'device' && (
+        <DefectForm key={returned.id} orderId={orderId} device={returned} />
+      )}
       {articleId && (
         <form className="app-book__form" action={action} noValidate>
           <input type="hidden" name="articleId" value={articleId} />
@@ -78,16 +95,51 @@ export function ScanAnswer({
   );
 }
 
-function DefectForm({ id }: { id: string }) {
-  const [state, action] = useActionState(markDefective.bind(null, id), {});
+/** Klappt erst auf, wenn wirklich etwas kaputt ist. Danach geht das Scannen gleich weiter. */
+function DefectForm({
+  orderId,
+  device,
+}: {
+  orderId: string;
+  device: NonNullable<ScanResult['returned']>;
+}) {
+  const [state, action] = useActionState(
+    reportReturned.bind(null, { type: device.type, id: device.id }, orderId),
+    {},
+  );
+  const [isOpen, setOpen] = useState(false);
+  if (state.done) return <DoneMessage state={state} />;
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        className="cs-button cs-button--secondary"
+        onClick={() => setOpen(true)}
+      >
+        Defekt melden
+      </button>
+    );
+  }
   return (
-    <form action={action}>
+    <form className="app-form" action={action} noValidate>
       <FormError state={state} />
-      {state.done ? (
-        <DoneMessage state={state} />
-      ) : (
-        <SubmitButton variant="secondary">Als defekt markieren</SubmitButton>
-      )}
+      <TextField
+        name="title"
+        label={`Was ist an ${device.name} kaputt?`}
+        maxLength={120}
+        autoComplete="off"
+        autoFocus
+        state={state}
+      />
+      <div className="app-actions">
+        <SubmitButton variant="secondary">Defekt melden</SubmitButton>
+        <Link
+          className="cs-button cs-button--quiet"
+          href={reportHref(device, { auftrag: orderId, von: 'ruecknahme' })}
+        >
+          Mit Foto
+        </Link>
+      </div>
     </form>
   );
 }
