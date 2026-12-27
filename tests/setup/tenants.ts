@@ -5,6 +5,7 @@ import { connectionConfig } from '../../src/db/config.ts';
 
 export const ownerPool = () => new Pool({ ...connectionConfig('owner'), max: 2 });
 export const appPool = (max = 5) => new Pool({ ...connectionConfig('app'), max });
+export const authPool = () => new Pool({ ...connectionConfig('auth'), max: 5 });
 
 export function newCompany(owner: Pool, name = 'Testfirma') {
   return createCompany(owner, {

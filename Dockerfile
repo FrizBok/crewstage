@@ -19,11 +19,13 @@ RUN npm ci --omit=dev \
 COPY drizzle ./drizzle
 COPY scripts ./scripts
 COPY src/db ./src/db
+COPY src/server ./src/server
 USER node
 CMD ["node", "scripts/migrate.ts"]
 
 FROM base AS app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+RUN mkdir -p /data/files && chown node:node /data/files
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 USER node

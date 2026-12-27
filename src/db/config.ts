@@ -4,13 +4,15 @@ import type { ClientConfig } from 'pg';
  * admin: Superuser, nur zum Anlegen der Rollen.
  * owner: besitzt die Tabellen, führt Migrationen und Verwaltungsbefehle aus.
  * app:   die laufende Anwendung, unterliegt der Firmentrennung.
+ * auth:  nur für die Anmeldung; sieht Nutzer aller Firmen, aber keine Fachdaten.
  */
-export type DbLogin = 'admin' | 'owner' | 'app';
+export type DbLogin = 'admin' | 'owner' | 'app' | 'auth';
 
 const logins = {
   admin: { user: 'postgres', passwordVariable: 'POSTGRES_PASSWORD' },
   owner: { user: 'crewstage_owner', passwordVariable: 'DB_OWNER_PASSWORD' },
   app: { user: 'crewstage_app', passwordVariable: 'DB_APP_PASSWORD' },
+  auth: { user: 'crewstage_auth', passwordVariable: 'DB_AUTH_PASSWORD' },
 } as const;
 
 export function requiredEnv(name: string): string {

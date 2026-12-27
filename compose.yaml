@@ -28,6 +28,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?fehlt, siehe .env.example}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt, siehe .env.example}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?fehlt, siehe .env.example}
+      # Nur für den Einladungslink, den der Befehl zum Anlegen einer Firma ausgibt.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      HTTP_PORT: ${HTTP_PORT:-8080}
     networks: [internal]
     depends_on:
       db:
@@ -41,8 +45,16 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 5432
-      # Bewusst nur dieses eine Passwort: Die Anwendung darf keine Tabellen ändern.
+      # Bewusst nur diese beiden Passwörter: Die Anwendung darf keine Tabellen ändern.
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt, siehe .env.example}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?fehlt, siehe .env.example}
+      SECRET_KEY: ${SECRET_KEY:?fehlt, siehe .env.example}
+      FILES_DIR: /data/files
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      HTTP_PORT: ${HTTP_PORT:-8080}
+      MAIL_ALLOW_PRIVATE_HOSTS: ${MAIL_ALLOW_PRIVATE_HOSTS:-}
+    volumes:
+      - files:/data/files
     networks: [internal, edge]
     depends_on:
       db:
@@ -75,5 +87,6 @@ networks:
 
 volumes:
   db:
+  files:
   caddy_data:
   caddy_config:

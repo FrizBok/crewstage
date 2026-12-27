@@ -2,6 +2,8 @@ import { parseArgs } from 'node:util';
 import { Pool } from 'pg';
 import { createCompany } from '../src/db/company.ts';
 import { connectionConfig } from '../src/db/config.ts';
+import { createAuth } from '../src/server/auth.ts';
+import { passwordLinkUrl } from '../src/server/base-url.ts';
 
 const { values } = parseArgs({
   options: {
@@ -19,14 +21,19 @@ if (!firma?.trim() || !chef?.trim() || !email?.includes('@')) {
   process.exit(1);
 }
 
-const pool = new Pool(connectionConfig('owner'));
+const ownerPool = new Pool(connectionConfig('owner'));
+const authPool = new Pool(connectionConfig('auth'));
 try {
-  const { companyId } = await createCompany(pool, {
+  const { userId } = await createCompany(ownerPool, {
     name: firma.trim(),
     chefName: chef.trim(),
     chefEmail: email,
   });
-  console.log(`Firma angelegt: ${companyId}`);
+  const { token, days } = await createAuth(() => authPool).createPasswordLink(userId);
+  console.log(
+    `Firma angelegt. Mit diesem Link setzt ${chef.trim()} das Passwort, ${days} Tage gültig:`,
+  );
+  console.log(passwordLinkUrl(token));
 } finally {
-  await pool.end();
+  await Promise.all([ownerPool.end(), authPool.end()]);
 }

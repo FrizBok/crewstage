@@ -16,5 +16,7 @@ umask 077
 sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(secret)/" \
   -e "s/^DB_OWNER_PASSWORD=.*/DB_OWNER_PASSWORD=$(secret)/" \
   -e "s/^DB_APP_PASSWORD=.*/DB_APP_PASSWORD=$(secret)/" \
+  -e "s/^DB_AUTH_PASSWORD=.*/DB_AUTH_PASSWORD=$(secret)/" \
+  -e "s/^SECRET_KEY=.*/SECRET_KEY=$(secret)/" \
   .env.example >.env
 echo ".env angelegt."

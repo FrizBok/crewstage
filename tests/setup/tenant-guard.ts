@@ -8,9 +8,11 @@ export async function findViolations(client: ClientBase): Promise<string[]> {
       from pg_class c
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
     ),
+    -- Bei companies ist die eigene Kennung die Firma.
     company_column as (
       select attrelid, attnum, attnotnull from pg_attribute
-      where attname = 'company_id' and not attisdropped
+      where attname = case when attrelid = 'companies'::regclass then 'id' else 'company_id' end
+        and not attisdropped
     )
     select relname || ': company_id fehlt oder darf leer sein' as violation
       from tables t left join company_column c on c.attrelid = t.oid
@@ -21,11 +23,17 @@ export async function findViolations(client: ClientBase): Promise<string[]> {
     union all
     select relname || ': genau eine Regel namens tenant_isolation erwartet'
       from tables t
-     where (select array_agg(polname::text) from pg_policy where polrelid = t.oid)
+     where (select array_agg(polname::text) from pg_policy
+             where polrelid = t.oid and polname <> 'auth_lookup')
            is distinct from array['tenant_isolation']
     union all
+    select relname || ': auth_lookup darf nur der Anmeldung das Lesen von Nutzern und Firmen erlauben'
+      from tables t join pg_policy p on p.polrelid = t.oid and p.polname = 'auth_lookup'
+     where relname not in ('users', 'companies') or p.polcmd <> 'r'
+        or p.polroles <> array['crewstage_auth'::regrole::oid]
+    union all
     select relname || ': Regel tenant_isolation weicht vom Muster ab'
-      from tables t join pg_policy p on p.polrelid = t.oid
+      from tables t join pg_policy p on p.polrelid = t.oid and p.polname = 'tenant_isolation'
      where array[pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid)]
            is distinct from array_fill(
              format('(%s = ( SELECT app.current_company_id() AS current_company_id))',
@@ -56,9 +64,15 @@ export async function findViolations(client: ClientBase): Promise<string[]> {
        and (c.relkind = 'm'
          or c.relkind = 'v' and not coalesce(c.reloptions && array['security_invoker=true', 'security_invoker=on'], false))
     union all
+    select c.relname || ': Anwendungsrolle kommt an Anmeldedaten heran'
+      from pg_class c
+     where c.relnamespace = 'auth'::regnamespace and c.relkind = 'r'
+       and (has_schema_privilege('crewstage_app', 'auth', 'usage')
+         or has_table_privilege('crewstage_app', c.oid, 'select, insert, update, delete'))
+    union all
     select rolname || ': Rolle kann die Firmentrennung umgehen'
       from pg_roles
-     where rolname in ('crewstage_app', 'crewstage_owner') and (rolsuper or rolbypassrls)
+     where rolname in ('crewstage_app', 'crewstage_auth', 'crewstage_owner') and (rolsuper or rolbypassrls)
     order by 1`);
   return rows.map((row) => row.violation);
 }

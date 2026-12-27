@@ -25,6 +25,7 @@ async function ensureRoles(client: Client): Promise<void> {
   const roles = [
     ['crewstage_owner', requiredEnv('DB_OWNER_PASSWORD')],
     ['crewstage_app', requiredEnv('DB_APP_PASSWORD')],
+    ['crewstage_auth', requiredEnv('DB_AUTH_PASSWORD')],
   ] as const;
 
   for (const [role, password] of roles) {
@@ -39,5 +40,5 @@ async function ensureRoles(client: Client): Promise<void> {
   const database = client.escapeIdentifier(client.database ?? '');
   await client.query(`alter database ${database} owner to crewstage_owner`);
   await client.query(`revoke all on database ${database} from public`);
-  await client.query(`grant connect on database ${database} to crewstage_app`);
+  await client.query(`grant connect on database ${database} to crewstage_app, crewstage_auth`);
 }

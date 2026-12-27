@@ -11,6 +11,14 @@ CREATE FUNCTION app.current_user_id() RETURNS uuid
 LANGUAGE sql STABLE PARALLEL SAFE
 RETURN nullif(current_setting('app.user_id', true), '')::uuid;
 --> statement-breakpoint
+-- Ersetzt die Werte aller Spalten, die auf _encrypted enden, durch einen nichtssagenden Kurzwert.
+CREATE FUNCTION app.mask_secrets(record jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE PARALLEL SAFE
+RETURN record || coalesce((
+  SELECT jsonb_object_agg(key, '#' || left(encode(sha256(convert_to(value #>> '{}', 'UTF8')), 'hex'), 8))
+    FROM jsonb_each(record)
+   WHERE key LIKE '%\_encrypted' AND value <> 'null'::jsonb), '{}'::jsonb);
+--> statement-breakpoint
 -- Schreibt das Änderungsprotokoll. Läuft mit den Rechten des Besitzers, damit die Anwendung
 -- selbst keine Einträge anlegen, ändern oder löschen darf.
 CREATE FUNCTION app.write_audit_log() RETURNS trigger
@@ -20,9 +28,15 @@ DECLARE
   before jsonb := CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END;
   after jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END;
   current_row jsonb := coalesce(after, before);
-  before_changes jsonb := before;
-  after_changes jsonb := after;
+  before_changes jsonb;
+  after_changes jsonb;
 BEGIN
+  -- Verschlüsselte Zugangsdaten gehören nicht ins Protokoll; dass sie sich ändern, schon.
+  before := app.mask_secrets(before);
+  after := app.mask_secrets(after);
+  before_changes := before;
+  after_changes := after;
+
   IF TG_OP = 'UPDATE' THEN
     SELECT jsonb_object_agg(key, before -> key), jsonb_object_agg(key, value)
       INTO before_changes, after_changes
