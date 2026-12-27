@@ -1,0 +1,4 @@
+.next
+drizzle/meta
+package-lock.json
+next-env.d.ts
