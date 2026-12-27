@@ -15,6 +15,14 @@ const permissions = {
   'prices:manage': ['chef', 'buero'],
   /** Anschaffungswerte sehen und ändern. */
   'purchase:manage': ['chef'],
+  /** Fest gebuchte Aufträge und ihre Packlisten sehen. */
+  'orders:read': ['chef', 'buero', 'lager', 'techniker'],
+  /** Dazu Vorgemerktes, Abgesagtes und Engpässe. */
+  'orders:read-all': ['chef', 'buero', 'lager'],
+  'orders:manage': ['chef', 'buero'],
+  /** Laden, zurücknehmen und als verloren ausbuchen. */
+  'orders:load': ['chef', 'lager'],
+  'customers:manage': ['chef', 'buero'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof permissions;

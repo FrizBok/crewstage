@@ -2,6 +2,7 @@ import { and, asc, eq, max, sql } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
 import { articles, cases, deviceCondition, devices } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
+import { calendarDay } from '../dates.ts';
 import { InputError, optionalText } from '../input.ts';
 import { can } from '../permissions.ts';
 import { euroCents, wholeNumber } from './amounts.ts';
@@ -178,7 +179,15 @@ export function createDeviceService({ withTenant }: StockOptions) {
 
   /** Nur für Fehleingaben. Was es wirklich gab, wird ausgemustert. */
   async function remove(actor: Actor, id: string): Promise<void> {
-    await withTenant(tenantOf(actor), (tx) => tx.delete(devices).where(eq(devices.id, id)));
+    await explainViolations(
+      {
+        issued_items_device_fk: [
+          'form',
+          'Das Gerät war schon auf Aufträgen. Muster es aus, statt es zu löschen.',
+        ],
+      },
+      () => withTenant(tenantOf(actor), (tx) => tx.delete(devices).where(eq(devices.id, id))),
+    );
   }
 
   return { add, get, update, setCondition, remove };
@@ -210,16 +219,4 @@ export function deviceRows(
       ),
     )
     .orderBy(sql`${devices.condition} = 'retired'`, asc(devices.inventoryNumber));
-}
-
-/** Kalendertag aus einem Datumsfeld als JJJJ-MM-TT. */
-function calendarDay(field: string, value: unknown): string | null {
-  const text = optionalText(field, value);
-  if (!text) return null;
-  const date = new Date(`${text}T00:00:00Z`);
-  const isReal = !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
-  if (!isReal || date.getUTCFullYear() < 1950 || date.getUTCFullYear() > 2200) {
-    throw new InputError(field, 'Wähl ein gültiges Datum.');
-  }
-  return text;
 }

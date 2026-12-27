@@ -6,6 +6,10 @@ import { createWithTenant } from '../../src/db/tenant.ts';
 import { createAuditService } from '../../src/server/audit.ts';
 import { createFileService } from '../../src/server/files.ts';
 import type { Role } from '../../src/server/permissions.ts';
+import { createBookingService } from '../../src/server/orders/bookings.ts';
+import { createCustomerService } from '../../src/server/orders/customers.ts';
+import { createLoadingService } from '../../src/server/orders/loading.ts';
+import { createOrderService } from '../../src/server/orders/orders.ts';
 import { createArticleService } from '../../src/server/stock/articles.ts';
 import { createCaseService } from '../../src/server/stock/cases.ts';
 import { createDeviceService } from '../../src/server/stock/devices.ts';
@@ -16,7 +20,8 @@ import { createScaleService } from '../../src/server/stock/scale.ts';
 import type { Actor } from '../../src/server/stock/shared.ts';
 import { newCompany } from './tenants.ts';
 
-export async function stockServices(app: Pool) {
+/** Alle Dienste rund um Lager und Aufträge. today: der Tag, an dem der Test spielt. */
+export async function stockServices(app: Pool, today: () => string = () => '2027-01-04') {
   const directory = await mkdtemp(path.join(tmpdir(), 'crewstage-stock-'));
   const withTenant = createWithTenant(app);
   const files = createFileService({ withTenant, directory });
@@ -26,12 +31,16 @@ export async function stockServices(app: Pool) {
     audit: createAuditService({ withTenant }),
     articles: createArticleService({ withTenant, files }),
     devices: createDeviceService({ withTenant }),
-    cases: createCaseService({ withTenant }),
+    cases: createCaseService({ withTenant, today }),
     locations: createLocationService({ withTenant }),
     categories: createCategoryService({ withTenant }),
     scale: createScaleService({ withTenant }),
     labels: createLabelService({ withTenant }),
     lookup: createLookupService({ withTenant }),
+    customers: createCustomerService({ withTenant }),
+    orders: createOrderService({ withTenant, today }),
+    bookings: createBookingService({ withTenant, today }),
+    loading: createLoadingService({ withTenant, today }),
   };
 }
 

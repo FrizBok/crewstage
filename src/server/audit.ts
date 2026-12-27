@@ -97,7 +97,17 @@ export function createAuditService({
 }
 
 /** Spalten, die auf einen anderen Eintrag zeigen. Im Protokoll steht dort dessen Name. */
-const references = ['category_id', 'location_id', 'parent_id', 'article_id', 'case_id'];
+const references = [
+  'category_id',
+  'location_id',
+  'parent_id',
+  'article_id',
+  'device_id',
+  'case_id',
+  'in_case_id',
+  'customer_id',
+  'order_id',
+];
 
 /** Setzt Namen ein, wo im Protokoll nur Kennungen stehen. */
 async function describe(
@@ -153,6 +163,16 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
         from devices d join articles a on a.id = d.article_id
       union all select i.id, a.name || ' in ' || c.name
         from case_items i join articles a on a.id = i.article_id join cases c on c.id = i.case_id
+      union all select id, name from customers
+      union all select id, name from orders
+      union all select b.id, coalesce(a.name, c.name) || ' für ' || o.name
+        from bookings b join orders o on o.id = b.order_id
+        left join articles a on a.id = b.article_id left join cases c on c.id = b.case_id
+      union all select i.id, coalesce(a.name || coalesce(', Nr. ' || d.inventory_number, ''), c.name)
+          || ' auf ' || o.name
+        from issued_items i join orders o on o.id = i.order_id
+        left join articles a on a.id = i.article_id left join devices d on d.id = i.device_id
+        left join cases c on c.id = i.case_id
     ) as named where id in ${wanted}`);
   return new Map(rows.map((row) => [row.id, row.name]));
 }

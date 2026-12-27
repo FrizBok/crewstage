@@ -1,5 +1,6 @@
 import { roleLabels } from '../components/roles.ts';
 import type { AuditEntry } from './audit.ts';
+import { formatTime } from './dates.ts';
 import { formatEuro } from './stock/amounts.ts';
 
 /* Übersetzt Protokolleinträge in Sätze. Neue Tabellen und Spalten hier ergänzen. */
@@ -20,6 +21,10 @@ const named: Record<string, string> = {
   devices: 'das Gerät',
   cases: 'das Case',
   case_items: 'den Case-Inhalt',
+  customers: 'den Kunden',
+  orders: 'den Auftrag',
+  bookings: 'die Buchung',
+  issued_items: 'die Ausgabe',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -59,6 +64,27 @@ const columns: Record<string, string> = {
   label_printed: 'Etikett',
   factors: 'Faktoren',
   extra_day_factor: 'Jeder weitere Tag',
+  contact: 'Ansprechpartner',
+  phone: 'Telefon',
+  kind: 'Art',
+  status: 'Stand',
+  customer_id: 'Kunde',
+  place: 'Ort',
+  starts_on: 'Beginnt am',
+  starts_at: 'Beginnt um',
+  ends_on: 'Endet am',
+  ends_at: 'Endet um',
+  returned: 'Zurück',
+  lost: 'Verloren',
+  in_case_id: 'Im Case',
+};
+
+/** Auch von der Oberfläche benutzt: So heißen Art und Stand eines Auftrags überall. */
+export const orderKindLabels = { event: 'Veranstaltung', rental: 'Verleih' };
+export const orderStatusLabels = {
+  tentative: 'Vorgemerkt',
+  confirmed: 'Fest gebucht',
+  cancelled: 'Abgesagt',
 };
 
 export function auditTitle(entry: AuditEntry): string {
@@ -74,15 +100,21 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
   const last = { ...oldValues, ...newValues };
   if (table === 'devices') return `${kind} ${last.article_id}, Nr. ${last.inventory_number}`;
   if (table === 'case_items') return `${kind} ${last.article_id} in ${last.case_id}`;
+  if (table === 'bookings' || table === 'issued_items') {
+    const item =
+      last.article_id && last.device_id ? last.device_id : (last.article_id ?? last.case_id);
+    return `${kind} ${item} ${table === 'bookings' ? 'für' : 'auf'} ${last.order_id}`;
+  }
   return `${kind} ${last.name}`;
 }
+
+const activeLabels: Record<string, string> = { articles: 'Material', cases: 'Case' };
 
 /** Eine Zeile je geänderter Angabe. Beim Anlegen und Löschen genügt der Titel. */
 export function auditChanges(entry: AuditEntry): string[] {
   if (entry.action !== 'update') return [];
   return Object.keys(entry.newValues).map((column) => {
-    const label =
-      (column === 'active' && entry.table !== 'users' && 'Material') || (columns[column] ?? column);
+    const label = (column === 'active' && activeLabels[entry.table]) || (columns[column] ?? column);
     // Hier stehen nur Kennungen oder Prüfwerte, die niemandem etwas sagen.
     if (column === 'password_encrypted' || column.endsWith('_file_id')) return `${label} geändert`;
     if (column === 'label_printed') return `${label} gedruckt`;
@@ -100,7 +132,16 @@ export const conditionLabels = {
 function show(table: string, column: string, value: unknown): string {
   if (value === null || value === '') return column === 'case_id' ? 'keins' : 'leer';
   if (column.endsWith('_cents')) return formatEuro(Number(value));
-  if (column === 'purchased_on') return String(value).split('-').reverse().join('.');
+  if (/^(purchased|starts|ends)_on$/.test(column)) {
+    return String(value).split('-').reverse().join('.');
+  }
+  if (/^(starts|ends)_at$/.test(column)) return formatTime(String(value));
+  if (table === 'orders' && column === 'kind') {
+    return orderKindLabels[value as keyof typeof orderKindLabels];
+  }
+  if (table === 'orders' && column === 'status') {
+    return orderStatusLabels[value as keyof typeof orderStatusLabels];
+  }
   if (column === 'pricing') return value === 'scale' ? 'Nach Staffel' : 'Jeder Tag voll';
   if (column === 'condition') {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
@@ -108,6 +149,7 @@ function show(table: string, column: string, value: unknown): string {
   if (Array.isArray(value))
     return value.map((one) => Number(one).toLocaleString('de-DE')).join(' · ');
   if (column === 'extra_day_factor') return Number(value).toLocaleString('de-DE');
+  if (column === 'active' && table === 'cases') return value ? 'im Lager' : 'aufgelöst';
   if (column === 'active' && table !== 'users') return value ? 'im Bestand' : 'ausgelistet';
   if (column === 'active') return value ? 'aktiv' : 'gesperrt';
   if (column === 'role') return roleLabels[value as keyof typeof roleLabels] ?? String(value);

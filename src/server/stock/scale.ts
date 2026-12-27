@@ -1,10 +1,17 @@
 import { priceScales } from '../../db/schema.ts';
+import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError } from '../input.ts';
 import { factor } from './amounts.ts';
 import { type PriceScale, suggestedScale } from './pricing.ts';
 import { type Actor, type StockOptions, tenantOf } from './shared.ts';
 
 const maxDays = 60;
+
+/** Die eigene Staffel der Firma oder der Vorschlag. */
+export async function loadScale(tx: TenantTransaction): Promise<PriceScale> {
+  const [row] = await tx.select().from(priceScales);
+  return row ?? suggestedScale;
+}
 
 /** Die Mietstaffel der Firma. Jede Firma hat höchstens eine. */
 export function createScaleService({ withTenant }: StockOptions) {

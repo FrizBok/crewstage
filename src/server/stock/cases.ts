@@ -1,8 +1,9 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
-import { articles, caseItems, cases, devices } from '../../db/schema.ts';
+import { articles, caseItems, cases, devices, orders } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError, optionalText, requiredText } from '../input.ts';
+import { today as currentDay } from '../today.ts';
 import { wholeNumber } from './amounts.ts';
 import { lockArticle, packedQuantity } from './articles.ts';
 import { newCode } from './codes.ts';
@@ -21,7 +22,10 @@ const violations = {
 const caseGone = ['form', 'Dieses Case gibt es nicht mehr.'] as const;
 const contentViolations = { devices_case_fk: caseGone, case_items_case_fk: caseGone };
 
-export function createCaseService({ withTenant }: StockOptions) {
+export function createCaseService({
+  withTenant,
+  today = currentDay,
+}: StockOptions & { today?: () => string }) {
   async function list(actor: Actor) {
     return withTenant(tenantOf(actor), async (tx) => {
       const paths = await pathsById(tx);
@@ -39,6 +43,7 @@ export function createCaseService({ withTenant }: StockOptions) {
             where d.case_id = "cases"."id" and d.condition = 'defective')`,
         })
         .from(cases)
+        .where(eq(cases.active, true))
         .orderBy(asc(sql`lower(${cases.name})`));
       return rows.map(({ locationId, ...row }) => ({
         ...row,
@@ -50,7 +55,10 @@ export function createCaseService({ withTenant }: StockOptions) {
   async function get(actor: Actor, id: string) {
     if (!isId(id)) return null;
     return withTenant(tenantOf(actor), async (tx) => {
-      const [row] = await tx.select().from(cases).where(eq(cases.id, id));
+      const [row] = await tx
+        .select()
+        .from(cases)
+        .where(and(eq(cases.id, id), cases.active));
       if (!row) return null;
       const items = await tx
         .select({
@@ -105,11 +113,27 @@ export function createCaseService({ withTenant }: StockOptions) {
     );
   }
 
-  /** Löscht nur das Case. Der Inhalt bleibt im Bestand. */
+  /** Löscht nur das Case, der Inhalt bleibt im Bestand. Steht es in Aufträgen, wird es aufgelöst. */
   async function remove(actor: Actor, id: string): Promise<void> {
+    if (!isId(id)) throw gone();
     await withTenant(tenantOf(actor), async (tx) => {
-      await tx.update(devices).set({ caseId: null }).where(eq(devices.caseId, id));
-      await tx.delete(cases).where(eq(cases.id, id));
+      const [needed] = await tx
+        .select({ name: orders.name })
+        .from(orders)
+        .where(
+          and(
+            ne(orders.status, 'cancelled'),
+            sql`(${orders.endsOn} >= ${today()} and exists (select from bookings b
+                   where b.order_id = ${orders.id} and b.case_id = ${id})
+              or exists (select from issued_items i where i.order_id = ${orders.id}
+                   and i.case_id = ${id} and i.returned + i.lost < i.quantity))`,
+          ),
+        )
+        .limit(1);
+      if (needed) {
+        throw new InputError('form', `Das Case ist für den Auftrag ${needed.name} gebucht.`);
+      }
+      await dissolveCase(tx, id);
     });
   }
 
@@ -206,4 +230,15 @@ export function createCaseService({ withTenant }: StockOptions) {
     explainViolations(contentViolations, () => withTenant(tenantOf(actor), change));
 
   return { list, get, create, update, remove, addDevice, removeDevice, setQuantity };
+}
+
+/** Leert ein Case und löscht es. Steht es in Aufträgen, bleibt es dort lesbar und sonst unsichtbar. */
+export async function dissolveCase(tx: TenantTransaction, id: string): Promise<void> {
+  await tx.update(devices).set({ caseId: null }).where(eq(devices.caseId, id));
+  await tx.delete(caseItems).where(eq(caseItems.caseId, id));
+  const { rows } = await tx.execute(sql`
+    select from bookings where case_id = ${id}
+    union all select from issued_items where case_id = ${id} or in_case_id = ${id} limit 1`);
+  if (rows.length) await tx.update(cases).set({ active: false }).where(eq(cases.id, id));
+  else await tx.delete(cases).where(eq(cases.id, id));
 }
