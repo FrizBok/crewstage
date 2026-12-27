@@ -32,7 +32,7 @@ export default async function CasesPage() {
           {add}
         </div>
       ) : (
-        <ul>
+        <ul className="app-row-grid">
           {list.map((one) => (
             <li key={one.id}>
               <Link className="cs-row app-row-link" href={`/lager/cases/${one.id}`}>

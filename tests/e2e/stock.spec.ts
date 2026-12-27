@@ -310,3 +310,30 @@ test('keine Seite im Lager lässt sich am Handy seitlich verschieben', async ({ 
   expect(date!.height).toBe(44);
   await context.close();
 });
+
+test('am großen Bildschirm steht die Übersicht in zwei Spalten, und nichts ragt heraus', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await context.addCookies(await chef.context().cookies());
+  const page = await context.newPage();
+  await page.goto('/lager');
+  const alerts = page.getByRole('complementary', { name: 'Braucht Aufmerksamkeit' });
+  await expect(alerts.getByRole('link', { name: /Robe Spiider/ })).toBeVisible();
+  const list = await page.getByRole('table').boundingBox();
+  const side = await alerts.boundingBox();
+  expect(side!.x).toBeGreaterThan(list!.x + list!.width);
+  expect(side!.x + side!.width).toBeGreaterThan(1850);
+
+  for (const width of [1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['', '/neu', '/cases', '/orte', '/gewerke', '/staffel', '/etiketten']) {
+      await page.goto(`/lager${path}`);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect([width, path, overflow]).toEqual([width, path, 0]);
+    }
+  }
+  await context.close();
+});

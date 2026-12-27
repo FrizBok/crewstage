@@ -38,90 +38,95 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
         </div>
       </div>
 
-      <Facts
-        items={[
-          ['Liegt hier', device.place ?? 'Kein Lagerort eingetragen'],
-          [
-            'Steckt in',
-            device.case && (
-              <Link className="app-link" href={`/lager/cases/${device.case.id}`}>
-                {device.case.name}
-              </Link>
-            ),
-          ],
-          ['Seriennummer', device.serialNumber],
-          ['Gekauft am', device.purchasedOn?.split('-').reverse().join('.')],
-          [
-            'Anschaffungswert, netto',
-            device.purchaseValueCents !== null && formatEuro(device.purchaseValueCents),
-          ],
-          ['Notiz', device.note],
-        ]}
-      />
+      <div className="app-split">
+        <div className="app-split__column">
+          <Facts
+            items={[
+              ['Liegt hier', device.place ?? 'Kein Lagerort eingetragen'],
+              [
+                'Steckt in',
+                device.case && (
+                  <Link className="app-link" href={`/lager/cases/${device.case.id}`}>
+                    {device.case.name}
+                  </Link>
+                ),
+              ],
+              ['Seriennummer', device.serialNumber],
+              ['Gekauft am', device.purchasedOn?.split('-').reverse().join('.')],
+              [
+                'Anschaffungswert, netto',
+                device.purchaseValueCents !== null && formatEuro(device.purchaseValueCents),
+              ],
+              ['Notiz', device.note],
+            ]}
+          />
 
-      {canManage && (
-        <>
-          <div className="app-actions">
-            {condition !== 'ok' && (
-              <ActionButton action={setCondition.bind(null, id, 'ok')}>
-                {condition === 'retired' ? 'Wieder aufnehmen' : 'Wieder einsatzbereit'}
-              </ActionButton>
-            )}
-            {condition === 'ok' && (
-              <ActionButton action={setCondition.bind(null, id, 'defective')}>
-                Als defekt markieren
-              </ActionButton>
-            )}
-            <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?geraet=${id}`}>
-              <Printer className="cs-icon" aria-hidden />
-              Etikett drucken
-            </Link>
-            {condition !== 'retired' && (
+          {canManage && (
+            <>
+              <div className="app-actions">
+                {condition !== 'ok' && (
+                  <ActionButton action={setCondition.bind(null, id, 'ok')}>
+                    {condition === 'retired' ? 'Wieder aufnehmen' : 'Wieder einsatzbereit'}
+                  </ActionButton>
+                )}
+                {condition === 'ok' && (
+                  <ActionButton action={setCondition.bind(null, id, 'defective')}>
+                    Als defekt markieren
+                  </ActionButton>
+                )}
+                <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?geraet=${id}`}>
+                  <Printer className="cs-icon" aria-hidden />
+                  Etikett drucken
+                </Link>
+                {condition !== 'retired' && (
+                  <ConfirmButton
+                    label="Ausmustern"
+                    question={`${name} ausmustern?`}
+                    confirm="Ausmustern"
+                    action={setCondition.bind(null, id, 'retired')}
+                  >
+                    Das Gerät zählt nicht mehr zum Bestand{device.case && ' und verlässt sein Case'}
+                    . Der Verlauf bleibt erhalten, und du kannst es jederzeit wieder aufnehmen.
+                  </ConfirmButton>
+                )}
+              </div>
+              <section className="app-section">
+                <h2 className="cs-title-2">Angaben</h2>
+                <DeviceForm
+                  id={id}
+                  device={{
+                    serialNumber: device.serialNumber,
+                    locationId: device.locationId ?? '',
+                    purchasedOn: device.purchasedOn ?? '',
+                    purchaseValue: euroInput(device.purchaseValueCents),
+                    note: device.note,
+                  }}
+                  locations={locationOptions(locationList)}
+                  showValue={showValue}
+                  today={today()}
+                />
+              </section>
+            </>
+          )}
+        </div>
+        <div className="app-split__column">
+          <History entries={history} />
+
+          {canManage && (
+            <section className="app-section">
               <ConfirmButton
-                label="Ausmustern"
-                question={`${name} ausmustern?`}
-                confirm="Ausmustern"
-                action={setCondition.bind(null, id, 'retired')}
+                label="Gerät löschen"
+                question={`${name} löschen?`}
+                confirm="Löschen"
+                action={removeDevice.bind(null, id, article.id)}
               >
-                Das Gerät zählt nicht mehr zum Bestand{device.case && ' und verlässt sein Case'}.
-                Der Verlauf bleibt erhalten, und du kannst es jederzeit wieder aufnehmen.
+                Das lässt sich nicht rückgängig machen. Lösch nur, was versehentlich angelegt wurde.
+                Was es wirklich gab, musterst du aus.
               </ConfirmButton>
-            )}
-          </div>
-          <section className="app-section">
-            <h2 className="cs-title-2">Angaben</h2>
-            <DeviceForm
-              id={id}
-              device={{
-                serialNumber: device.serialNumber,
-                locationId: device.locationId ?? '',
-                purchasedOn: device.purchasedOn ?? '',
-                purchaseValue: euroInput(device.purchaseValueCents),
-                note: device.note,
-              }}
-              locations={locationOptions(locationList)}
-              showValue={showValue}
-              today={today()}
-            />
-          </section>
-        </>
-      )}
-
-      <History entries={history} />
-
-      {canManage && (
-        <section className="app-section">
-          <ConfirmButton
-            label="Gerät löschen"
-            question={`${name} löschen?`}
-            confirm="Löschen"
-            action={removeDevice.bind(null, id, article.id)}
-          >
-            Das lässt sich nicht rückgängig machen. Lösch nur, was versehentlich angelegt wurde. Was
-            es wirklich gab, musterst du aus.
-          </ConfirmButton>
-        </section>
-      )}
+            </section>
+          )}
+        </div>
+      </div>
     </>
   );
 }

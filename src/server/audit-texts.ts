@@ -1,3 +1,4 @@
+import type { Pricing } from './stock/pricing.ts';
 import { roleLabels, roleNames } from '../components/roles.ts';
 import type { AuditEntry } from './audit.ts';
 import { formatTime } from './dates.ts';
@@ -131,6 +132,12 @@ export const conditionLabels = {
   retired: 'Ausgemustert',
 };
 
+/** So heißt die Preisregel in Listen, Formularen und im Verlauf. */
+export const pricingLabels: Record<Pricing, string> = {
+  daily: 'Jeder Tag voll',
+  scale: 'Nach Staffel',
+};
+
 function show(table: string, column: string, value: unknown): string {
   if (value === null || value === '') return column === 'case_id' ? 'keins' : 'leer';
   if (column.endsWith('_cents')) return formatEuro(Number(value));
@@ -144,7 +151,7 @@ function show(table: string, column: string, value: unknown): string {
   if (table === 'orders' && column === 'status') {
     return orderStatusLabels[value as keyof typeof orderStatusLabels];
   }
-  if (column === 'pricing') return value === 'scale' ? 'Nach Staffel' : 'Jeder Tag voll';
+  if (column === 'pricing') return pricingLabels[value as Pricing];
   if (column === 'condition') {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
   }

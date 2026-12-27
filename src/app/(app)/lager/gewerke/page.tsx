@@ -14,24 +14,26 @@ export default async function CategoriesPage() {
   return (
     <>
       <StockHeader roles={user.roles} />
-      <section className="app-section">
-        <h2 className="cs-title-2">Gewerk anlegen</h2>
-        <CategoryForm action={createCategory} submit="Gewerk anlegen" />
-      </section>
-      <section className="app-section">
-        <h2 className="cs-title-2">Gewerke</h2>
-        <ul className="app-full">
-          {(await categories.list(user)).map(({ id, name, articles }) => (
-            <li key={id}>
-              <Link className="cs-row app-row-link" href={`/lager/gewerke/${id}`}>
-                <span className="cs-row__text cs-strong">{name}</span>
-                <span className="cs-small cs-muted">{articles} Artikel</span>
-                <ChevronRight className="cs-icon" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="app-split app-split--lead">
+        <section className="app-section">
+          <h2 className="cs-title-2">Gewerk anlegen</h2>
+          <CategoryForm action={createCategory} submit="Gewerk anlegen" />
+        </section>
+        <section className="app-section">
+          <h2 className="cs-title-2">Gewerke</h2>
+          <ul className="app-full app-row-grid">
+            {(await categories.list(user)).map(({ id, name, articles }) => (
+              <li key={id}>
+                <Link className="cs-row app-row-link" href={`/lager/gewerke/${id}`}>
+                  <span className="cs-row__text cs-strong">{name}</span>
+                  <span className="cs-small cs-muted">{articles} Artikel</span>
+                  <ChevronRight className="cs-icon" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </>
   );
 }
