@@ -19,7 +19,7 @@ export default async function ScalePage() {
     formatEuro(rentalPriceCents(100_00, pricing, days, { factors, extraDayFactor }));
   return (
     <>
-      <StockHeader role={user.role} />
+      <StockHeader roles={user.roles} />
       <div className="app-split app-split--lead">
         <section className="app-section">
           <h2 className="cs-title-2">Mietstaffel</h2>

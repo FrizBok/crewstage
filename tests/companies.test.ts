@@ -75,7 +75,7 @@ describe('Der Betreiber', () => {
     const { session } = await acceptLink(auth, token);
     const chef = session.user!;
     expect(session.operator).toBeNull();
-    expect(chef.role).toBe('chef');
+    expect(chef.roles).toEqual(['chef']);
     expect(await find('Klangwerk')).toMatchObject({ isActive: true });
     expect(await team.list(chef)).toHaveLength(1);
 
@@ -131,7 +131,7 @@ describe('Die eigene Firma des Betreibers', () => {
 
   it('nutzt denselben Login, und es gibt sie nur einmal', async () => {
     const { self, chef } = await operatorWithCompany('Eigene');
-    expect(chef).toMatchObject({ name: self.name, email: self.email, role: 'chef' });
+    expect(chef).toMatchObject({ name: self.name, email: self.email, roles: ['chef'] });
     expect((await companies.list(self)).find((c) => c.isOwn)).toMatchObject({
       name: 'Eigene',
       isActive: true,
@@ -150,12 +150,12 @@ describe('Die eigene Firma des Betreibers', () => {
 
   it('gibt anderen Chefs der Firma keinen Weg in den Bereich des Betreibers', async () => {
     const { token, self, chef } = await operatorWithCompany('Mit zweitem Chef');
-    const invited = await team.invite(chef, { name: 'Zwei', email: newEmail(), role: 'chef' });
+    const invited = await team.invite(chef, { name: 'Zwei', email: newEmail(), roles: ['chef'] });
     const second = (await acceptLink(auth, invited.token)).session.user!;
 
     await expect(team.createPasswordLink(second, chef.id)).rejects.toThrow('selbst zurück');
     await expect(auth.createPasswordLink(chef.id)).rejects.toThrow('nicht über eine Firma');
-    await team.update(second, chef.id, { name: 'Bo', email: newEmail(), role: 'chef' });
+    await team.update(second, chef.id, { name: 'Bo', email: newEmail(), roles: ['chef'] });
     expect((await team.list(second)).find((m) => m.id === chef.id)?.email).toBe(self.email);
 
     // Aus der Firma lässt er sich aussperren, aus seinem eigenen Bereich nicht.
@@ -169,7 +169,7 @@ describe('Alle anderen', () => {
     const { userId } = await newCompany(owner);
     const { token } = await auth.createPasswordLink(userId);
     const chef = (await acceptLink(auth, token)).session.user!;
-    const input = { name: 'X', email: operator.email, role: 'lager' };
+    const input = { name: 'X', email: operator.email, roles: ['lager'] };
     await expect(team.invite(chef, input)).rejects.toMatchObject({ field: 'email' });
     await expect(team.update(chef, chef.id, input)).rejects.toMatchObject({ field: 'email' });
   });

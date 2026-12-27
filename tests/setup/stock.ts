@@ -40,7 +40,7 @@ export type Stock = Awaited<ReturnType<typeof stockServices>>;
 /** Neue Firma mit einem Chef und dem ersten Gewerk (Ton). */
 export async function stockCompany(owner: Pool, stock: Stock) {
   const { companyId, userId } = await newCompany(owner);
-  const as = (role: Role): Actor => ({ id: userId, companyId, role });
+  const as = (...roles: Role[]): Actor => ({ id: userId, companyId, roles });
   const chef = as('chef');
   const categoryId = (await stock.categories.list(chef))[0]!.id;
   const devicesOf = (name: string, more: Record<string, unknown> = {}) =>

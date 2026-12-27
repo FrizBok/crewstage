@@ -29,15 +29,17 @@ export async function Profile({
           <SubmitButton variant="secondary">Abmelden</SubmitButton>
         </form>
       </div>
-      <section className="app-section">
-        <h2 className="cs-title-2">Darstellung</h2>
-        <ThemeSwitch initial={theme} />
-        <p className="cs-small cs-muted">Gilt für dieses Gerät.</p>
-      </section>
-      <section className="app-section">
-        <h2 className="cs-title-2">Passwort ändern</h2>
-        <PasswordForm email={email} />
-      </section>
+      <div className="app-columns">
+        <section className="app-section">
+          <h2 className="cs-title-2">Darstellung</h2>
+          <ThemeSwitch initial={theme} />
+          <p className="cs-small cs-muted">Gilt für dieses Gerät.</p>
+        </section>
+        <section className="app-section">
+          <h2 className="cs-title-2">Passwort ändern</h2>
+          <PasswordForm email={email} />
+        </section>
+      </div>
     </>
   );
 }

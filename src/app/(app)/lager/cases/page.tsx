@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Cases' };
 export default async function CasesPage() {
   const user = await requirePermission('stock:read');
   const list = await cases.list(user);
-  const add = can(user.role, 'stock:manage') && (
+  const add = can(user.roles, 'stock:manage') && (
     <Link className="cs-button cs-button--primary" href="/lager/cases/neu">
       <Plus className="cs-icon" aria-hidden />
       Case anlegen
@@ -20,7 +20,7 @@ export default async function CasesPage() {
   );
   return (
     <>
-      <StockHeader role={user.role}>{list.length > 0 && add}</StockHeader>
+      <StockHeader roles={user.roles}>{list.length > 0 && add}</StockHeader>
       {list.length === 0 ? (
         <div className="cs-empty">
           <LogoOutline />

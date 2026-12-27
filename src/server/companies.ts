@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import { accounts, companies, users } from '../db/schema.ts';
@@ -38,7 +38,10 @@ export function createCompaniesService({
         hash: accounts.passwordHash,
       })
       .from(companies)
-      .innerJoin(users, and(eq(users.companyId, companies.id), eq(users.role, 'chef')))
+      .innerJoin(
+        users,
+        and(eq(users.companyId, companies.id), arrayContains(users.roles, ['chef'])),
+      )
       .leftJoin(accounts, eq(accounts.userId, users.id))
       .orderBy(asc(companies.name), asc(companies.id), asc(users.createdAt));
 

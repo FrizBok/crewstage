@@ -1,6 +1,7 @@
 import type { Pricing } from './stock/pricing.ts';
-import { roleLabels } from '../components/roles.ts';
+import { roleLabels, roleNames } from '../components/roles.ts';
 import type { AuditEntry } from './audit.ts';
+import type { Role } from './permissions.ts';
 import { formatEuro } from './stock/amounts.ts';
 
 /* Übersetzt Protokolleinträge in Sätze. Neue Tabellen und Spalten hier ergänzen. */
@@ -29,6 +30,7 @@ const columns: Record<string, string> = {
   name: 'Name',
   email: 'E-Mail',
   role: 'Rolle',
+  roles: 'Rollen',
   active: 'Zugang',
   street: 'Straße',
   postal_code: 'PLZ',
@@ -112,11 +114,13 @@ function show(table: string, column: string, value: unknown): string {
   if (column === 'condition') {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
   }
+  if (column === 'roles') return roleNames(value as Role[]);
   if (Array.isArray(value))
     return value.map((one) => Number(one).toLocaleString('de-DE')).join(' · ');
   if (column === 'extra_day_factor') return Number(value).toLocaleString('de-DE');
   if (column === 'active' && table !== 'users') return value ? 'im Bestand' : 'ausgelistet';
   if (column === 'active') return value ? 'aktiv' : 'gesperrt';
+  // Einträge aus der Zeit, als jede Person genau eine Rolle hatte.
   if (column === 'role') return roleLabels[value as keyof typeof roleLabels] ?? String(value);
   if (column === 'mail_sender') return value === 'own' ? 'eigenes Postfach' : 'CrewStage';
   if (column === 'security') return value === 'tls' ? 'SSL/TLS' : 'STARTTLS';

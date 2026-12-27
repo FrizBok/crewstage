@@ -23,8 +23,8 @@ export default async function NewArticlePage() {
       <NewArticleForm
         categories={categoryList.map(({ id, name }) => ({ value: id, label: name }))}
         locations={locationOptions(locationList)}
-        showPrices={can(user.role, 'prices:manage')}
-        showValue={can(user.role, 'purchase:manage')}
+        showPrices={can(user.roles, 'prices:manage')}
+        showValue={can(user.roles, 'purchase:manage')}
         today={today()}
       />
     </>

@@ -34,9 +34,9 @@ async function signedInChef(): Promise<{ chef: CurrentUser; token: string }> {
   return { chef: chef!, token: token! };
 }
 
-async function addMember(chef: CurrentUser, role = 'techniker') {
+async function addMember(chef: CurrentUser, roles = ['techniker']) {
   const email = `${crypto.randomUUID()}@example.com`;
-  const invited = await team.invite(chef, { name: 'Neue Person', email, role });
+  const invited = await team.invite(chef, { name: 'Neue Person', email, roles });
   const token = await auth.redeemPasswordLink(invited.token, password);
   return { user: (await currentUser(token!))!, token: token! };
 }
@@ -48,7 +48,7 @@ describe('Einladung', () => {
     const invited = await team.invite(chef, {
       name: ' Kim ',
       email: email.toUpperCase(),
-      role: 'lager',
+      roles: ['lager'],
     });
 
     expect(await auth.findPasswordLink(invited.token)).toEqual({
@@ -68,7 +68,7 @@ describe('Einladung', () => {
       companyId: chef.companyId,
       name: 'Kim',
       email,
-      role: 'lager',
+      roles: ['lager'],
     });
     expect((await team.list(chef)).map((u) => [u.name, u.status])).toContainEqual([
       'Kim',
@@ -199,10 +199,10 @@ describe('Sitzung', () => {
 
   it('übernimmt eine geänderte Rolle sofort', async () => {
     const { chef } = await signedInChef();
-    const { user, token } = await addMember(chef, 'chef');
-    await team.update(chef, user.id, { ...user, role: 'techniker' });
+    const { user, token } = await addMember(chef, ['chef']);
+    await team.update(chef, user.id, { ...user, roles: ['techniker'] });
     const demoted = await currentUser(token);
-    expect(demoted?.role).toBe('techniker');
+    expect(demoted?.roles).toEqual(['techniker']);
     await expect(team.setActive(user, chef.id, false)).rejects.toThrow('Das darf nur ein Chef.');
   });
 
@@ -224,19 +224,30 @@ describe('Sitzung', () => {
 describe('Nutzer verwalten', () => {
   it('lässt immer mindestens einen Chef übrig', async () => {
     const { chef } = await signedInChef();
-    const { user: second } = await addMember(chef, 'chef');
+    const { user: second } = await addMember(chef, ['chef']);
 
-    await team.update(chef, chef.id, { ...chef, role: 'techniker' });
+    await team.update(chef, chef.id, { ...chef, roles: ['techniker'] });
     await expect(team.setActive(chef, chef.id, false)).rejects.toMatchObject({ field: 'form' });
-    expect((await team.list(chef)).filter((u) => u.role === 'chef')).toHaveLength(2);
+    expect((await team.list(chef)).filter((u) => u.roles.includes('chef'))).toHaveLength(2);
 
     // Beide stufen sich gleichzeitig gegenseitig herab: Nur einer kommt durch.
     const results = await Promise.allSettled([
-      team.update(chef, second.id, { ...second, role: 'techniker' }),
-      team.update(second, chef.id, { ...chef, role: 'techniker' }),
+      team.update(chef, second.id, { ...second, roles: ['techniker'] }),
+      team.update(second, chef.id, { ...chef, roles: ['techniker'] }),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect((await team.list(chef)).filter((u) => u.role === 'chef')).toHaveLength(1);
+    expect((await team.list(chef)).filter((u) => u.roles.includes('chef'))).toHaveLength(1);
+  });
+
+  it('gibt einer Person mehrere Rollen, und nur ein Chef darunter zählt als Chef', async () => {
+    const { chef } = await signedInChef();
+    const { user } = await addMember(chef, ['techniker', 'lager', 'lager']);
+    expect(user.roles).toEqual(['lager', 'techniker']);
+    await expect(team.setActive(user, chef.id, false)).rejects.toThrow('Das darf nur ein Chef.');
+    await team.update(chef, user.id, { ...user, roles: ['buero', 'chef'] });
+    const promoted = (await team.list(chef)).find(({ id }) => id === user.id)!;
+    expect(promoted.roles).toEqual(['chef', 'buero']);
+    await team.update({ ...user, ...promoted }, chef.id, { ...chef, roles: ['lager'] });
   });
 
   it('erreicht niemanden in einer fremden Firma', async () => {
@@ -251,13 +262,14 @@ describe('Nutzer verwalten', () => {
   it.each([
     [{ name: ' ' }, 'name'],
     [{ email: 'keine-adresse' }, 'email'],
-    [{ role: 'admin' }, 'role'],
+    [{ roles: ['admin'] }, 'roles'],
+    [{ roles: [] }, 'roles'],
   ])('weist %j mit Hinweis am Feld ab', async (wrong, field) => {
     const { chef } = await signedInChef();
     const input = {
       name: 'X',
       email: `${crypto.randomUUID()}@example.com`,
-      role: 'lager',
+      roles: ['lager'],
       ...wrong,
     };
     await expect(team.invite(chef, input)).rejects.toMatchObject({ field });
@@ -265,7 +277,7 @@ describe('Nutzer verwalten', () => {
 
   it('weist eine schon vergebene E-Mail ab', async () => {
     const { chef } = await signedInChef();
-    const input = { name: 'X', email: chef.email.toUpperCase(), role: 'lager' };
+    const input = { name: 'X', email: chef.email.toUpperCase(), roles: ['lager'] };
     await expect(team.invite(chef, input)).rejects.toMatchObject({ field: 'email' });
   });
 });

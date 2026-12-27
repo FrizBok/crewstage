@@ -18,7 +18,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const one = await cases.get(user, id);
   if (!one) notFound();
-  const canManage = can(user.role, 'stock:manage');
+  const canManage = can(user.roles, 'stock:manage');
   const [quantityArticles, locationList] = canManage
     ? await Promise.all([articles.quantityOptions(user), locations.list(user)])
     : [[], []];

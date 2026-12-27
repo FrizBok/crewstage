@@ -15,7 +15,7 @@ import { requirePermission } from '../../../../server/session.ts';
 const formInput = (data: FormData) => ({
   name: data.get('name'),
   email: data.get('email'),
-  role: data.get('role'),
+  roles: data.getAll('roles'),
 });
 
 export async function invite(_: LinkState, data: FormData): Promise<LinkState> {

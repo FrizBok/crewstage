@@ -14,7 +14,7 @@ export default async function MailPage() {
     company.get(tenantOf(chef)),
   ]);
   return (
-    <>
+    <div className="app-columns">
       <section className="app-section">
         <h2 className="cs-title-2">Absender für Mails an eure Kunden</h2>
         <p className="app-text cs-muted">
@@ -24,6 +24,6 @@ export default async function MailPage() {
         <SenderChoice key={sender} sender={sender} own={own} company={{ name, email }} />
       </section>
       <TestMail key={`test-${sender}`} to={chef.email} send={sendTest} />
-    </>
+    </div>
   );
 }

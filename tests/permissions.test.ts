@@ -13,5 +13,13 @@ it.each<[Permission, string[]]>([
   ['prices:manage', ['chef', 'buero']],
   ['purchase:manage', ['chef']],
 ])('%s dürfen nur %j', (permission, allowed) => {
-  expect(userRole.enumValues.filter((role) => can(role, permission))).toEqual(allowed);
+  expect(userRole.enumValues.filter((role) => can([role], permission))).toEqual(allowed);
+});
+
+it('zählt die Rechte mehrerer Rollen zusammen', () => {
+  expect(can(['buero'], 'stock:manage')).toBe(false);
+  expect(can(['buero', 'lager'], 'stock:manage')).toBe(true);
+  expect(can(['buero', 'lager'], 'prices:manage')).toBe(true);
+  expect(can(['buero', 'lager'], 'users:manage')).toBe(false);
+  expect(can([], 'stock:read')).toBe(false);
 });

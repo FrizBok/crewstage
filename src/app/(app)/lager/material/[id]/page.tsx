@@ -20,8 +20,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   const article = await articles.get(user, id);
   if (!article) notFound();
 
-  const canManage = can(user.role, 'stock:manage');
-  const showPrices = can(user.role, 'prices:manage');
+  const canManage = can(user.roles, 'stock:manage');
+  const showPrices = can(user.roles, 'prices:manage');
   const [history, scale] = await Promise.all([
     audit.history(
       tenantOf(user),

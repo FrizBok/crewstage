@@ -8,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const user = (await currentSession())?.user;
-  if (!user || !can(user.role, 'stock:read')) return new Response(null, { status: 401 });
+  if (!user || !can(user.roles, 'stock:read')) return new Response(null, { status: 401 });
 
   const fileId = (await articles.get(user, (await params).id))?.photoFileId;
   const photo = fileId ? await files.open(tenantOf(user), fileId) : null;

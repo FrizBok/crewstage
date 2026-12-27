@@ -43,6 +43,13 @@
       "when": 1798391069258,
       "tag": "0005_stock_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798393449440,
+      "tag": "0006_user_roles",
+      "breakpoints": true
     }
   ]
 }
