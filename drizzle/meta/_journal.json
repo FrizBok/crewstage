@@ -47,15 +47,22 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1798393233838,
-      "tag": "0006_orders",
+      "when": 1798393449440,
+      "tag": "0006_user_roles",
       "breakpoints": true
     },
     {
       "idx": 7,
       "version": "7",
-      "when": 1798393234352,
-      "tag": "0007_orders_access",
+      "when": 1798393882972,
+      "tag": "0007_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798393883567,
+      "tag": "0008_orders_access",
       "breakpoints": true
     }
   ]

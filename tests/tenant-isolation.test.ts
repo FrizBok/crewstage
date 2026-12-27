@@ -150,7 +150,7 @@ describe('Firma anlegen', () => {
           companyId: a.companyId,
           name: 'X',
           email: 'Gross@example.com',
-          role: 'lager',
+          roles: ['lager'],
         }),
       ),
     ).rejects.toMatchObject({ cause: { constraint: 'users_email_lowercase' } });
@@ -175,7 +175,7 @@ describe('Zugriffsrechte der Anwendung', () => {
         companyId: c.companyId,
         name: 'Neu',
         email: `neu-${c.companyId}@example.com`,
-        role: 'techniker',
+        roles: ['techniker'],
       });
       const [row] = await tx.select({ n: count() }).from(users);
       return row?.n;

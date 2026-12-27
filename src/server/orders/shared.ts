@@ -16,7 +16,7 @@ export type Order = typeof orders.$inferSelect;
 
 /** Wer nur Einsätze sieht, sieht nichts, was noch verhandelt wird oder abgesagt ist. */
 export const visibleTo = (actor: Actor): SQL | undefined =>
-  can(actor.role, 'orders:read-all') ? undefined : eq(orders.status, 'confirmed');
+  can(actor.roles, 'orders:read-all') ? undefined : eq(orders.status, 'confirmed');
 
 export async function findOrder(
   tx: TenantTransaction,

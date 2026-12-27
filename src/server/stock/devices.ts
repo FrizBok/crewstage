@@ -46,7 +46,7 @@ export function checkNewDevices(actor: Actor, input: NewDevicesInput) {
     serialNumbers,
     count: Math.max(wanted, serialNumbers.length),
     purchasedOn: calendarDay('purchasedOn', input.purchasedOn),
-    purchaseValueCents: can(actor.role, 'purchase:manage')
+    purchaseValueCents: can(actor.roles, 'purchase:manage')
       ? euroCents('purchaseValue', input.purchaseValue)
       : null,
   };
@@ -114,7 +114,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
       const place = row.case?.locationId ?? device.locationId ?? row.article.locationId;
       return {
         ...device,
-        purchaseValueCents: can(actor.role, 'purchase:manage') ? device.purchaseValueCents : null,
+        purchaseValueCents: can(actor.roles, 'purchase:manage') ? device.purchaseValueCents : null,
         article: { id: row.article.id, name: row.article.name },
         case: row.case && { id: row.case.id, name: row.case.name },
         /** Wo das Gerät wirklich liegt, auch wenn das am Case oder am Material steht. */
@@ -133,7 +133,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
       serialNumber: optionalText('serialNumber', input.serialNumber),
       purchasedOn: calendarDay('purchasedOn', input.purchasedOn),
       note: optionalText('note', input.note, 2000),
-      ...(can(actor.role, 'purchase:manage') && {
+      ...(can(actor.roles, 'purchase:manage') && {
         purchaseValueCents: euroCents('purchaseValue', input.purchaseValue),
       }),
     };

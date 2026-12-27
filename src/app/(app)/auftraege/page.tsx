@@ -23,14 +23,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const search = typeof params.suche === 'string' ? params.suche : '';
   const view = views[String(params.zeigen)] ?? 'current';
   const limit = Math.min(Math.max(Number(params.anzahl) || 0, orderPageSize), 2000);
-  const seesAll = can(user.role, 'orders:read-all');
+  const seesAll = can(user.roles, 'orders:read-all');
 
   const [{ orders: rows, hasMore }, hasAny, short] = await Promise.all([
     orders.list(user, { search, view, limit }),
     orders.hasAny(user),
     seesAll && view === 'current' ? bookings.allShortages(user) : [],
   ]);
-  const add = can(user.role, 'orders:manage') && (
+  const add = can(user.roles, 'orders:manage') && (
     <Link className="cs-button cs-button--primary" href="/auftraege/neu">
       <Plus className="cs-icon" aria-hidden />
       Auftrag anlegen

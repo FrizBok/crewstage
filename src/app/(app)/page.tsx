@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Heute' };
 
 export default async function TodayPage() {
   const user = await requireUser();
-  const steps = can(user.role, 'users:manage') ? await firstSteps(user) : [];
+  const steps = can(user.roles, 'users:manage') ? await firstSteps(user) : [];
   return (
     <>
       <h1 className="cs-title-1">Heute</h1>

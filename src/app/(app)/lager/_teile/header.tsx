@@ -12,7 +12,7 @@ const areas: { href: string; label: string; permission: Permission; exact?: bool
 ];
 
 /** Kopf jeder Übersicht im Lager: Titel, Hauptaktion, Unterseiten. */
-export function StockHeader({ role, children }: { role: Role; children?: ReactNode }) {
+export function StockHeader({ roles, children }: { roles: Role[]; children?: ReactNode }) {
   return (
     <div className="app-head app-noprint">
       <div className="cs-bar">
@@ -22,7 +22,7 @@ export function StockHeader({ role, children }: { role: Role; children?: ReactNo
       <Tabs
         label="Lager"
         items={areas
-          .filter((area) => can(role, area.permission))
+          .filter((area) => can(roles, area.permission))
           .map(({ href, label, exact }) => ({ href, label, exact }))}
       />
     </div>

@@ -16,15 +16,19 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const isSelf = member.id === chef.id;
   return (
     <>
-      <section className="app-section">
-        <Link className="cs-button cs-button--quiet" href="/einstellungen/nutzer">
+      <div className="app-head">
+        <Link className="cs-button cs-button--quiet app-back" href="/einstellungen/nutzer">
           <ArrowLeft className="cs-icon" aria-hidden />
           Alle Nutzer
         </Link>
         <h2 className="cs-title-2">{member.name}</h2>
-        <UserForm member={member} isSelf={isSelf} />
-      </section>
-      {!isSelf && <AccessSection member={member} />}
+      </div>
+      <div className="app-columns">
+        <section className="app-section">
+          <UserForm member={member} isSelf={isSelf} />
+        </section>
+        {!isSelf && <AccessSection member={member} />}
+      </div>
     </>
   );
 }

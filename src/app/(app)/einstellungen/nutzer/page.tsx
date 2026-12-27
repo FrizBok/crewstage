@@ -2,7 +2,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { roleLabels, statusLabels } from '../../../../components/roles.ts';
+import { roleNames, statusLabels } from '../../../../components/roles.ts';
 import { can } from '../../../../server/permissions.ts';
 import { team } from '../../../../server/runtime.ts';
 import { requirePermission } from '../../../../server/session.ts';
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Nutzer' };
 export default async function UsersPage() {
   const user = await requirePermission('users:read');
   const members = await team.list(user);
-  const canManage = can(user.role, 'users:manage');
+  const canManage = can(user.roles, 'users:manage');
   return (
     <section>
       <div className="cs-bar">
@@ -39,12 +39,12 @@ export default async function UsersPage() {
 function Row({ member, href }: { member: TeamMember; href: string | null }): ReactNode {
   const content = (
     <>
-      <div className="cs-row__text">
+      <div className="cs-row__text app-row__columns">
         <div className="cs-strong">{member.name}</div>
         <div className="cs-small cs-muted app-changes">{member.email}</div>
       </div>
-      <div className="app-row__meta">
-        <span>{roleLabels[member.role]}</span>
+      <div className="app-row__meta app-row__meta--columns">
+        <span>{roleNames(member.roles)}</span>
         <span className="cs-small cs-muted">{statusLabels[member.status]}</span>
       </div>
       {href && <ChevronRight className="cs-icon" aria-hidden />}

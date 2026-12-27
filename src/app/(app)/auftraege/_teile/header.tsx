@@ -11,7 +11,7 @@ const areas: { href: string; label: string; permission: Permission; exact?: bool
 
 /** Kopf jeder Übersicht bei den Aufträgen: Titel, Hauptaktion, Unterseiten. */
 export function OrdersHeader({ user, children }: { user: Actor; children?: ReactNode }) {
-  const visible = areas.filter((area) => can(user.role, area.permission));
+  const visible = areas.filter((area) => can(user.roles, area.permission));
   return (
     <div className="app-head">
       <div className="cs-bar">

@@ -35,12 +35,12 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     articles.counts(user),
     categories.list(user),
   ]);
-  const canManage = can(user.role, 'stock:manage');
-  const showPrices = can(user.role, 'prices:manage');
+  const canManage = can(user.roles, 'stock:manage');
+  const showPrices = can(user.roles, 'prices:manage');
   const isFiltered = Boolean(search || categoryId || view);
   return (
     <>
-      <StockHeader role={user.role}>
+      <StockHeader roles={user.roles}>
         <Link className="cs-button cs-button--secondary app-desktop" href="/scannen">
           <ScanLine className="cs-icon" aria-hidden />
           Scannen

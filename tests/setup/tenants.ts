@@ -19,9 +19,13 @@ export async function newCompany(
   const userId = randomUUID();
   await createWithTenant(owner)({ companyId, userId: null }, async (tx) => {
     await tx.insert(companies).values({ id: companyId, name });
-    await tx
-      .insert(users)
-      .values({ id: userId, companyId, name: `Chef von ${name}`, email: chefEmail, role: 'chef' });
+    await tx.insert(users).values({
+      id: userId,
+      companyId,
+      name: `Chef von ${name}`,
+      email: chefEmail,
+      roles: ['chef'],
+    });
   });
   return { companyId, userId };
 }

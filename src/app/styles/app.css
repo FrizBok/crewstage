@@ -57,7 +57,14 @@ dialog.cs-dialog::backdrop {
   flex-direction: column;
   gap: var(--space-6);
   width: 100%;
-  max-width: 960px;
+  /* Füllt einen Bildschirm mit 1920 Pixeln. Darüber würden die Wege in den Listen zu lang. */
+  max-width: 1680px;
+}
+/* Bereiche einer Seite: am großen Bildschirm nebeneinander, sonst untereinander */
+.app-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
 }
 .app-shell > .cs-tabbar,
 .app-topbar {
@@ -130,7 +137,8 @@ dialog.cs-dialog::backdrop {
   border-top: 1px solid var(--line);
 }
 /* Ein Textknopf ohne Fläche soll mit der Überschrift darüber fluchten, nicht erst sein Text dahinter. */
-.app-section > .cs-button--quiet {
+.app-section > .cs-button--quiet,
+.app-section > form > .cs-button--quiet {
   margin-inline-start: -18px;
 }
 .app-form {
@@ -200,6 +208,61 @@ dialog.cs-dialog::backdrop {
   flex: 1 1 148px;
 }
 
+/* Große Bildschirme: Platz nutzen, ohne Formulare und Text in die Breite zu ziehen */
+@media (min-width: 1200px) {
+  .app-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-12);
+  }
+  .app-columns > .app-section + .app-section {
+    padding: 0 0 0 var(--space-12);
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .app-columns .app-form {
+    max-width: 640px;
+  }
+  /* Angaben, die sonst untereinander stehen, werden zu Spalten. */
+  .app-row__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .cs-row .app-row__meta {
+    min-width: 96px;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .cs-row .app-row__meta--columns {
+    display: grid;
+    grid-template-columns: 260px 96px;
+    align-items: center;
+    gap: var(--space-4);
+    max-width: none;
+  }
+  .app-row--log time {
+    order: -1;
+    width: 80px;
+  }
+  .app-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+  .app-steps .cs-row {
+    height: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .app-steps .app-row-link::before {
+    inset: 0;
+  }
+}
+
 /* Trennlinie auch dann, wenn die Zeile in einem Listenpunkt steckt */
 li + li > .cs-row:first-child {
   border-top: 1px solid var(--line);
@@ -207,16 +270,40 @@ li + li > .cs-row:first-child {
 
 /* Zeilen, die als Ganzes ein Link sind */
 .app-row-link {
+  position: relative;
+  isolation: isolate;
   color: var(--ink);
   text-decoration: none;
 }
-.app-row-link:hover {
+/* Die Fläche ragt über den Text hinaus. So bleibt er bündig mit der Überschrift und klebt nicht am Rand. */
+.app-row-link::before {
+  content: '';
+  position: absolute;
+  inset: 4px calc(-1 * var(--space-3));
+  z-index: -1;
+  border-radius: var(--radius-md);
+}
+.app-row-link:hover::before {
   background: var(--surface);
+}
+/* Dasselbe für Tabellen, deren Randspalten bündig mit der Überschrift stehen */
+.cs-table tbody tr:hover > :first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  box-shadow: calc(-1 * var(--space-3)) 0 var(--surface);
+}
+.cs-table tbody tr:hover > :last-child {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  box-shadow: var(--space-3) 0 var(--surface);
+}
+section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
+  margin-top: var(--space-2);
 }
 .app-row-link .cs-icon {
   color: var(--ink-muted);
 }
 .app-row__meta {
+  max-width: 50%;
+  text-align: right;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -394,6 +481,9 @@ li + li > .cs-row:first-child {
   gap: var(--space-2);
   min-width: 0;
 }
+.app-choice--pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .app-choice legend {
   margin-bottom: 6px;
   padding: 0;
@@ -418,6 +508,9 @@ li + li > .cs-row:first-child {
 .app-choice label:has(:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+.app-choice:disabled label {
+  cursor: not-allowed;
 }
 .app-choice input {
   flex: none;

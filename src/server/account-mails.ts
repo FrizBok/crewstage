@@ -1,4 +1,4 @@
-import { roleLabels } from '../components/roles.ts';
+import { roleNames } from '../components/roles.ts';
 import type { CurrentUser, Operator, PasswordLink } from './auth.ts';
 import { passwordLinkUrl } from './base-url.ts';
 import type { FormState } from './form.ts';
@@ -47,7 +47,7 @@ export async function sendInvitation(
     firma_name: (await company.get(tenantOf(chef))).name,
     empfaenger_name: member.name,
     eingeladen_von: chef.name,
-    rolle: roleLabels[member.role],
+    rolle: roleNames(member.roles),
     link: passwordLinkUrl(token),
     gueltig_bis: formatDateTime(expiresAt),
     betreiber_angaben: await imprint(),

@@ -12,7 +12,7 @@
 2. Jede neue Tabelle ruft in ihrer Migration `app.protect_table('…')` auf. Das schaltet die Firmentrennung und das Änderungsprotokoll ein. Danach folgen die `grant`-Zeilen für `crewstage_app`.
 3. Verweise zwischen Tabellen laufen immer über `(company_id, id)`, nie nur über `id`. PostgreSQL prüft Fremdschlüssel an der Firmentrennung vorbei; ein einfacher Verweis könnte auf eine fremde Firma zeigen.
 4. Die Anwendung greift nur über `withTenant()` auf Firmendaten zu. Ohne gesetzte Firma liefert die Datenbank keine Zeile.
-5. Rechte werden über `can(rolle, recht)` geprüft, nicht über Vergleiche mit Rollennamen.
+5. Rechte werden über `can(rollen, recht)` geprüft, nicht über Vergleiche mit Rollennamen.
 6. `tests/tenant-guard.test.ts` prüft 1 bis 3 am fertigen Schema. Eine vergessene Regel lässt die Tests fehlschlagen.
 
 ## Teil A: ohne Oberfläche
@@ -34,7 +34,7 @@
 
 ### A3 Rollen und Änderungsprotokoll
 
-- [x] Vier Rollen `chef`, `buero`, `lager`, `techniker`; die Rechte von Phase 1 in `src/server/permissions.ts`
+- [x] Vier Rollen `chef`, `buero`, `lager`, `techniker`, eine Person kann mehrere haben; die Rechte von Phase 1 in `src/server/permissions.ts`
 - [x] `audit_log`: wer, wann, was, alter und neuer Wert, per Trigger geschrieben
 - **Prüfung:** Die Anwendung kann das Protokoll lesen, aber weder ändern noch löschen noch selbst beschreiben
 

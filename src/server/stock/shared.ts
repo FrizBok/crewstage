@@ -7,7 +7,7 @@ export interface StockOptions {
 }
 
 /** Wer handelt. Die Rolle entscheidet, ob Preise und Anschaffungswerte dabei sind. */
-export type Actor = Pick<CurrentUser, 'id' | 'companyId' | 'role'>;
+export type Actor = Pick<CurrentUser, 'id' | 'companyId' | 'roles'>;
 export const tenantOf = (actor: Actor) => ({ companyId: actor.companyId, userId: actor.id });
 
 /** Kennungen kommen aus der Adresszeile; an einer falschen soll keine Abfrage scheitern. */

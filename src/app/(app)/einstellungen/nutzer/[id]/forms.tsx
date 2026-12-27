@@ -1,12 +1,12 @@
 'use client';
 
 import { useActionState, useRef } from 'react';
-import { SelectField, TextField } from '../../../../../components/fields.tsx';
+import { TextField } from '../../../../../components/fields.tsx';
 import { DoneMessage, FormError, SubmitButton } from '../../../../../components/form.tsx';
 import { LinkPanel } from '../../../../../components/link-panel.tsx';
-import { roleOptions } from '../../../../../components/roles.ts';
 import type { TeamMember } from '../../../../../server/users.ts';
 import { createLink, setActive, updateUser } from '../actions.ts';
+import { RolesField } from '../roles-field.tsx';
 
 export function UserForm({ member, isSelf }: { member: TeamMember; isSelf: boolean }) {
   const [state, action] = useActionState(updateUser.bind(null, member.id), {});
@@ -30,15 +30,7 @@ export function UserForm({ member, isSelf }: { member: TeamMember; isSelf: boole
         hint={member.isOperator ? 'Gilt auch für den Bereich des Betreibers.' : undefined}
         state={state}
       />
-      <SelectField
-        name="role"
-        label="Rolle"
-        defaultValue={member.role}
-        options={roleOptions}
-        disabled={isSelf}
-        hint={isSelf ? 'Deine eigene Rolle kann nur ein anderer Chef ändern.' : undefined}
-        state={state}
-      />
+      <RolesField initial={member.roles} isSelf={isSelf} error={state.errors?.roles} />
       <div className="app-actions">
         <SubmitButton>Speichern</SubmitButton>
         <DoneMessage state={state} />

@@ -23,7 +23,7 @@ export default async function NewDevicesPage({ params }: { params: Promise<{ id:
       <NewDevicesForm
         id={id}
         locations={locationOptions(locationList)}
-        showValue={can(user.role, 'purchase:manage')}
+        showValue={can(user.roles, 'purchase:manage')}
         today={today()}
       />
     </>

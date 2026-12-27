@@ -27,8 +27,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const history = await audit.history(tenantOf(user), 'orders', id, []);
 
   const day = today();
-  const canManage = can(user.role, 'orders:manage');
-  const canLoad = can(user.role, 'orders:load');
+  const canManage = can(user.roles, 'orders:manage');
+  const canLoad = can(user.roles, 'orders:load');
   const { status, progress, customer, days, lines, shortages } = order;
   const phase = phaseOf(order, day);
   const isEvent = order.kind === 'event';
@@ -101,7 +101,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 lines={lines}
                 days={days}
                 shortages={shortages}
-                showPrices={can(user.role, 'prices:manage')}
+                showPrices={can(user.roles, 'prices:manage')}
               />
             ) : (
               <>
@@ -136,7 +136,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 [
                   'Kunde',
                   customer &&
-                    (can(user.role, 'customers:manage') ? (
+                    (can(user.roles, 'customers:manage') ? (
                       <Link className="app-link" href={`/auftraege/kunden/${customer.id}`}>
                         {customer.name}
                       </Link>

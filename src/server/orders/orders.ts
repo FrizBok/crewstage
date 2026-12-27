@@ -206,7 +206,7 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
       const order = await findOrder(tx, actor, id);
       if (!order) return null;
       const days = daysIn(order.startsOn, order.endsOn);
-      const showPrices = can(actor.role, 'prices:manage');
+      const showPrices = can(actor.roles, 'prices:manage');
       const lines = (await loadLines(tx, id, { days, scale: await loadScale(tx) })).map((line) =>
         showPrices ? line : { ...line, priceCents: null },
       );
@@ -214,7 +214,7 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
         ? await tx.select().from(customers).where(eq(customers.id, order.customerId))
         : [];
       const progress = progressOf(lines);
-      const isPlanned = order.status !== 'cancelled' && can(actor.role, 'orders:read-all');
+      const isPlanned = order.status !== 'cancelled' && can(actor.roles, 'orders:read-all');
       return {
         ...order,
         days,
@@ -223,7 +223,7 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
         hasLoaded: progress.loaded > 0,
         hasOpen: progress.open > 0,
         customer: customer
-          ? can(actor.role, 'customers:manage')
+          ? can(actor.roles, 'customers:manage')
             ? customer
             : { id: customer.id, name: customer.name, contact: '', phone: '', email: '' }
           : null,

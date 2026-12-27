@@ -27,6 +27,7 @@ const permissions = {
 
 export type Permission = keyof typeof permissions;
 
-export function can(role: Role, permission: Permission): boolean {
-  return (permissions[permission] as readonly Role[]).includes(role);
+/** Wer mehrere Rollen hat, darf alles, was eine davon darf. */
+export function can(roles: readonly Role[], permission: Permission): boolean {
+  return roles.some((role) => (permissions[permission] as readonly Role[]).includes(role));
 }

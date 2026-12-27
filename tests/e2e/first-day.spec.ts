@@ -110,6 +110,11 @@ test('der Chef lädt jemanden ein, der am Handy beitritt', async () => {
   await chef.getByRole('link', { name: 'Person einladen' }).click();
   await chef.getByLabel('Name').fill('Jo Techniker');
   await chef.getByLabel('E-Mail').fill('jo@example.com');
+  await chef.getByLabel('Techniker').uncheck();
+  await chef.getByRole('button', { name: 'Einladen' }).click();
+  await expect(chef.getByText('Wähl mindestens eine Rolle.')).toBeVisible();
+  await expect(chef.getByLabel('Techniker')).not.toBeChecked();
+  await chef.getByLabel('Techniker').check();
   await chef.getByRole('button', { name: 'Einladen' }).click();
   await chef.getByRole('button', { name: 'Link kopieren' }).click();
   await expect(chef.getByRole('button', { name: 'Link kopiert' })).toBeVisible();

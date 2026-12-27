@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, arrayContains, asc, eq } from 'drizzle-orm';
 import { userRole, users } from '../db/schema.ts';
 import type { createWithTenant, TenantTransaction } from '../db/tenant.ts';
 import { violatedConstraint } from '../db/errors.ts';
@@ -12,7 +12,7 @@ export interface TeamMember {
   id: string;
   name: string;
   email: string;
-  role: Role;
+  roles: Role[];
   status: UserStatus;
   /** Betreibt zugleich CrewStage. E-Mail und Passwort gehören dann nicht der Firma. */
   isOperator: boolean;
@@ -34,7 +34,7 @@ export function createUserService({ withTenant, auth }: Services) {
           id: users.id,
           name: users.name,
           email: users.email,
-          role: users.role,
+          roles: users.roles,
           active: users.active,
         })
         .from(users)
@@ -51,7 +51,7 @@ export function createUserService({ withTenant, auth }: Services) {
     });
   }
 
-  async function invite(actor: CurrentUser, input: Record<'name' | 'email' | 'role', unknown>) {
+  async function invite(actor: CurrentUser, input: Record<'name' | 'email' | 'roles', unknown>) {
     const values = checkInput(input);
     if (await auth.isOperatorEmail(values.email)) throw emailTaken();
     const id = await changeAsChef(actor, async (tx) => {
@@ -67,13 +67,13 @@ export function createUserService({ withTenant, auth }: Services) {
   async function update(
     actor: CurrentUser,
     id: string,
-    input: Record<'name' | 'email' | 'role', unknown>,
+    input: Record<'name' | 'email' | 'roles', unknown>,
   ): Promise<void> {
     const { operatorEmail } = (await auth.accountStates([id])).get(id) ?? {};
     const values = checkInput({
       ...input,
       email: operatorEmail ?? input.email,
-      role: id === actor.id ? actor.role : input.role,
+      roles: id === actor.id ? actor.roles : input.roles,
     });
     if (!operatorEmail && (await auth.isOperatorEmail(values.email))) throw emailTaken();
     await changeAsChef(actor, (tx) => updateExisting(tx, id, values));
@@ -117,7 +117,7 @@ export function createUserService({ withTenant, auth }: Services) {
         const chefs = await tx
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.role, 'chef'), users.active))
+          .where(and(arrayContains(users.roles, ['chef']), users.active))
           .orderBy(asc(users.id))
           .for('update');
         if (!chefs.some((chef) => chef.id === actor.id)) {
@@ -147,13 +147,14 @@ async function updateExisting(
   if (!rowCount) throw notFound();
 }
 
-function checkInput(input: Record<'name' | 'email' | 'role', unknown>) {
-  const role = userRole.enumValues.find((value) => value === input.role);
-  if (!role) throw new InputError('role', 'Wähl eine Rolle.');
+function checkInput(input: Record<'name' | 'email' | 'roles', unknown>) {
+  const chosen = Array.isArray(input.roles) ? input.roles : [];
+  const roles = userRole.enumValues.filter((role) => chosen.includes(role));
+  if (roles.length === 0) throw new InputError('roles', 'Wähl mindestens eine Rolle.');
   return {
     name: requiredText('name', input.name, 'Trag den Namen ein.'),
     email: emailAddress('email', input.email),
-    role,
+    roles,
   };
 }
 

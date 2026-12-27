@@ -1,6 +1,6 @@
 {
-  "id": "3d5246d9-6805-4f03-a8a8-1b5c49feda6d",
-  "prevId": "7fb02ed2-2cf7-4ea1-bffa-28350bf81b5b",
+  "id": "e8804368-eb01-47e9-9a4e-a2bf751826c3",
+  "prevId": "e9d52368-9442-44df-af6f-af9dfd6e0046",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -52,32 +52,32 @@
         "accounts_user_id_users_id_fk": {
           "name": "accounts_user_id_users_id_fk",
           "tableFrom": "accounts",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "accounts_userId_unique": {
           "name": "accounts_userId_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "user_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "accounts_operatorEmail_unique": {
           "name": "accounts_operatorEmail_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "operator_email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -226,94 +226,94 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "articles_company_id_companies_id_fk": {
           "name": "articles_company_id_companies_id_fk",
           "tableFrom": "articles",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "articles_category_fk": {
           "name": "articles_category_fk",
           "tableFrom": "articles",
+          "tableTo": "categories",
           "columnsFrom": [
             "company_id",
             "category_id"
           ],
-          "tableTo": "categories",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "articles_location_fk": {
           "name": "articles_location_fk",
           "tableFrom": "articles",
+          "tableTo": "locations",
           "columnsFrom": [
             "company_id",
             "location_id"
           ],
-          "tableTo": "locations",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "articles_photo_fk": {
           "name": "articles_photo_fk",
           "tableFrom": "articles",
+          "tableTo": "files",
           "columnsFrom": [
             "company_id",
             "photo_file_id"
           ],
-          "tableTo": "files",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "articles_company_id_id_unique": {
           "name": "articles_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "articles_code_unique": {
           "name": "articles_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "code"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -424,24 +424,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "audit_log_company_id_companies_id_fk": {
           "name": "audit_log_company_id_companies_id_fk",
           "tableFrom": "audit_log",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -524,9 +524,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "bookings_company_id_case_id_index": {
           "name": "bookings_company_id_case_id_index",
@@ -545,90 +545,90 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "bookings_company_id_companies_id_fk": {
           "name": "bookings_company_id_companies_id_fk",
           "tableFrom": "bookings",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "bookings_order_fk": {
           "name": "bookings_order_fk",
           "tableFrom": "bookings",
+          "tableTo": "orders",
           "columnsFrom": [
             "company_id",
             "order_id"
           ],
-          "tableTo": "orders",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "bookings_article_fk": {
           "name": "bookings_article_fk",
           "tableFrom": "bookings",
+          "tableTo": "articles",
           "columnsFrom": [
             "company_id",
             "article_id"
           ],
-          "tableTo": "articles",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "bookings_case_fk": {
           "name": "bookings_case_fk",
           "tableFrom": "bookings",
+          "tableTo": "cases",
           "columnsFrom": [
             "company_id",
             "case_id"
           ],
-          "tableTo": "cases",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "bookings_article_unique": {
           "name": "bookings_article_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "order_id",
             "article_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "bookings_case_unique": {
           "name": "bookings_case_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "order_id",
             "case_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -712,66 +712,66 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "case_items_company_id_companies_id_fk": {
           "name": "case_items_company_id_companies_id_fk",
           "tableFrom": "case_items",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "case_items_case_fk": {
           "name": "case_items_case_fk",
           "tableFrom": "case_items",
+          "tableTo": "cases",
           "columnsFrom": [
             "company_id",
             "case_id"
           ],
-          "tableTo": "cases",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "case_items_article_fk": {
           "name": "case_items_article_fk",
           "tableFrom": "case_items",
+          "tableTo": "articles",
           "columnsFrom": [
             "company_id",
             "article_id"
           ],
-          "tableTo": "articles",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "case_items_article_unique": {
           "name": "case_items_article_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "case_id",
             "article_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -866,65 +866,65 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"cases\".\"active\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "cases_company_id_companies_id_fk": {
           "name": "cases_company_id_companies_id_fk",
           "tableFrom": "cases",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "cases_location_fk": {
           "name": "cases_location_fk",
           "tableFrom": "cases",
+          "tableTo": "locations",
           "columnsFrom": [
             "company_id",
             "location_id"
           ],
-          "tableTo": "locations",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "cases_company_id_id_unique": {
           "name": "cases_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "cases_code_unique": {
           "name": "cases_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "code"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -987,41 +987,41 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "categories_company_id_companies_id_fk": {
           "name": "categories_company_id_companies_id_fk",
           "tableFrom": "categories",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "categories_company_id_id_unique": {
           "name": "categories_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1107,17 +1107,17 @@
         "companies_logo_fk": {
           "name": "companies_logo_fk",
           "tableFrom": "companies",
+          "tableTo": "files",
           "columnsFrom": [
             "id",
             "logo_file_id"
           ],
-          "tableTo": "files",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1225,41 +1225,41 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "customers_company_id_companies_id_fk": {
           "name": "customers_company_id_companies_id_fk",
           "tableFrom": "customers",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "customers_company_id_id_unique": {
           "name": "customers_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1387,16 +1387,16 @@
             },
             {
               "expression": "lower(\"serial_number\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"devices\".\"serial_number\" <> ''",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "devices_company_id_case_id_index": {
           "name": "devices_company_id_case_id_index",
@@ -1415,96 +1415,96 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "devices_company_id_companies_id_fk": {
           "name": "devices_company_id_companies_id_fk",
           "tableFrom": "devices",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "devices_article_fk": {
           "name": "devices_article_fk",
           "tableFrom": "devices",
+          "tableTo": "articles",
           "columnsFrom": [
             "company_id",
             "article_id"
           ],
-          "tableTo": "articles",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "devices_location_fk": {
           "name": "devices_location_fk",
           "tableFrom": "devices",
+          "tableTo": "locations",
           "columnsFrom": [
             "company_id",
             "location_id"
           ],
-          "tableTo": "locations",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "devices_case_fk": {
           "name": "devices_case_fk",
           "tableFrom": "devices",
+          "tableTo": "cases",
           "columnsFrom": [
             "company_id",
             "case_id"
           ],
-          "tableTo": "cases",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "devices_company_id_id_unique": {
           "name": "devices_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "devices_code_unique": {
           "name": "devices_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "code"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "devices_inventory_number_unique": {
           "name": "devices_inventory_number_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "inventory_number"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1568,26 +1568,26 @@
         "files_company_id_companies_id_fk": {
           "name": "files_company_id_companies_id_fk",
           "tableFrom": "files",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "files_company_id_id_unique": {
           "name": "files_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1701,16 +1701,16 @@
             },
             {
               "expression": "coalesce(\"in_case_id\", \"order_id\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"issued_items\".\"device_id\" is null and \"issued_items\".\"article_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "issued_items_device_out": {
           "name": "issued_items_device_out",
@@ -1729,10 +1729,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"issued_items\".\"returned\" + \"issued_items\".\"lost\" < \"issued_items\".\"quantity\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "issued_items_case_out": {
           "name": "issued_items_case_out",
@@ -1751,10 +1751,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"issued_items\".\"returned\" + \"issued_items\".\"lost\" < \"issued_items\".\"quantity\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "issued_items_company_id_article_id_index": {
           "name": "issued_items_company_id_article_id_index",
@@ -1773,120 +1773,120 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "issued_items_company_id_companies_id_fk": {
           "name": "issued_items_company_id_companies_id_fk",
           "tableFrom": "issued_items",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "issued_items_order_fk": {
           "name": "issued_items_order_fk",
           "tableFrom": "issued_items",
+          "tableTo": "orders",
           "columnsFrom": [
             "company_id",
             "order_id"
           ],
-          "tableTo": "orders",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "issued_items_article_fk": {
           "name": "issued_items_article_fk",
           "tableFrom": "issued_items",
+          "tableTo": "articles",
           "columnsFrom": [
             "company_id",
             "article_id"
           ],
-          "tableTo": "articles",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "issued_items_device_fk": {
           "name": "issued_items_device_fk",
           "tableFrom": "issued_items",
+          "tableTo": "devices",
           "columnsFrom": [
             "company_id",
             "device_id"
           ],
-          "tableTo": "devices",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "issued_items_case_fk": {
           "name": "issued_items_case_fk",
           "tableFrom": "issued_items",
+          "tableTo": "cases",
           "columnsFrom": [
             "company_id",
             "case_id"
           ],
-          "tableTo": "cases",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "issued_items_in_case_fk": {
           "name": "issued_items_in_case_fk",
           "tableFrom": "issued_items",
+          "tableTo": "cases",
           "columnsFrom": [
             "company_id",
             "in_case_id"
           ],
-          "tableTo": "cases",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "issued_items_device_unique": {
           "name": "issued_items_device_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "order_id",
             "device_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "issued_items_case_unique": {
           "name": "issued_items_case_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "order_id",
             "case_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1958,62 +1958,62 @@
             },
             {
               "expression": "coalesce(\"parent_id\", \"company_id\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "locations_company_id_companies_id_fk": {
           "name": "locations_company_id_companies_id_fk",
           "tableFrom": "locations",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "locations_parent_fk": {
           "name": "locations_parent_fk",
           "tableFrom": "locations",
+          "tableTo": "locations",
           "columnsFrom": [
             "company_id",
             "parent_id"
           ],
-          "tableTo": "locations",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "locations_company_id_id_unique": {
           "name": "locations_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2132,25 +2132,25 @@
         "mail_settings_company_id_companies_id_fk": {
           "name": "mail_settings_company_id_companies_id_fk",
           "tableFrom": "mail_settings",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mail_settings_companyId_unique": {
           "name": "mail_settings_companyId_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2278,58 +2278,58 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "orders_company_id_companies_id_fk": {
           "name": "orders_company_id_companies_id_fk",
           "tableFrom": "orders",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "orders_customer_fk": {
           "name": "orders_customer_fk",
           "tableFrom": "orders",
+          "tableTo": "customers",
           "columnsFrom": [
             "company_id",
             "customer_id"
           ],
-          "tableTo": "customers",
           "columnsTo": [
             "company_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "orders_company_id_id_unique": {
           "name": "orders_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "orders_number_unique": {
           "name": "orders_number_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "number"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2369,26 +2369,26 @@
         "password_links_account_id_accounts_id_fk": {
           "name": "password_links_account_id_accounts_id_fk",
           "tableFrom": "password_links",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "password_links_tokenHash_unique": {
           "name": "password_links_tokenHash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2444,25 +2444,25 @@
         "price_scales_company_id_companies_id_fk": {
           "name": "price_scales_company_id_companies_id_fk",
           "tableFrom": "price_scales",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "price_scales_companyId_unique": {
           "name": "price_scales_companyId_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2511,25 +2511,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sessions_account_id_accounts_id_fk": {
           "name": "sessions_account_id_accounts_id_fk",
           "tableFrom": "sessions",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2649,9 +2649,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "role": {
-          "name": "role",
-          "type": "user_role",
+        "roles": {
+          "name": "roles",
+          "type": "user_role[]",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
@@ -2683,33 +2683,33 @@
         "users_company_id_companies_id_fk": {
           "name": "users_company_id_companies_id_fk",
           "tableFrom": "users",
+          "tableTo": "companies",
           "columnsFrom": [
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "users_company_id_id_unique": {
           "name": "users_company_id_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "company_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2717,6 +2717,10 @@
         "users_email_lowercase": {
           "name": "users_email_lowercase",
           "value": "\"users\".\"email\" = lower(\"users\".\"email\")"
+        },
+        "users_roles_not_empty": {
+          "name": "users_roles_not_empty",
+          "value": "cardinality(\"users\".\"roles\") > 0"
         }
       },
       "isRLSEnabled": false
@@ -2795,10 +2799,10 @@
   "schemas": {
     "auth": "auth"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

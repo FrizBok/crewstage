@@ -192,7 +192,7 @@ export async function markDefective(
   data: FormData,
 ): Promise<FormState> {
   return run('orders:load', data, async (user) => {
-    if (!can(user.role, 'stock:manage')) throw new InputError('form', 'Das darf nur das Lager.');
+    if (!can(user.roles, 'stock:manage')) throw new InputError('form', 'Das darf nur das Lager.');
     await devices.setCondition(user, deviceId, 'defective');
     return { done: 'Als defekt markiert' };
   });

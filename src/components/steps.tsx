@@ -14,7 +14,7 @@ export function FirstSteps({ steps }: { steps: Step[] }) {
   return (
     <section>
       <h2 className="cs-title-2">Erste Schritte</h2>
-      <ul>
+      <ul className="app-steps">
         {steps.map((step) => (
           <li key={step.href}>
             <Link
