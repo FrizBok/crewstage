@@ -9,7 +9,7 @@ export function contentsText({ contents, pieces }: CaseLine): string {
   const counts = new Map<string, number>();
   for (const { name, quantity } of pieces.length
     ? pieces
-    : contents.filter((one) => !one.staysBecause)) {
+    : contents.filter((one) => one.staysBecause !== 'defective')) {
     counts.set(name, (counts.get(name) ?? 0) + quantity);
   }
   return [...counts].map(([name, count]) => `${count} × ${name}`).join(', ');

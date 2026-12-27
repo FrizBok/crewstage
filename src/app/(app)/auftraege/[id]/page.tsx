@@ -62,10 +62,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             )}
             {status === 'confirmed' &&
               lines.length > 0 &&
+              phase !== 'back' &&
               (isReturning ? (
                 <Link className="cs-button cs-button--primary" href={`/auftraege/${id}/ruecknahme`}>
                   <Undo2 className="cs-icon" aria-hidden />
-                  {canLoad && order.hasOpen ? 'Zurücknehmen' : 'Rücknahme ansehen'}
+                  {canLoad ? 'Zurücknehmen' : 'Rücknahme ansehen'}
                 </Link>
               ) : (
                 <Link className="cs-button cs-button--primary" href={`/auftraege/${id}/packliste`}>
@@ -89,8 +90,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       )}
       <ShortageNotice shortages={shortages} today={day} />
 
-      <div className="app-columns">
-        <div>
+      <div className="app-split">
+        <div className="app-split__column">
           <section className="app-section">
             <div className="cs-bar app-full">
               <h2 className="cs-title-2">Material</h2>
@@ -121,7 +122,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             )}
           </section>
         </div>
-        <div>
+        <div className="app-split__column">
           <section className="app-section">
             <h2 className="cs-title-2">Angaben</h2>
             <Facts

@@ -139,6 +139,10 @@ dialog.cs-dialog::backdrop {
 /* Ein Textknopf ohne Fläche soll mit der Überschrift darüber fluchten, nicht erst sein Text dahinter. */
 .app-section > .cs-button--quiet,
 .app-section > .app-actions > .cs-button--quiet:first-child,
+.app-section > .app-actions > form:first-child > .cs-button--quiet,
+.app-pack .app-actions > .cs-button--quiet:first-child,
+.app-pack .app-actions > form:first-child > .cs-button--quiet,
+.app-split__column > .cs-button--quiet,
 .app-section > form > .cs-button--quiet {
   margin-inline-start: -18px;
 }
@@ -301,6 +305,9 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
 }
 .app-row-link .cs-icon {
   color: var(--ink-muted);
+}
+.app-row-link .cs-status > .cs-icon {
+  color: inherit;
 }
 .app-row__meta {
   max-width: 50%;
@@ -632,6 +639,143 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   height: 100%;
   object-fit: cover;
 }
+/* Aufträge */
+.app-print {
+  display: none !important;
+}
+@media (min-width: 761px) {
+  .app-orders tbody th {
+    width: 36%;
+  }
+  .app-lines tbody th {
+    width: 60%;
+  }
+}
+.app-orders tbody th,
+.app-lines tbody th {
+  overflow-wrap: anywhere;
+}
+.app-lines tfoot :is(td, th) {
+  padding: 14px var(--space-3) 0;
+  border-top: 1px solid var(--line-strong);
+  font-weight: 400;
+}
+.app-plain-link {
+  color: inherit;
+  text-decoration: none;
+}
+.app-plain-link:hover {
+  color: var(--accent-ink);
+}
+/* Engpässe nebeneinander, solange jeder genug Platz hat */
+.app-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-8);
+  align-items: start;
+}
+.app-stack > .app-section + .app-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Zeile mit einem Feld und Knopf am Ende: Material buchen, laden, zurücknehmen */
+.app-book > .cs-row,
+.app-pack > .cs-row {
+  flex-wrap: wrap;
+}
+.app-book > .cs-row + .cs-row,
+.app-pack > .cs-row + .cs-row {
+  border-top: 1px solid var(--line);
+}
+.app-book > .cs-row > .cs-row__text,
+.app-pack > .cs-row > .cs-row__text {
+  flex: 1 1 150px;
+}
+.app-book__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+  /* Rückt auch dann nach rechts, wenn es am Handy unter den Namen rutscht. */
+  margin-left: auto;
+}
+.app-book__form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.app-book__form > .cs-input,
+.app-amount > .cs-input {
+  width: 84px;
+  text-align: right;
+}
+.app-book__side [role='alert']:empty,
+.app-scan > :is([role='alert'], [role='status']):empty {
+  display: none;
+}
+.app-book__side .cs-notice {
+  max-width: 420px;
+}
+
+/* Laden und Rücknahme */
+.app-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.app-scan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-4);
+}
+.app-scan > .cs-button,
+.app-split__column > .cs-button {
+  align-self: flex-start;
+}
+.app-pieces summary {
+  display: list-item;
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.app-pieces li {
+  min-height: 52px;
+}
+/* Mit aufgeklappten Geräten wird die Zeile hoch, die Stückzahl gehört dann nach oben zum Namen. */
+.app-pack > .cs-row:has(details[open]) {
+  align-items: flex-start;
+}
+
+/* Freie Stückzahl pro Tag: Die Tage lassen sich am Handy schieben, der Name bleibt stehen. */
+.app-free th[scope='row'],
+.app-free thead th:not(.cs-day) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ground);
+}
+.app-free th[scope='row'] {
+  min-width: 150px;
+  overflow-wrap: anywhere;
+}
+.app-free .cs-day {
+  min-width: 52px;
+}
+.app-free--single {
+  width: auto;
+}
+.app-free--single tbody tr:hover > td {
+  background: none;
+  box-shadow: none;
+}
+.app-day-picker {
+  width: 168px;
+}
+
 @media (max-width: 760px) {
   .app-desktop {
     display: none !important;
@@ -643,6 +787,16 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-thumb-zone .cs-button {
     flex: 1 1 auto;
     min-height: var(--control-lg);
+  }
+  /* Bleibt beim Durchsehen der Packliste erreichbar, direkt über der Menüleiste. */
+  .app-scan > .app-scan__start {
+    position: fixed;
+    inset: auto var(--space-4) calc(84px + env(safe-area-inset-bottom));
+    z-index: 1;
+    min-height: var(--control-lg);
+  }
+  .app-main:has(.app-scan__start) {
+    padding-bottom: 72px;
   }
 }
 
@@ -715,8 +869,23 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-shell .cs-shell__side,
   .app-shell > .cs-tabbar,
   .app-topbar,
+  .app-back,
   .app-noprint {
     display: none !important;
+  }
+  .app-print {
+    display: revert !important;
+  }
+  .app-box {
+    flex: none;
+    width: 5mm;
+    height: 5mm;
+    border: 0.3mm solid #000000;
+  }
+  .app-pack > .cs-row {
+    min-height: 0;
+    padding: 2.5mm 0;
+    break-inside: avoid;
   }
   .app-shell,
   .app-shell .cs-shell__main,

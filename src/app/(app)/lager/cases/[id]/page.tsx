@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionButton, ConfirmButton } from '../../../../../components/confirm.tsx';
 import { can } from '../../../../../server/permissions.ts';
-import { articles, cases, locations } from '../../../../../server/runtime.ts';
+import { articles, bookings, cases, locations } from '../../../../../server/runtime.ts';
 import { requirePermission } from '../../../../../server/session.ts';
+import { today } from '../../../../../server/today.ts';
+import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, locationOptions } from '../../_teile/details.tsx';
 import { removeCase, unpackDevice, unpackQuantity } from '../../actions.ts';
 import { CaseForm } from '../form.tsx';
@@ -22,6 +24,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const [quantityArticles, locationList] = canManage
     ? await Promise.all([articles.quantityOptions(user), locations.list(user)])
     : [[], []];
+  const [order, orderList] = await Promise.all([
+    bookings.whereabouts(user, 'case', id),
+    bookings.ofItem(user, 'case', id),
+  ]);
   const isEmpty = one.devices.length === 0 && one.items.length === 0;
   return (
     <>
@@ -33,6 +39,14 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <div className="app-split__column">
           <Facts
             items={[
+              [
+                'Unterwegs auf',
+                order && (
+                  <Link className="app-link" href={`/auftraege/${order.id}`}>
+                    {order.name}
+                  </Link>
+                ),
+              ],
               ['Lagerort', one.location ?? 'Noch keiner'],
               ['Notiz', one.note],
             ]}
@@ -78,6 +92,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                 </li>
               ))}
             </ul>
+          </section>
+          <section className="app-section">
+            <h2 className="cs-title-2">Aufträge</h2>
+            <Bookings bookings={orderList} today={today()} />
           </section>
         </div>
         {canManage && (

@@ -49,7 +49,7 @@ async function company() {
   ) => stock.bookings.set(chef, orderId, { type, id }, { quantity: String(quantity), isConfirmed });
   const confirm = (orderId: string) => stock.orders.setStatus(chef, orderId, 'confirmed');
   const free = async (articleId: string, from = monday, days = 1) =>
-    (await stock.bookings.week(chef, [articleId], from, days)).get(articleId)!.free;
+    (await stock.bookings.perDay(chef, [articleId], from, days)).get(articleId)!.free;
   const line = async <T extends Line>(orderId: string, id: string) =>
     (await stock.orders.get(chef, orderId))!.lines.find((one) => one.id === id) as T;
   const devicesIn = async (articleId: string) =>

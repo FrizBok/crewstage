@@ -28,8 +28,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         <BackLink href="/auftraege/kunden">Kunden</BackLink>
         <h1 className="cs-title-1">{name}</h1>
       </div>
-      <div className="app-columns">
-        <div>
+      <div className="app-split">
+        <div className="app-split__column">
           <section className="app-section">
             <div className="cs-bar app-full">
               <h2 className="cs-title-2">Aufträge</h2>
@@ -45,7 +45,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             )}
           </section>
         </div>
-        <div>
+        <div className="app-split__column">
           <section className="app-section">
             <h2 className="cs-title-2">Angaben</h2>
             <CustomerForm

@@ -1,5 +1,5 @@
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
-import { articles, bookings, cases, orders } from '../../db/schema.ts';
+import { articles, bookings, cases, issuedItems, orders } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError } from '../input.ts';
 import { wholeNumber } from '../stock/amounts.ts';
@@ -115,7 +115,7 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
   }
 
   /** Freie Stückzahl je Material und Tag. */
-  async function week(actor: Actor, articleIds: string[], from: string, count: number) {
+  async function perDay(actor: Actor, articleIds: string[], from: string, count: number) {
     return withTenant(tenantOf(actor), async (tx) => {
       const supply = await loadSupply(tx, today());
       const days = Array.from({ length: count }, (_, i) => addDays(from, i));
@@ -167,6 +167,23 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
     });
   }
 
+  /** Der Auftrag, auf dem ein Gerät oder Case gerade unterwegs ist. */
+  async function whereabouts(actor: Actor, type: 'device' | 'case', id: string) {
+    const [row] = await withTenant(tenantOf(actor), (tx) =>
+      tx
+        .select({ id: orders.id, name: orders.name, endsOn: orders.endsOn })
+        .from(issuedItems)
+        .innerJoin(orders, eq(orders.id, issuedItems.orderId))
+        .where(
+          and(
+            eq(type === 'device' ? issuedItems.deviceId : issuedItems.caseId, id),
+            sql`${issuedItems.returned} + ${issuedItems.lost} < ${issuedItems.quantity}`,
+          ),
+        ),
+    );
+    return row ?? null;
+  }
+
   /** Alles, was ab heute überzogen ist. */
   async function allShortages(actor: Actor): Promise<(Shortage & { orders: ItemBooking[] })[]> {
     const { supply, short } = await withTenant(tenantOf(actor), async (tx) => {
@@ -188,7 +205,7 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
     );
   }
 
-  return { set, choices, week, ofItem, allShortages };
+  return { set, choices, perDay, ofItem, whereabouts, allShortages };
 }
 
 /** Bricht die Transaktion ab, damit bis zur Bestätigung nichts gespeichert ist. */

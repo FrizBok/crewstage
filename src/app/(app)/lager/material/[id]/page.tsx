@@ -4,11 +4,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionButton, ConfirmButton } from '../../../../../components/confirm.tsx';
 import { can } from '../../../../../server/permissions.ts';
-import { articles, audit, priceScale } from '../../../../../server/runtime.ts';
+import { articles, audit, bookings, priceScale } from '../../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../../server/session.ts';
 import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
 import { rentalPriceCents } from '../../../../../server/stock/pricing.ts';
+import { today } from '../../../../../server/today.ts';
+import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, History } from '../../_teile/details.tsx';
+import { dayCount, FreeStrip } from '../../_teile/free.tsx';
 import { removeArticle, removePhoto, setArticleActive } from '../../actions.ts';
 import { ArticlePhotoForm, PriceForm, StockForm } from './forms.tsx';
 
@@ -22,7 +25,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
 
   const canManage = can(user.roles, 'stock:manage');
   const showPrices = can(user.roles, 'prices:manage');
-  const [history, scale] = await Promise.all([
+  const day = today();
+  const [history, scale, free, orderList] = await Promise.all([
     audit.history(
       tenantOf(user),
       'articles',
@@ -30,6 +34,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
       showPrices ? [] : ['daily_price_cents', 'pricing'],
     ),
     priceScale.get(user),
+    bookings.perDay(user, [id], day, dayCount),
+    bookings.ofItem(user, 'article', id),
   ]);
   const isQuantity = article.kind === 'quantity';
   const { dailyPriceCents, pricing } = article;
@@ -107,6 +113,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
               ]}
             />
           </div>
+
+          <section className="app-section">
+            <h2 className="cs-title-2">Frei pro Tag</h2>
+            <FreeStrip from={day} {...free.get(id)!} />
+            <Bookings bookings={orderList} today={day} />
+          </section>
 
           {isQuantity ? (
             <>

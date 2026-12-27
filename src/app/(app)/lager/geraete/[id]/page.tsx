@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionButton, ConfirmButton } from '../../../../../components/confirm.tsx';
 import { can } from '../../../../../server/permissions.ts';
-import { audit, devices, locations } from '../../../../../server/runtime.ts';
+import { audit, bookings, devices, locations } from '../../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../../server/session.ts';
 import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
 import { today } from '../../../../../server/today.ts';
@@ -22,9 +22,10 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
 
   const canManage = can(user.roles, 'stock:manage');
   const showValue = can(user.roles, 'purchase:manage');
-  const [history, locationList] = await Promise.all([
+  const [history, locationList, order] = await Promise.all([
     audit.history(tenantOf(user), 'devices', id, showValue ? [] : ['purchase_value_cents']),
     canManage ? locations.list(user) : [],
+    bookings.whereabouts(user, 'device', id),
   ]);
   const { article, condition } = device;
   const name = `${article.name}, Nr. ${device.inventoryNumber}`;
@@ -42,7 +43,18 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
         <div className="app-split__column">
           <Facts
             items={[
-              ['Liegt hier', device.place ?? 'Kein Lagerort eingetragen'],
+              [
+                'Unterwegs auf',
+                order && (
+                  <Link className="app-link" href={`/auftraege/${order.id}`}>
+                    {order.name}
+                  </Link>
+                ),
+              ],
+              [
+                order ? 'Gehört hierhin' : 'Liegt hier',
+                device.place ?? 'Kein Lagerort eingetragen',
+              ],
               [
                 'Steckt in',
                 device.case && (
