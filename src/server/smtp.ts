@@ -151,7 +151,8 @@ export const isPrivateAddress = (address: string) =>
  * über den "Mailserver" Dienste im internen Netz des Servers abtasten.
  */
 async function resolveHost(host: string, allowPrivateHosts: boolean): Promise<string> {
-  const addresses = await lookup(host, { all: true }).catch(() => []);
+  // Docker-Netze haben ab Werk kein IPv6, dort käme die Verbindung zu so einer Adresse nie zustande.
+  const addresses = await lookup(host, { all: true, order: 'ipv4first' }).catch(() => []);
   const [first] = addresses;
   if (!first) throw new MailError(`Den Mailserver „${host}“ gibt es nicht. Prüf die Schreibweise.`);
   if (!allowPrivateHosts && addresses.some(({ address }) => isPrivateAddress(address))) {
