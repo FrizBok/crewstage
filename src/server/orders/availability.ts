@@ -1,11 +1,11 @@
 import { addDays, laterDay } from '../dates.ts';
 
 /*
- * Reine Rechnung: Was wird an welchem Tag gebraucht? Eine Sache ist ein Material oder ein Case, das
- * selbst als ein Stück zählt. Regeln: docs/plaene/phase-3-auftraege.md
+ * Reine Rechnung: Was wird an welchem Tag gebraucht? Eine Sache ist ein Material oder ein Case oder
+ * Fahrzeug, die selbst als ein Stück zählen. Regeln: docs/plaene/phase-3-auftraege.md
  */
 
-export type ItemType = 'article' | 'case';
+export type ItemType = 'article' | 'case' | 'vehicle';
 export const itemKey = (type: ItemType, id: string) => `${type}:${id}`;
 
 /** Ein Auftrag braucht so viel von einer Sache, beide Tage eingeschlossen. */

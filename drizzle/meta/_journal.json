@@ -85,6 +85,20 @@
       "when": 1798398655890,
       "tag": "0011_label_templates_access",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798399901186,
+      "tag": "0012_fleet",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798399901734,
+      "tag": "0013_fleet_access",
+      "breakpoints": true
     }
   ]
 }

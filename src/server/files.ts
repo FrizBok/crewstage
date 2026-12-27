@@ -6,12 +6,20 @@ import { companies, files } from '../db/schema.ts';
 import type { createWithTenant, TenantContext, TenantTransaction } from '../db/tenant.ts';
 import { InputError } from './input.ts';
 
+/** Gilt für Bilder und Dokumente. */
 export const maxImageBytes = 5 * 1024 * 1024;
 
 export interface Upload {
   name: string;
   content: Uint8Array;
 }
+
+type Replace = (
+  tenant: TenantContext,
+  field: string,
+  upload: Upload | null,
+  change: (tx: TenantTransaction, fileId: string | null) => Promise<string | null>,
+) => Promise<void>;
 
 export type FileService = ReturnType<typeof createFileService>;
 
@@ -40,17 +48,20 @@ export function createFileService({ withTenant, directory }: Options) {
    * Speichert eine neue Datei zusammen mit der Änderung, die auf sie verweist. Ohne Datei (null) läuft
    * nur die Änderung. Diese gibt die Kennung der abgelösten Datei zurück, die dann gelöscht wird.
    */
-  async function replaceImage(
-    tenant: TenantContext,
-    field: string,
-    upload: Upload | null,
-    change: (tx: TenantTransaction, fileId: string | null) => Promise<string | null>,
+  const replaceImage: Replace = (...args) => replace(imageType, ...args);
+
+  /** Dasselbe für Papiere und Belege: ein Bild oder ein PDF. */
+  const replaceDocument: Replace = (...args) => replace(documentType, ...args);
+
+  async function replace(
+    typeOf: (field: string, content: Uint8Array) => string,
+    ...[tenant, field, upload, change]: Parameters<Replace>
   ): Promise<void> {
     const { companyId } = tenant;
     const next = upload && {
       id: randomUUID(),
       ...upload,
-      mimeType: imageType(field, upload.content),
+      mimeType: typeOf(field, upload.content),
     };
 
     if (next) {
@@ -91,19 +102,39 @@ export function createFileService({ withTenant, directory }: Options) {
     });
   }
 
-  return { open, replaceImage, setLogo };
+  return { open, replaceImage, replaceDocument, setLogo };
 }
 
-/** Entscheidet nach dem Inhalt, nicht nach Endung oder Angabe des Browsers. SVG kann Skripte enthalten. */
+/*
+ * Beide entscheiden nach dem Inhalt, nicht nach Endung oder Angabe des Browsers. SVG kann Skripte
+ * enthalten.
+ */
+
 function imageType(field: string, content: Uint8Array): string {
   if (content.length > maxImageBytes) {
     throw new InputError(field, 'Das Bild ist zu groß. Nimm eins mit höchstens 5 MB.');
   }
+  const type = knownImageType(content);
+  if (!type) throw new InputError(field, 'Nimm ein Bild als PNG, JPG oder WebP.');
+  return type;
+}
+
+function documentType(field: string, content: Uint8Array): string {
+  if (content.length > maxImageBytes) {
+    throw new InputError(field, 'Die Datei ist zu groß. Nimm eine mit höchstens 5 MB.');
+  }
+  const isPdf = Buffer.from(content.subarray(0, 5)).toString('latin1') === '%PDF-';
+  const type = isPdf ? 'application/pdf' : knownImageType(content);
+  if (!type) throw new InputError(field, 'Nimm ein PDF oder ein Bild als PNG, JPG oder WebP.');
+  return type;
+}
+
+function knownImageType(content: Uint8Array): string | null {
   const start = Buffer.from(content.subarray(0, 12));
   if (start.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return 'image/png';
   if (start.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) return 'image/jpeg';
   if (start.toString('latin1', 0, 4) === 'RIFF' && start.toString('latin1', 8, 12) === 'WEBP') {
     return 'image/webp';
   }
-  throw new InputError(field, 'Nimm ein Bild als PNG, JPG oder WebP.');
+  return null;
 }

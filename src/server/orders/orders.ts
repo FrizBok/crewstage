@@ -24,6 +24,7 @@ import { type Actor, isId, tenantOf } from '../stock/shared.ts';
 import { chosenCustomer, containing, customerViolations } from './customers.ts';
 import { loadSupply, shortages } from './demand.ts';
 import { loadLines, progressOf } from './lines.ts';
+import { loadVehicles } from './vehicles.ts';
 import {
   findOrder,
   lockOrder,
@@ -219,6 +220,7 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
         ...order,
         days,
         lines,
+        vehicles: await loadVehicles(tx, order),
         progress,
         hasLoaded: progress.loaded > 0,
         hasOpen: progress.open > 0,

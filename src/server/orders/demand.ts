@@ -14,7 +14,7 @@ export interface Item {
   type: ItemType;
   id: string;
   name: string;
-  /** Einsatzbereiter Bestand, bei einem Case 1. */
+  /** Einsatzbereiter Bestand, bei einem Case 1, bei einem Fahrzeug 1 oder 0. */
   capacity: number;
 }
 
@@ -40,7 +40,9 @@ export async function loadSupply(tx: TenantTransaction, today: string): Promise<
                where d.article_id = a.id and d.condition = 'ok') end as capacity
       from articles a
     union all
-    select 'case', c.id, c.name, 1 from cases c where c.active`);
+    select 'case', c.id, c.name, 1 from cases c where c.active
+    union all
+    select 'vehicle', v.id, v.name, case when v.condition = 'ok' then 1 else 0 end from vehicles v`);
 
   const { rows } = await tx.execute<Omit<OrderItem, 'item'> & { type: ItemType; id: string }>(sql`
     with current_orders as (
@@ -50,30 +52,31 @@ export async function loadSupply(tx: TenantTransaction, today: string): Promise<
            select from issued_items i where i.order_id = o.id and i.returned + i.lost < i.quantity))
     ),
     parts as (
-      select order_id, article_id, case_id, quantity as booked,
+      select order_id, article_id, case_id, vehicle_id, quantity as booked,
              0 as out, 0 as broken_out, false as is_settling
         from bookings
       union all
       -- Ein Case nimmt seinen einsatzbereiten Inhalt mit.
-      select b.order_id, d.article_id, null, 1, 0, 0, false
+      select b.order_id, d.article_id, null, null, 1, 0, 0, false
         from bookings b join devices d on d.case_id = b.case_id and d.condition = 'ok'
       union all
-      select b.order_id, i.article_id, null, i.quantity, 0, 0, false
+      select b.order_id, i.article_id, null, null, i.quantity, 0, 0, false
         from bookings b join case_items i on i.case_id = b.case_id
       union all
-      select i.order_id, i.article_id, i.case_id, 0,
+      select i.order_id, i.article_id, i.case_id, null, 0,
              case when coalesce(d.condition, 'ok') = 'ok' then i.quantity - i.returned - i.lost else 0 end,
              case when coalesce(d.condition, 'ok') = 'ok' then 0 else i.quantity - i.returned - i.lost end,
              i.returned + i.lost > 0
         from issued_items i left join devices d on d.id = i.device_id
     )
     select o.id as "orderId", o.starts_on::text as "startsOn", o.ends_on::text as "endsOn",
-           case when p.article_id is null then 'case' else 'article' end as type,
-           coalesce(p.article_id, p.case_id) as id,
+           case when p.article_id is not null then 'article'
+                when p.case_id is not null then 'case' else 'vehicle' end as type,
+           coalesce(p.article_id, p.case_id, p.vehicle_id) as id,
            sum(p.booked)::int as booked, sum(p.out)::int as out,
            sum(p.broken_out)::int as "brokenOut", bool_or(p.is_settling) as "isSettling"
       from parts p join current_orders o on o.id = p.order_id
-     group by o.id, o.starts_on, o.ends_on, p.article_id, p.case_id`);
+     group by o.id, o.starts_on, o.ends_on, p.article_id, p.case_id, p.vehicle_id`);
 
   const demands = new Map<string, Demand[]>();
   for (const { type, id, ...row } of rows) {

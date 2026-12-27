@@ -23,6 +23,14 @@ const permissions = {
   /** Laden, zurücknehmen und als verloren ausbuchen. */
   'orders:load': ['chef', 'lager'],
   'customers:manage': ['chef', 'buero'],
+  /** Fahrzeuge mit ihren Papieren sehen. */
+  'fleet:read': ['chef', 'buero', 'lager'],
+  'fleet:manage': ['chef', 'lager'],
+  /** Kilometer, Tankbelege und laufende Kosten sehen und eintragen. */
+  'fleet:costs': ['chef', 'buero', 'lager'],
+  /** Die Fristenliste und Prüfberichte sehen. */
+  'deadlines:read': ['chef', 'buero', 'lager'],
+  'deadlines:manage': ['chef', 'lager'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof permissions;

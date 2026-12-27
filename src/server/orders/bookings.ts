@@ -1,5 +1,5 @@
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
-import { articles, bookings, cases, issuedItems, orders } from '../../db/schema.ts';
+import { articles, bookings, cases, issuedItems, orders, vehicles } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError } from '../input.ts';
 import { wholeNumber } from '../stock/amounts.ts';
@@ -41,7 +41,7 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
     if (!isId(id)) throw gone();
     const quantity = wholeNumber('quantity', input.quantity, {
       min: 0,
-      max: type === 'case' ? 1 : 100_000,
+      max: type === 'article' ? 100_000 : 1,
     });
     let short: Shortage[] = [];
     await withTenant(tenantOf(actor), async (tx) => {
@@ -49,18 +49,21 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
       if (order.status === 'cancelled') {
         throw new InputError('form', 'Der Auftrag ist abgesagt. Nimm ihn zuerst wieder auf.');
       }
-      const target = type === 'article' ? { articleId: id } : { caseId: id };
-      const here = and(
-        eq(bookings.orderId, orderId),
-        type === 'article' ? eq(bookings.articleId, id) : eq(bookings.caseId, id),
-      );
+      const { column, table } = targets[type];
+      const here = and(eq(bookings.orderId, orderId), eq(bookings[column], id));
       const [current] = await tx.select().from(bookings).where(here);
       if (quantity === 0) {
         await tx.delete(bookings).where(here);
         return;
       }
       if (quantity === current?.quantity) return;
-      if (!current) await checkBookable(tx, type, id);
+      if (!current) {
+        const [found] = await tx
+          .select({ id: table.id })
+          .from(table)
+          .where(and(eq(table.id, id), bookable[type]));
+        if (!found) throw gone();
+      }
 
       const isMore = quantity > (current?.quantity ?? 0);
       const missingBefore = isMore && !input.isConfirmed ? await missing(tx, order) : null;
@@ -68,7 +71,7 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
       else {
         await tx
           .insert(bookings)
-          .values({ companyId: actor.companyId, orderId, ...target, quantity });
+          .values({ companyId: actor.companyId, orderId, [column]: id, quantity });
       }
       if (missingBefore) {
         const after = shortages(await loadSupply(tx, today()), order);
@@ -106,7 +109,11 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
         ),
         booked: new Map(
           booked.map((one) => [
-            one.articleId ? itemKey('article', one.articleId) : itemKey('case', one.caseId!),
+            one.articleId
+              ? itemKey('article', one.articleId)
+              : one.caseId
+                ? itemKey('case', one.caseId)
+                : itemKey('vehicle', one.vehicleId!),
             one.quantity,
           ]),
         ),
@@ -211,10 +218,15 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
 /** Bricht die Transaktion ab, damit bis zur Bestätigung nichts gespeichert ist. */
 class NotEnough extends Error {}
 
-async function checkBookable(tx: TenantTransaction, type: ItemType, id: string): Promise<void> {
-  const [found] =
-    type === 'article'
-      ? await tx.select({ active: articles.active }).from(articles).where(eq(articles.id, id))
-      : await tx.select({ active: cases.active }).from(cases).where(eq(cases.id, id));
-  if (!found?.active) throw gone();
-}
+const targets = {
+  article: { column: 'articleId', table: articles },
+  case: { column: 'caseId', table: cases },
+  vehicle: { column: 'vehicleId', table: vehicles },
+} as const;
+
+/** Ausgelistetes, Aufgelöstes und Ausgemustertes kommt auf keinen neuen Auftrag. */
+const bookable = {
+  article: eq(articles.active, true),
+  case: eq(cases.active, true),
+  vehicle: ne(vehicles.condition, 'retired'),
+};

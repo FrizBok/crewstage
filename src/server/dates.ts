@@ -14,6 +14,18 @@ export function addDays(day: string, count: number): string {
   return iso(date);
 }
 
+/** Derselbe Tag so viele Monate später. Gibt es ihn dort nicht, gilt der letzte des Monats. */
+export function addMonths(day: string, count: number): string {
+  const date = utc(day);
+  const wanted = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() + count, 1);
+  return iso(new Date(Math.min(date.getTime() + (wanted - 1) * 86_400_000, lastOf(date))));
+}
+
+export const endOfMonth = (day: string) => iso(new Date(lastOf(utc(day))));
+
+const lastOf = (date: Date) => Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0);
+
 /** Zahl der Kalendertage, erster und letzter eingeschlossen. */
 export const daysIn = (from: string, to: string) =>
   Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000) + 1;

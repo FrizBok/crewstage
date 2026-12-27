@@ -204,6 +204,10 @@ export function createDeviceService({ withTenant }: StockOptions) {
           'form',
           'Das Gerät war schon auf Aufträgen. Muster es aus, statt es zu löschen.',
         ],
+        deadline_checks_deadline_fk: [
+          'form',
+          'Für das Gerät sind Prüfungen dokumentiert. Muster es aus, statt es zu löschen.',
+        ],
       },
       () => withTenant(tenantOf(actor), (tx) => tx.delete(devices).where(eq(devices.id, id))),
     );
