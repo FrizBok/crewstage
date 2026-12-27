@@ -9,6 +9,14 @@ const messages = {
   missing: 'An diesem Gerät ist keine Kamera frei.',
 };
 
+/**
+ * Quadratisch, so wie die Fläche auf der Seite. Safari auf dem iPhone vertauscht Breite und Höhe
+ * manchmal und zeigt dann nur einen Streifen; bei gleichen Seiten kann das nicht passieren.
+ */
+const cameraRequest: MediaStreamConstraints = {
+  video: { facingMode: 'environment', width: { ideal: 1080 }, height: { ideal: 1080 } },
+};
+
 /** Solange derselbe Code im Bild bleibt, wird er nicht noch einmal gemeldet. */
 const repeatAfter = 3000;
 
@@ -25,19 +33,21 @@ export function Scanner({ onCode }: { onCode: (text: string) => void }) {
     async function start() {
       if (!navigator.mediaDevices) return setProblem('insecure');
       // Erst hier geladen: Auf den meisten Seiten braucht niemand den QR-Leser.
-      const { frameLoop, QRCanvas, rearCamera } = await import('qr/dom.js');
+      const { frameLoop, QRCamera, QRCanvas } = await import('qr/dom.js');
       if (isOver) return;
-      const camera = await rearCamera(video.current!);
-      if (isOver) return camera.stop();
+      const stream = await navigator.mediaDevices.getUserMedia(cameraRequest);
+      if (isOver) return stream.getTracks().forEach((track) => track.stop());
 
-      const canvas = new QRCanvas();
+      // Liest das Quadrat aus der Mitte, also genau das, was auf der Seite zu sehen ist.
+      const camera = new QRCamera(video.current!, stream, { format: 'canvas' });
+      const canvas = new QRCanvas({}, { cropToSquare: true });
       let last = { text: '', at: 0 };
       let isBusy = false;
       const cancel = frameLoop(async () => {
         if (isBusy) return;
         isBusy = true;
         try {
-          const text = await camera.readFrame(canvas);
+          const text = await camera.readFrame(canvas, true);
           if (isOver || typeof text !== 'string' || !text) return;
           const isRepeat = text === last.text && performance.now() - last.at < repeatAfter;
           last = { text, at: performance.now() };

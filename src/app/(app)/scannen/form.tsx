@@ -17,7 +17,7 @@ export function ScanForm() {
           startTransition(() => action(data));
         }}
       />
-      <form className="app-form" action={action} noValidate>
+      <form className="app-form app-form--inline" action={action} noValidate>
         <TextField
           name="text"
           label="Oder Nummer eintippen"
@@ -27,9 +27,7 @@ export function ScanForm() {
           hint="Inventarnummer, Seriennummer oder die Kennung unter dem QR-Code. Ein Handscanner schreibt auch hier hinein."
           state={state}
         />
-        <div className="app-actions">
-          <SubmitButton>Suchen</SubmitButton>
-        </div>
+        <SubmitButton>Suchen</SubmitButton>
       </form>
     </>
   );
