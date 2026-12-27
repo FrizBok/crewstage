@@ -2,6 +2,9 @@ import type { Pricing } from './stock/pricing.ts';
 import { roleLabels, roleNames } from '../components/roles.ts';
 import type { AuditEntry } from './audit.ts';
 import { formatTime } from './dates.ts';
+import { type DeadlineKind, deadlineLabel } from './deadlines/kinds.ts';
+import type { EntryKind } from './fleet/entries.ts';
+import type { VehicleKind, VehicleOwnership } from './fleet/vehicles.ts';
 import type { Role } from './permissions.ts';
 import { formatEuro } from './stock/amounts.ts';
 
@@ -29,6 +32,10 @@ const named: Record<string, string> = {
   issued_items: 'die Ausgabe',
   label_templates: 'die Etiketten-Vorlage',
   label_sizes: 'die Etikettengröße',
+  vehicles: 'das Fahrzeug',
+  vehicle_entries: 'den Kilometer- oder Kosteneintrag für',
+  deadlines: 'die Frist',
+  deadline_checks: 'den Nachweis',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -89,6 +96,20 @@ const columns: Record<string, string> = {
   margin: 'Rand',
   dpi: 'Auflösung',
   blocks: 'Bausteine',
+  license_plate: 'Kennzeichen',
+  ownership: 'Gehört',
+  payload_kg: 'Nutzlast',
+  load_length_cm: 'Ladelänge',
+  load_width_cm: 'Ladebreite',
+  load_height_cm: 'Ladehöhe',
+  license_class: 'Führerschein',
+  registration_file_id: 'Fahrzeugschein',
+  driver_id: 'Fahrer',
+  title: 'Bezeichnung',
+  due_on: 'Fällig am',
+  interval_months: 'Wiederholung',
+  remind_days: 'Erinnerung',
+  closed_on: 'Abgeschlossen am',
 };
 
 /** Auch von der Oberfläche benutzt: So heißen Art und Stand eines Auftrags überall. */
@@ -98,6 +119,40 @@ export const orderStatusLabels = {
   confirmed: 'Fest gebucht',
   cancelled: 'Abgesagt',
 };
+
+export const vehicleKindLabels: Record<VehicleKind, string> = {
+  car: 'Pkw',
+  van: 'Transporter',
+  truck: 'Lkw',
+  trailer: 'Anhänger',
+  other: 'Sonstiges',
+};
+export const ownershipLabels: Record<VehicleOwnership, string> = {
+  own: 'Eigenes Fahrzeug',
+  leased: 'Geleast',
+  rented: 'Gemietet',
+};
+export const entryKindLabels: Record<EntryKind, string> = {
+  odometer: 'Kilometerstand',
+  fuel: 'Tanken',
+  repair: 'Reparatur und Wartung',
+  insurance: 'Versicherung',
+  tax: 'Steuer',
+  toll: 'Maut und Parken',
+  leasing: 'Leasing und Miete',
+  other: 'Sonstiges',
+};
+
+export const intervalText = (months: number | null) =>
+  months === null
+    ? 'Einmalig'
+    : months === 1
+      ? 'Jeden Monat'
+      : months % 12 === 0
+        ? months === 12
+          ? 'Jedes Jahr'
+          : `Alle ${months / 12} Jahre`
+        : `Alle ${months} Monate`;
 
 export function auditTitle(entry: AuditEntry): string {
   const actor = entry.actor ?? 'Der Betreiber von CrewStage';
@@ -114,9 +169,17 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
     return `${kind} ${last.article_id}, ${last.tag || `Nr. ${last.inventory_number}`}`;
   }
   if (table === 'case_items') return `${kind} ${last.article_id} in ${last.case_id}`;
+  if (table === 'vehicle_entries') return `${kind} ${last.vehicle_id}`;
+  if (table === 'deadlines') {
+    const target = last.vehicle_id ?? last.device_id ?? last.article_id;
+    return `${kind} ${deadlineLabel({ kind: last.kind as DeadlineKind, title: String(last.title) })}, ${target}`;
+  }
+  if (table === 'deadline_checks') return `${kind} ${last.deadline_id}`;
   if (table === 'bookings' || table === 'issued_items') {
     const item =
-      last.article_id && last.device_id ? last.device_id : (last.article_id ?? last.case_id);
+      last.article_id && last.device_id
+        ? last.device_id
+        : (last.article_id ?? last.case_id ?? last.vehicle_id);
     return `${kind} ${item} ${table === 'bookings' ? 'für' : 'auf'} ${last.order_id}`;
   }
   return `${kind} ${last.name}`;
@@ -156,9 +219,14 @@ export const pricingLabels: Record<Pricing, string> = {
 };
 
 function show(table: string, column: string, value: unknown): string {
+  if (column === 'interval_months') return intervalText(value as number | null);
   if (value === null || value === '') return column === 'case_id' ? 'keins' : 'leer';
   if (column.endsWith('_cents')) return formatEuro(Number(value));
-  if (/^(purchased|starts|ends)_on$/.test(column)) {
+  if (/_(kg|cm)$/.test(column)) {
+    return `${Number(value).toLocaleString('de-DE')} ${column.slice(-2)}`;
+  }
+  if (column === 'remind_days') return `${value} Tage vorher`;
+  if (/^(purchased|starts|ends|due|closed)_on$/.test(column)) {
     return String(value).split('-').reverse().join('.');
   }
   if (/^(starts|ends)_at$/.test(column)) return formatTime(String(value));
@@ -168,6 +236,8 @@ function show(table: string, column: string, value: unknown): string {
   if (table === 'orders' && column === 'status') {
     return orderStatusLabels[value as keyof typeof orderStatusLabels];
   }
+  if (table === 'vehicles' && column === 'kind') return vehicleKindLabels[value as VehicleKind];
+  if (column === 'ownership') return ownershipLabels[value as VehicleOwnership];
   if (column === 'pricing') return pricingLabels[value as Pricing];
   if (column === 'condition') {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);

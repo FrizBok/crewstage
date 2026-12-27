@@ -6,11 +6,11 @@ import { areasFor } from '../areas.ts';
 export const metadata: Metadata = { title: 'Mehr' };
 
 export default async function MorePage() {
-  const { personal } = areasFor(await requireSession());
+  const { rest } = areasFor(await requireSession());
   return (
     <>
       <h1 className="cs-title-1">Mehr</h1>
-      <AreaList items={personal} />
+      <AreaList items={rest} />
     </>
   );
 }

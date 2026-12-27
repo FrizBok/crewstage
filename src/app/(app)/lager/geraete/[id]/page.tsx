@@ -2,13 +2,17 @@ import { Printer } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { ActionButton, ConfirmButton } from '../../../../../components/confirm.tsx';
+import { deadlineKinds } from '../../../../../server/deadlines/kinds.ts';
 import { can } from '../../../../../server/permissions.ts';
-import { audit, bookings, devices, locations } from '../../../../../server/runtime.ts';
+import { audit, bookings, deadlines, devices, locations } from '../../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../../server/session.ts';
 import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
 import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { today } from '../../../../../server/today.ts';
+import { DeadlineSection } from '../../../fristen/_teile/deadline-section.tsx';
+import { DueDate } from '../../../fristen/_teile/due-date.tsx';
 import { BackLink, Condition, Facts, History, locationOptions } from '../../_teile/details.tsx';
 import { removeDevice, setCondition } from '../../actions.ts';
 import { DeviceForm } from './form.tsx';
@@ -23,11 +27,14 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
 
   const canManage = can(user.roles, 'stock:manage');
   const showValue = can(user.roles, 'purchase:manage');
-  const [history, locationList, order, nextTag] = await Promise.all([
+  const showDeadlines = can(user.roles, 'deadlines:read');
+  const [history, locationList, order, nextTag, mine] = await Promise.all([
     audit.history(tenantOf(user), 'devices', id, showValue ? [] : ['purchase_value_cents']),
     canManage ? locations.list(user) : [],
     bookings.whereabouts(user, 'device', id),
     canManage ? devices.nextTag(user, device.article.id) : null,
+    // Wer die Fristen nicht sieht, soll trotzdem wissen, ob er das Gerät benutzen darf.
+    showDeadlines ? null : deadlines.ofTarget(user, { type: 'device', id }),
   ]);
   const { article, condition } = device;
   const name = `${article.name}, ${deviceNumber(device)}`;
@@ -65,6 +72,12 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
                   </Link>
                 ),
               ],
+              ...(mine?.open ?? [])
+                .filter((one) => deadlineKinds[one.kind].isInspection)
+                .map((one): [string, ReactNode] => [
+                  `${one.label} gültig bis`,
+                  <DueDate key={one.id} deadline={one} today={today()} />,
+                ]),
               ['Seriennummer', device.serialNumber],
               ['Gekauft am', device.purchasedOn?.split('-').reverse().join('.')],
               [
@@ -76,53 +89,56 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
           />
 
           {canManage && (
-            <>
-              <div className="app-actions">
-                {condition !== 'ok' && (
-                  <ActionButton action={setCondition.bind(null, id, 'ok')}>
-                    {condition === 'retired' ? 'Wieder aufnehmen' : 'Wieder einsatzbereit'}
-                  </ActionButton>
-                )}
-                {condition === 'ok' && (
-                  <ActionButton action={setCondition.bind(null, id, 'defective')}>
-                    Als defekt markieren
-                  </ActionButton>
-                )}
-                <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?geraet=${id}`}>
-                  <Printer className="cs-icon" aria-hidden />
-                  Etikett drucken
-                </Link>
-                {condition !== 'retired' && (
-                  <ConfirmButton
-                    label="Ausmustern"
-                    question={`${name} ausmustern?`}
-                    confirm="Ausmustern"
-                    action={setCondition.bind(null, id, 'retired')}
-                  >
-                    Das Gerät zählt nicht mehr zum Bestand{device.case && ' und verlässt sein Case'}
-                    . Der Verlauf bleibt erhalten, und du kannst es jederzeit wieder aufnehmen.
-                  </ConfirmButton>
-                )}
-              </div>
-              <section className="app-section">
-                <h2 className="cs-title-2">Angaben</h2>
-                <DeviceForm
-                  id={id}
-                  device={{
-                    tag: device.tag,
-                    serialNumber: device.serialNumber,
-                    locationId: device.locationId ?? '',
-                    purchasedOn: device.purchasedOn ?? '',
-                    purchaseValue: euroInput(device.purchaseValueCents),
-                    note: device.note,
-                  }}
-                  nextTag={nextTag}
-                  locations={locationOptions(locationList)}
-                  showValue={showValue}
-                  today={today()}
-                />
-              </section>
-            </>
+            <div className="app-actions">
+              {condition !== 'ok' && (
+                <ActionButton action={setCondition.bind(null, id, 'ok')}>
+                  {condition === 'retired' ? 'Wieder aufnehmen' : 'Wieder einsatzbereit'}
+                </ActionButton>
+              )}
+              {condition === 'ok' && (
+                <ActionButton action={setCondition.bind(null, id, 'defective')}>
+                  Als defekt markieren
+                </ActionButton>
+              )}
+              <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?geraet=${id}`}>
+                <Printer className="cs-icon" aria-hidden />
+                Etikett drucken
+              </Link>
+              {condition !== 'retired' && (
+                <ConfirmButton
+                  label="Ausmustern"
+                  question={`${name} ausmustern?`}
+                  confirm="Ausmustern"
+                  action={setCondition.bind(null, id, 'retired')}
+                >
+                  Das Gerät zählt nicht mehr zum Bestand{device.case && ' und verlässt sein Case'}.
+                  Der Verlauf bleibt erhalten, und du kannst es jederzeit wieder aufnehmen.
+                </ConfirmButton>
+              )}
+            </div>
+          )}
+          {condition !== 'retired' && (
+            <DeadlineSection user={user} target={{ type: 'device', id }} today={today()} />
+          )}
+          {canManage && (
+            <section className="app-section">
+              <h2 className="cs-title-2">Angaben</h2>
+              <DeviceForm
+                id={id}
+                device={{
+                  tag: device.tag,
+                  serialNumber: device.serialNumber,
+                  locationId: device.locationId ?? '',
+                  purchasedOn: device.purchasedOn ?? '',
+                  purchaseValue: euroInput(device.purchaseValueCents),
+                  note: device.note,
+                }}
+                nextTag={nextTag}
+                locations={locationOptions(locationList)}
+                showValue={showValue}
+                today={today()}
+              />
+            </section>
           )}
         </div>
         <div className="app-split__column">

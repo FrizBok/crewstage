@@ -4,18 +4,25 @@ import { formatDay } from '../../../../server/dates.ts';
 import type { Shortage } from '../../../../server/orders/demand.ts';
 
 /** „Robe Spiider: Am 7. Januar fehlen 4“ */
-export const shortageText = (
-  { name, day, missing }: Pick<Shortage, 'name' | 'day' | 'missing'>,
+export function shortageText(
+  { type, name, day, missing, capacity }: Omit<Shortage, 'id'>,
   today: string,
-) => `${name}: Am ${formatDay(day, today)} ${missing === 1 ? 'fehlt 1' : `fehlen ${missing}`}`;
+): string {
+  const on = `${name}: Am ${formatDay(day, today)}`;
+  if (type !== 'vehicle') return `${on} ${missing === 1 ? 'fehlt 1' : `fehlen ${missing}`}`;
+  return `${on} ${capacity === 0 ? 'nicht einsatzbereit' : 'doppelt gebucht'}`;
+}
 
 export function ShortageNotice({ shortages, today }: { shortages: Shortage[]; today: string }) {
   if (shortages.length === 0) return null;
+  const isStock = shortages.some((one) => one.type !== 'vehicle');
   return (
     <div className="cs-notice cs-notice--danger">
       <TriangleAlert className="cs-icon" aria-hidden />
       <div className="cs-notice__text">
-        <p className="cs-strong">Der Bestand ist überzogen</p>
+        <p className="cs-strong">
+          {isStock ? 'Der Bestand ist überzogen' : 'Ein Fahrzeug ist nicht frei'}
+        </p>
         <ul>
           {shortages.map((one) => (
             <li key={`${one.type}${one.id}`}>{shortageText(one, today)}</li>

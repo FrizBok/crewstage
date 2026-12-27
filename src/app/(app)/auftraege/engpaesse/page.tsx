@@ -10,6 +10,8 @@ import { Overbooked, PhaseStatus } from '../_teile/status.tsx';
 
 export const metadata: Metadata = { title: 'Engpässe' };
 
+const itemHref = { article: '/lager/material/', case: '/lager/cases/', vehicle: '/fuhrpark/' };
+
 export default async function ShortagesPage() {
   const user = await requirePermission('orders:read-all');
   const list = await bookings.allShortages(user);
@@ -21,7 +23,7 @@ export default async function ShortagesPage() {
         <div className="cs-notice">
           <Check className="cs-icon" aria-hidden />
           <p className="cs-notice__text">
-            Der Bestand reicht für alles, was vorgemerkt oder fest gebucht ist.
+            Material und Fahrzeuge reichen für alles, was vorgemerkt oder fest gebucht ist.
           </p>
         </div>
       ) : (
@@ -31,21 +33,24 @@ export default async function ShortagesPage() {
               <div className="cs-bar app-full">
                 <div>
                   <h2 className="cs-title-2">
-                    <Link
-                      className="app-plain-link"
-                      href={`/lager/${one.type === 'case' ? 'cases' : 'material'}/${one.id}`}
-                    >
+                    <Link className="app-plain-link" href={itemHref[one.type] + one.id}>
                       {one.name}
                     </Link>
                   </h2>
                   <p className="cs-small cs-muted">
                     {one.type === 'case'
                       ? 'Dieses Case gibt es nur einmal'
-                      : `${one.capacity} einsatzbereit`}
+                      : one.type === 'article'
+                        ? `${one.capacity} einsatzbereit`
+                        : one.capacity === 0
+                          ? 'Das Fahrzeug ist nicht einsatzbereit'
+                          : 'Das Fahrzeug ist doppelt gebucht'}
                   </p>
                 </div>
                 <Overbooked>
-                  {`Am ${formatDay(one.day, day)} ${one.missing === 1 ? 'fehlt' : 'fehlen'} ${one.missing}`}
+                  {one.type === 'vehicle'
+                    ? `Ab ${formatDay(one.day, day)}`
+                    : `Am ${formatDay(one.day, day)} ${one.missing === 1 ? 'fehlt' : 'fehlen'} ${one.missing}`}
                 </Overbooked>
               </div>
               <ul className="app-full">
@@ -59,7 +64,9 @@ export default async function ShortagesPage() {
                         </div>
                         <PhaseStatus phase={order.isOverdue ? 'overdue' : order.status} />
                       </div>
-                      <span className="cs-row__value">{order.amount} Stück</span>
+                      {one.type !== 'vehicle' && (
+                        <span className="cs-row__value">{order.amount} Stück</span>
+                      )}
                       <ChevronRight className="cs-icon" aria-hidden />
                     </Link>
                   </li>

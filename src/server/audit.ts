@@ -1,5 +1,6 @@
 import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
 import { auditLog } from '../db/schema.ts';
+import { deadlineKinds } from './deadlines/kinds.ts';
 import { deviceNumberSql } from './stock/tags.ts';
 import type { createWithTenant, TenantContext, TenantTransaction } from '../db/tenant.ts';
 
@@ -108,6 +109,9 @@ const references = [
   'in_case_id',
   'customer_id',
   'order_id',
+  'vehicle_id',
+  'driver_id',
+  'deadline_id',
 ];
 
 /** Setzt Namen ein, wo im Protokoll nur Kennungen stehen. */
@@ -149,6 +153,19 @@ async function describe(
   }));
 }
 
+/** „Hauptuntersuchung, Sprinter 1“, in Abfragen, in denen die Tabelle deadlines „f“ heißt. */
+const deadlineNameSql = sql`coalesce(nullif(f.title, ''), ${sql.join(
+  [
+    sql`case f.kind`,
+    ...Object.entries(deadlineKinds).map(([kind, { label }]) => sql`when ${kind} then ${label}`),
+    sql`end`,
+  ],
+  sql` `,
+)}) || ', ' || coalesce(v.name, a.name || coalesce(', ' || ${deviceNumberSql}, ''))`;
+const deadlineTargetSql = sql`
+  left join vehicles v on v.id = f.vehicle_id left join devices d on d.id = f.device_id
+  left join articles a on a.id = coalesce(f.article_id, d.article_id)`;
+
 /** Neue Tabellen mit einem Namen hier ergänzen. */
 async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string, string>> {
   const wanted = [...new Set(ids)];
@@ -168,14 +185,20 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
       union all select id, name from orders
       union all select id, name from label_templates
       union all select id, name from label_sizes
-      union all select b.id, coalesce(a.name, c.name) || ' für ' || o.name
+      union all select b.id, coalesce(a.name, c.name, v.name) || ' für ' || o.name
         from bookings b join orders o on o.id = b.order_id
         left join articles a on a.id = b.article_id left join cases c on c.id = b.case_id
+        left join vehicles v on v.id = b.vehicle_id
       union all select i.id, coalesce(a.name || coalesce(', ' || ${deviceNumberSql}, ''), c.name)
           || ' auf ' || o.name
         from issued_items i join orders o on o.id = i.order_id
         left join articles a on a.id = i.article_id left join devices d on d.id = i.device_id
         left join cases c on c.id = i.case_id
+      union all select id, name from vehicles
+      union all select e.id, v.name from vehicle_entries e join vehicles v on v.id = e.vehicle_id
+      union all select f.id, ${deadlineNameSql} from deadlines f ${deadlineTargetSql}
+      union all select k.id, ${deadlineNameSql} from deadline_checks k
+        join deadlines f on f.id = k.deadline_id ${deadlineTargetSql}
     ) as named where id in ${wanted}`);
   return new Map(rows.map((row) => [row.id, row.name]));
 }

@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -6,26 +6,32 @@ import { LogoOutline } from '../../components/logo.tsx';
 import { FirstSteps, type Step } from '../../components/steps.tsx';
 import type { CurrentUser } from '../../server/auth.ts';
 import { formatDay, formatPeriod, formatTime } from '../../server/dates.ts';
+import type { DeadlineGroup } from '../../server/deadlines/rows.ts';
 import { type OrderSummary, phaseOf } from '../../server/orders/orders.ts';
 import { can } from '../../server/permissions.ts';
-import { articles, bookings, company, orders, team } from '../../server/runtime.ts';
+import { articles, bookings, company, deadlines, orders, team } from '../../server/runtime.ts';
 import { requireUser, tenantOf } from '../../server/session.ts';
 import { today } from '../../server/today.ts';
+import { shortageText } from './auftraege/_teile/shortage-notice.tsx';
 import { PhaseStatus } from './auftraege/_teile/status.tsx';
+import { checkHref, groupDetail } from './fristen/_teile/deadline-table.tsx';
+import { DueDate } from './fristen/_teile/due-date.tsx';
+import { groupHref } from './fristen/_teile/links.ts';
 
 export const metadata: Metadata = { title: 'Heute' };
 
 export default async function TodayPage() {
   const user = await requireUser();
   const day = today();
-  const [steps, agenda, shortages] = await Promise.all([
+  const [steps, agenda, shortages, due] = await Promise.all([
     can(user.roles, 'users:manage') ? firstSteps(user) : [],
     orders.agenda(user),
     can(user.roles, 'orders:read-all') ? bookings.allShortages(user) : [],
+    can(user.roles, 'deadlines:read') ? deadlines.due(user) : [],
   ]);
   const { overdue, leaving, returning, upcoming } = agenda;
   const isSettingUp = steps.some((step) => !step.done);
-  const isEmpty = [overdue, leaving, returning, upcoming].every((list) => list.length === 0);
+  const isEmpty = [overdue, leaving, returning, upcoming, due].every((list) => list.length === 0);
   return (
     <>
       <h1 className="cs-title-1">Heute</h1>
@@ -35,8 +41,8 @@ export default async function TodayPage() {
           <TriangleAlert className="cs-icon" aria-hidden />
           <p className="cs-notice__text cs-strong">
             {shortages.length === 1
-              ? `${shortages[0]!.name} ist am ${formatDay(shortages[0]!.day, day)} überzogen`
-              : `Bei ${shortages.length} Positionen reicht der Bestand nicht`}
+              ? shortageText(shortages[0]!, day)
+              : `${shortages.length} Engpässe bei Material oder Fahrzeugen`}
           </p>
           <Link className="cs-button cs-button--secondary" href="/auftraege/engpaesse">
             Ansehen
@@ -55,7 +61,7 @@ export default async function TodayPage() {
           </div>
         )
       ) : (
-        <div className="app-split">
+        <div className={due.length > 0 ? 'app-split app-today' : 'app-split'}>
           <div className="app-split__column">
             <Orders title="Überfällig" orders={overdue} today={day}>
               {(order) => `Rückgabe war ${formatDay(order.endsOn, day)}`}
@@ -72,6 +78,11 @@ export default async function TodayPage() {
               {(order) => formatTime(order.endsAt)}
             </Orders>
           </div>
+          {due.length > 0 && (
+            <div className="app-split__column">
+              <Due groups={due} today={day} canManage={can(user.roles, 'deadlines:manage')} />
+            </div>
+          )}
           <div className="app-split__column">
             <Orders
               title="Als Nächstes"
@@ -123,6 +134,47 @@ function Orders({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+const dueLimit = 8;
+
+/** Prüfungen und Termine, die überfällig sind oder bald anstehen. */
+function Due({
+  groups,
+  today: day,
+  canManage,
+}: {
+  groups: DeadlineGroup[];
+  today: string;
+  canManage: boolean;
+}) {
+  return (
+    <section className="app-section">
+      <h2 className="cs-title-2">Fristen</h2>
+      <ul className="app-full">
+        {groups.slice(0, dueLimit).map((group) => (
+          <li key={group.id}>
+            <Link
+              className="cs-row app-row-link"
+              href={canManage ? checkHref(group) : groupHref(group)}
+            >
+              <div className="cs-row__text app-changes">
+                <div className="cs-strong">{group.label}</div>
+                <div className="cs-small cs-muted">
+                  {[group.name, groupDetail(group)].filter(Boolean).join(', ')}
+                </div>
+                <DueDate deadline={group} today={day} />
+              </div>
+              <ChevronRight className="cs-icon" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link className="cs-button cs-button--secondary" href="/fristen">
+        {groups.length > dueLimit ? `Alle ${groups.length} ansehen` : 'Alle Fristen'}
+      </Link>
     </section>
   );
 }

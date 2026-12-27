@@ -486,7 +486,7 @@ export const orders = pgTable(
   ],
 );
 
-/** Was ein Auftrag braucht: ein Material mit Stückzahl oder ein ganzes Case. */
+/** Was ein Auftrag braucht: ein Material mit Stückzahl, ein ganzes Case oder ein Fahrzeug. */
 export const bookings = pgTable(
   'bookings',
   {
@@ -495,14 +495,19 @@ export const bookings = pgTable(
     orderId: uuid().notNull(),
     articleId: uuid(),
     caseId: uuid(),
+    vehicleId: uuid(),
+    /** Wer das Fahrzeug fährt. Leer heißt: steht noch nicht fest. */
+    driverId: uuid(),
     quantity: integer().notNull(),
     ...timestamps,
   },
   (t) => [
     unique('bookings_article_unique').on(t.companyId, t.orderId, t.articleId),
     unique('bookings_case_unique').on(t.companyId, t.orderId, t.caseId),
+    unique('bookings_vehicle_unique').on(t.companyId, t.orderId, t.vehicleId),
     index().on(t.companyId, t.articleId),
     index().on(t.companyId, t.caseId),
+    index().on(t.companyId, t.vehicleId),
     foreignKey({
       name: 'bookings_order_fk',
       columns: [t.companyId, t.orderId],
@@ -518,10 +523,24 @@ export const bookings = pgTable(
       columns: [t.companyId, t.caseId],
       foreignColumns: [cases.companyId, cases.id],
     }),
-    check('bookings_target', sql`num_nonnulls(${t.articleId}, ${t.caseId}) = 1`),
+    foreignKey({
+      name: 'bookings_vehicle_fk',
+      columns: [t.companyId, t.vehicleId],
+      foreignColumns: [vehicles.companyId, vehicles.id],
+    }),
+    foreignKey({
+      name: 'bookings_driver_fk',
+      columns: [t.companyId, t.driverId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    check(
+      'bookings_target',
+      sql`num_nonnulls(${t.articleId}, ${t.caseId}, ${t.vehicleId}) = 1
+        and (${t.driverId} is null or ${t.vehicleId} is not null)`,
+    ),
     check(
       'bookings_quantity',
-      sql`${t.quantity} > 0 and (${t.caseId} is null or ${t.quantity} = 1)`,
+      sql`${t.quantity} > 0 and (${t.articleId} is not null or ${t.quantity} = 1)`,
     ),
   ],
 );
@@ -596,6 +615,213 @@ export const issuedItems = pgTable(
         and ${t.returned} + ${t.lost} <= ${t.quantity}
         and (${t.quantity} = 1 or num_nonnulls(${t.deviceId}, ${t.caseId}) = 0)`,
     ),
+  ],
+);
+
+/* Fuhrpark und Fristen, siehe docs/plaene/phase-4-fuhrpark.md */
+
+export const vehicleKind = pgEnum('vehicle_kind', ['car', 'van', 'truck', 'trailer', 'other']);
+export const vehicleOwnership = pgEnum('vehicle_ownership', ['own', 'leased', 'rented']);
+
+export const vehicles = pgTable(
+  'vehicles',
+  {
+    id: id(),
+    companyId: companyId(),
+    /** So heißt das Fahrzeug im Alltag, zum Beispiel „Sprinter 1“. */
+    name: text().notNull(),
+    licensePlate: text().notNull().default(''),
+    kind: vehicleKind().notNull(),
+    ownership: vehicleOwnership().notNull().default('own'),
+    condition: deviceCondition().notNull().default('ok'),
+    payloadKg: integer(),
+    loadLengthCm: integer(),
+    loadWidthCm: integer(),
+    loadHeightCm: integer(),
+    /** Nötige Führerscheinklasse, siehe src/server/fleet/vehicles.ts */
+    licenseClass: text().notNull().default(''),
+    note: text().notNull().default(''),
+    /** Fahrzeugschein als Bild oder PDF. */
+    registrationFileId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('vehicles_company_id_id_unique').on(t.companyId, t.id),
+    // Der Nachfolger eines ausgemusterten Fahrzeugs darf wieder so heißen.
+    uniqueIndex('vehicles_name_unique')
+      .on(t.companyId, sql`lower(${t.name})`)
+      .where(sql`${t.condition} <> 'retired'`),
+    uniqueIndex('vehicles_license_plate_unique')
+      .on(t.companyId, t.licensePlate)
+      .where(sql`${t.licensePlate} <> '' and ${t.condition} <> 'retired'`),
+    foreignKey({
+      name: 'vehicles_registration_fk',
+      columns: [t.companyId, t.registrationFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    check(
+      'vehicles_measures',
+      sql`least(${t.payloadKg}, ${t.loadLengthCm}, ${t.loadWidthCm}, ${t.loadHeightCm}) > 0`,
+    ),
+  ],
+);
+
+/** odometer: nur abgelesen. Alles andere sind Kosten, bei denen der Kilometerstand dabeistehen kann. */
+export const vehicleEntryKind = pgEnum('vehicle_entry_kind', [
+  'odometer',
+  'fuel',
+  'repair',
+  'insurance',
+  'tax',
+  'toll',
+  'leasing',
+  'other',
+]);
+
+export const vehicleEntries = pgTable(
+  'vehicle_entries',
+  {
+    id: id(),
+    companyId: companyId(),
+    vehicleId: uuid().notNull(),
+    kind: vehicleEntryKind().notNull(),
+    enteredOn: date().notNull(),
+    odometerKm: integer(),
+    /** Brutto, wie auf dem Beleg. */
+    amountCents: integer(),
+    liters: numeric({ precision: 7, scale: 2, mode: 'number' }),
+    note: text().notNull().default(''),
+    receiptFileId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('vehicle_entries_company_id_id_unique').on(t.companyId, t.id),
+    index().on(t.companyId, t.vehicleId, t.enteredOn),
+    foreignKey({
+      name: 'vehicle_entries_vehicle_fk',
+      columns: [t.companyId, t.vehicleId],
+      foreignColumns: [vehicles.companyId, vehicles.id],
+    }),
+    foreignKey({
+      name: 'vehicle_entries_receipt_fk',
+      columns: [t.companyId, t.receiptFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    check(
+      'vehicle_entries_values',
+      sql`(${t.kind} = 'odometer') = (${t.amountCents} is null)
+        and (${t.kind} <> 'odometer' or ${t.odometerKm} is not null)
+        and (${t.liters} is null or (${t.kind} = 'fuel' and ${t.liters} > 0))
+        and (${t.amountCents} is null or ${t.amountCents} >= 0)
+        and (${t.odometerKm} is null or ${t.odometerKm} >= 0)`,
+    ),
+  ],
+);
+
+/** Bezeichnungen und übliche Abstände stehen in src/server/deadlines/kinds.ts */
+export const deadlineKind = pgEnum('deadline_kind', [
+  'hu',
+  'sp',
+  'uvv',
+  'service',
+  'tires',
+  'insurance',
+  'leasing_end',
+  'rental_end',
+  'electrical',
+  'rigging',
+  'maintenance',
+  'other',
+]);
+
+/** Etwas, das bis zu einem Tag erledigt sein muss, meist wiederkehrend. */
+export const deadlines = pgTable(
+  'deadlines',
+  {
+    id: id(),
+    companyId: companyId(),
+    vehicleId: uuid(),
+    deviceId: uuid(),
+    /** Nur bei Mengen. Bei Einzelgeräten hat jedes Gerät seine eigene Frist. */
+    articleId: uuid(),
+    kind: deadlineKind().notNull(),
+    /** Eigene Bezeichnung, nur bei „other“. */
+    title: text().notNull().default(''),
+    dueOn: date().notNull(),
+    /** Leer heißt: einmalig. */
+    intervalMonths: integer(),
+    /** So viele Tage vorher gilt die Frist als bald fällig. */
+    remindDays: integer().notNull(),
+    note: text().notNull().default(''),
+    /** Abgeschlossen: einmalig erledigt oder beendet. */
+    closedOn: date(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('deadlines_company_id_id_unique').on(t.companyId, t.id),
+    uniqueIndex('deadlines_open_unique')
+      .on(
+        t.companyId,
+        sql`coalesce(${t.vehicleId}, ${t.deviceId}, ${t.articleId})`,
+        t.kind,
+        sql`lower(${t.title})`,
+      )
+      .where(sql`${t.closedOn} is null`),
+    index().on(t.companyId, t.dueOn),
+    foreignKey({
+      name: 'deadlines_vehicle_fk',
+      columns: [t.companyId, t.vehicleId],
+      foreignColumns: [vehicles.companyId, vehicles.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'deadlines_device_fk',
+      columns: [t.companyId, t.deviceId],
+      foreignColumns: [devices.companyId, devices.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'deadlines_article_fk',
+      columns: [t.companyId, t.articleId],
+      foreignColumns: [articles.companyId, articles.id],
+    }).onDelete('cascade'),
+    check('deadlines_target', sql`num_nonnulls(${t.vehicleId}, ${t.deviceId}, ${t.articleId}) = 1`),
+    check('deadlines_title', sql`(${t.kind} = 'other') = (${t.title} <> '')`),
+    check('deadlines_interval', sql`${t.intervalMonths} > 0 and ${t.remindDays} >= 0`),
+  ],
+);
+
+/** Nachweis: Eine Frist wurde erledigt oder eine Prüfung nicht bestanden. */
+export const deadlineChecks = pgTable(
+  'deadline_checks',
+  {
+    id: id(),
+    companyId: companyId(),
+    deadlineId: uuid().notNull(),
+    /** Wann es fällig war. Beim Zurücknehmen gilt das wieder. */
+    dueOn: date().notNull(),
+    doneOn: date().notNull(),
+    passed: boolean().notNull(),
+    /** Wer geprüft hat, auch von außerhalb. */
+    inspector: text().notNull().default(''),
+    note: text().notNull().default(''),
+    /** Ein Prüfbericht kann für viele Geräte gelten. */
+    reportFileId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('deadline_checks_company_id_id_unique').on(t.companyId, t.id),
+    index().on(t.companyId, t.deadlineId),
+    index().on(t.companyId, t.reportFileId),
+    // Ohne „cascade“: Was dokumentiert ist, verhindert das Löschen.
+    foreignKey({
+      name: 'deadline_checks_deadline_fk',
+      columns: [t.companyId, t.deadlineId],
+      foreignColumns: [deadlines.companyId, deadlines.id],
+    }),
+    foreignKey({
+      name: 'deadline_checks_report_fk',
+      columns: [t.companyId, t.reportFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
   ],
 );
 

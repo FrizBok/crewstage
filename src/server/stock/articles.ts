@@ -258,6 +258,10 @@ export function createArticleService({
         case_items_article_fk: ['form', 'Davon steckt noch etwas in einem Case.'],
         bookings_article_fk: ['form', inOrders],
         issued_items_article_fk: ['form', inOrders],
+        deadline_checks_deadline_fk: [
+          'form',
+          'Dafür sind Prüfungen dokumentiert. List es aus, statt es zu löschen.',
+        ],
       },
       () =>
         files.replaceImage(tenantOf(actor), 'photo', null, async (tx) => {

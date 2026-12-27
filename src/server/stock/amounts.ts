@@ -5,7 +5,7 @@ import { InputError, optionalText } from '../input.ts';
 const maxEuros = 1_000_000;
 
 /** „1.290,00“, „75“ und „75.50“ gelten. Mehrdeutiges wie „1.29,0“ wird abgelehnt statt geraten. */
-function decimal(text: string): number | null {
+export function decimal(text: string): number | null {
   const isGrouped = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
   if (!isGrouped && !/^\d+([.,]\d{1,2})?$/.test(text)) return null;
   return Number((isGrouped ? text.replaceAll('.', '') : text).replace(',', '.'));

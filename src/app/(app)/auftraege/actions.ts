@@ -8,7 +8,14 @@ import type { ItemType } from '../../../server/orders/availability.ts';
 import type { ScanResult } from '../../../server/orders/loading.ts';
 import type { OrderStatus } from '../../../server/orders/shared.ts';
 import { can, type Permission } from '../../../server/permissions.ts';
-import { bookings, customers, devices, loading, orders } from '../../../server/runtime.ts';
+import {
+  bookings,
+  customers,
+  devices,
+  loading,
+  orders,
+  orderVehicles,
+} from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
 
@@ -82,7 +89,7 @@ export async function removeOrder(id: string, _: FormState, data: FormData): Pro
   });
 }
 
-/* Material buchen */
+/* Material und Fahrzeuge buchen */
 
 export interface BookState extends FormState {
   /** Was fehlen würde. Gebucht ist dann noch nichts. */
@@ -108,6 +115,18 @@ export async function bookItem(
       short: short.map(({ name, day, missing }) => ({ name, day, missing })),
       values: { quantity: String(input.quantity) },
     };
+  });
+}
+
+export async function setDriver(
+  orderId: string,
+  vehicleId: string,
+  _: FormState,
+  data: FormData,
+): Promise<FormState> {
+  return run('orders:manage', data, async (user, input) => {
+    await orderVehicles.setDriver(user, orderId, vehicleId, input.driverId);
+    return saved;
   });
 }
 

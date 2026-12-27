@@ -135,7 +135,8 @@ export function DateField({
   state,
   defaultValue,
   ...input
-}: CommonProps & Pick<ComponentProps<'input'>, 'defaultValue' | 'min' | 'max' | 'required'>) {
+}: CommonProps &
+  Pick<ComponentProps<'input'>, 'defaultValue' | 'min' | 'max' | 'required' | 'onChange'>) {
   const { error, aria } = describe({ name, hint, state });
   return (
     <Field name={name} label={label} hint={hint} error={error} className="cs-field--date">

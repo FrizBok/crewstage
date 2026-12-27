@@ -368,7 +368,8 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
 .app-warning {
   color: var(--warning);
 }
-.app-phone {
+.app-phone,
+.app-phone-block {
   display: none;
 }
 .app-filter {
@@ -567,6 +568,18 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-wide {
     display: revert;
   }
+  /* „Heute“: links die Aufträge, rechts über die ganze Höhe die Fristen */
+  .app-today > :nth-child(2) {
+    grid-area: 1 / 2 / span 2;
+  }
+  .app-today > :nth-child(3) {
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--line);
+  }
+  .app-today {
+    grid-template-rows: auto 1fr;
+    row-gap: var(--space-6);
+  }
   .app-narrow {
     display: none !important;
   }
@@ -650,6 +663,12 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-lines tbody th {
     width: 60%;
   }
+}
+.app-deadlines tbody td:nth-child(2) {
+  width: 28%;
+}
+.app-deadlines tbody td:nth-child(3) {
+  width: 20%;
 }
 .app-orders tbody th,
 .app-lines tbody th {
@@ -783,6 +802,20 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-phone {
     display: inline;
   }
+  .app-phone-block {
+    display: block;
+  }
+  /* Bleibt für Vorleseprogramme da, wenn nur das Symbol zu sehen ist. */
+  .app-wide-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .app-entries .cs-button {
+    padding: 0 10px;
+  }
   /* Hauptaktion im Daumenbereich, gleich über der Menüleiste */
   .app-thumb-zone .cs-button {
     flex: 1 1 auto;
@@ -798,6 +831,80 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   .app-main:has(.app-scan__start) {
     padding-bottom: 72px;
   }
+}
+
+/* Fuhrpark und Fristen */
+.app-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.app-nowrap {
+  white-space: nowrap;
+}
+/* Hinweise zum Fahrzeug brauchen Platz, die Knöpfe rutschen am Handy darunter. */
+.app-book--vehicles > .cs-row > .cs-row__text {
+  flex-basis: 240px;
+}
+.app-note {
+  display: flex;
+  align-items: flex-start;
+  white-space: normal;
+}
+/* Mitten in Text und Tabellenzellen säße das Symbol sonst über der Zeile. */
+.cs-table .cs-status {
+  vertical-align: middle;
+}
+.app-form > .cs-field--date,
+.app-contents > .cs-field--date {
+  max-width: none;
+}
+.app-form > .cs-field--date > .cs-datetime,
+.app-contents > .cs-field--date > .cs-datetime {
+  max-width: 208px;
+}
+.app-driver {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+.app-measures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+.app-measures legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.app-sum {
+  padding: 6px 0;
+}
+.app-contents {
+  display: contents;
+}
+.app-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 10px 0;
+  cursor: pointer;
+}
+.app-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent-ink);
+}
+.app-devices legend {
+  float: left;
+  padding: 0;
 }
 
 /* Etiketten: in Millimetern und immer hell, auf dem Bildschirm wie auf dem Papier */

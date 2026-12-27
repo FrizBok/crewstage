@@ -15,6 +15,8 @@ import { wholeNumber } from '../stock/amounts.ts';
 import { lockArticle, packedQuantity } from '../stock/articles.ts';
 import { dissolveCase } from '../stock/cases.ts';
 import { type Found, lookUp } from '../stock/lookup.ts';
+import { laterDay, formatDay } from '../dates.ts';
+import { expiringBefore } from '../deadlines/rows.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
 import { deviceNumber } from '../stock/tags.ts';
 import { caseContents } from './lines.ts';
@@ -25,7 +27,7 @@ type IssuedItem = typeof issuedItems.$inferSelect;
 /** Antwort auf einen Scan. Bei question und amount ist noch nichts gespeichert. */
 export interface ScanResult {
   done?: string;
-  /** Das Teil steht nicht auf der Liste. Geht nach Bestätigung trotzdem mit. */
+  /** Es steht nicht auf der Liste, oder seine Prüfung läuft ab. Geht nach Bestätigung trotzdem mit. */
   question?: string;
   /** Mengen haben ein Etikett am Regal, die Stückzahl muss man eintippen. */
   amount?: { articleId: string; name: string; suggested: number };
@@ -42,7 +44,33 @@ const isOpen = sql`${issuedItems.returned} + ${issuedItems.lost} < ${issuedItems
 const openOf = (item: IssuedItem) => item.quantity - item.returned - item.lost;
 const pieces = (count: number) => (count === 1 ? '1 Teil' : `${count} Teilen`);
 
-export function createLoadingService({ withTenant }: OrderOptions) {
+export function createLoadingService({ withTenant, today }: OrderOptions) {
+  /** Eine Frage für alles, was gegen das Laden spricht. Prüfungen müssen bis zur Rückkehr gelten. */
+  const question = async (
+    tx: TenantTransaction,
+    order: typeof orders.$inferSelect,
+    reason: string | null,
+    items: { id: string; name: string }[],
+  ): Promise<ScanResult | null> => {
+    const expiring = await expiringBefore(
+      tx,
+      items.map((one) => one.id),
+      laterDay(today(), order.endsOn),
+      { onlyInspections: true },
+    );
+    const texts = expiring.map(({ targetId, label, dueOn }) => {
+      const { name } = items.find((one) => one.id === targetId)!;
+      const day = formatDay(dueOn, today());
+      return dueOn < today()
+        ? `${name}: ${label} war am ${day} fällig.`
+        : `${name}: ${label} läuft am ${day} ab, also vor der Rückkehr.`;
+    });
+    // Bei einem vollen Case reichen ein paar Namen, die Liste steht unter „Fristen“.
+    const more = texts.length > 3 ? [`Dazu ${texts.length - 3} weitere.`] : [];
+    const all = [...(reason ? [reason] : []), ...texts.slice(0, 3), ...more];
+    return all.length ? { question: all.join(' ') } : null;
+  };
+
   /** Jede Änderung sperrt zuerst den Auftrag. So rechnen zwei Leute am selben Auftrag nacheinander. */
   const change = <T>(
     actor: Actor,
@@ -63,8 +91,8 @@ export function createLoadingService({ withTenant }: OrderOptions) {
     return change(actor, orderId, async (tx, order) => {
       checkLoadable(order);
       const found = await find(tx, text);
-      if (found.type === 'device') return loadDevice(tx, actor, orderId, found.id, isConfirmed);
-      if (found.type === 'case') return loadCase(tx, actor, orderId, found.id, isConfirmed);
+      if (found.type === 'device') return loadDevice(tx, actor, order, found.id, isConfirmed);
+      if (found.type === 'case') return loadCase(tx, actor, order, found.id, isConfirmed);
       const article = await lockArticle(tx, found.id);
       if (article.kind === 'device') throw new InputError('text', 'Scan das Etikett am Gerät.');
       const { booked, loaded } = await looseCount(tx, orderId, article.id);
@@ -90,12 +118,14 @@ export function createLoadingService({ withTenant }: OrderOptions) {
       const article = await lockArticle(tx, articleId);
       if (article.kind !== 'quantity') throw gone();
       const { booked, loaded } = await looseCount(tx, orderId, articleId);
-      if (loaded + amount > booked && !input.isConfirmed) {
-        return {
-          question: booked
-            ? `Gebucht sind ${booked} Stück ${article.name}. Mit diesen wären es ${loaded + amount}.`
-            : `${article.name} ist nicht gebucht.`,
-        };
+      if (!input.isConfirmed) {
+        const tooMany = booked
+          ? `Gebucht sind ${booked} Stück ${article.name}. Mit diesen wären es ${loaded + amount}.`
+          : `${article.name} ist nicht gebucht.`;
+        const asked = await question(tx, order, loaded + amount > booked ? tooMany : null, [
+          article,
+        ]);
+        if (asked) return asked;
       }
       await putQuantity(tx, actor, orderId, articleId, amount, null);
       return { done: `${amount} Stück ${article.name} geladen` };
@@ -218,6 +248,139 @@ export function createLoadingService({ withTenant }: OrderOptions) {
     );
   }
 
+  async function loadDevice(
+    tx: TenantTransaction,
+    { companyId }: Actor,
+    order: typeof orders.$inferSelect,
+    deviceId: string,
+    isConfirmed: boolean,
+  ): Promise<ScanResult> {
+    const orderId = order.id;
+    const [device] = await tx.select().from(devices).where(eq(devices.id, deviceId)).for('update');
+    const name = await nameOf(tx, { type: 'device', id: deviceId });
+    const target = eq(issuedItems.deviceId, deviceId);
+    const [existing] = await tx
+      .select()
+      .from(issuedItems)
+      .where(and(target, eq(issuedItems.orderId, orderId)));
+    if (existing && openOf(existing) > 0)
+      throw new InputError('text', `${name} ist schon geladen.`);
+    if (device!.condition !== 'ok') {
+      throw new InputError(
+        'text',
+        device!.condition === 'defective'
+          ? `${name} ist als defekt markiert. Nimm ein anderes.`
+          : `${name} ist ausgemustert.`,
+      );
+    }
+    const elsewhere = await openElsewhere(tx, orderId, target);
+    if (elsewhere) {
+      throw new InputError(
+        'text',
+        `${name} ist noch auf dem Auftrag ${elsewhere} unterwegs. Nimm es dort zuerst zurück.`,
+      );
+    }
+    const { booked, loaded } = await looseCount(tx, orderId, device!.articleId);
+    if (!isConfirmed) {
+      const isExtra = loaded >= booked;
+      if (isExtra && device!.caseId && (await isCaseBooked(tx, orderId, device!.caseId))) {
+        const caseName = await nameOf(tx, { type: 'case', id: device!.caseId });
+        throw new InputError(
+          'text',
+          `${name} steckt in ${caseName}. Scan das Case, dann ist sein Inhalt mit dabei.`,
+        );
+      }
+      const reason = booked
+        ? `Davon sind schon alle ${booked} geladen. ${name} wäre eins zu viel.`
+        : `${name} ist nicht gebucht.`;
+      const asked = await question(tx, order, isExtra ? reason : null, [{ id: deviceId, name }]);
+      if (asked) return asked;
+    }
+    await putDevice(tx, companyId, orderId, {
+      articleId: device!.articleId,
+      deviceId,
+      inCaseId: null,
+    });
+    return { done: `${name} geladen` };
+  }
+
+  async function loadCase(
+    tx: TenantTransaction,
+    actor: Actor,
+    order: typeof orders.$inferSelect,
+    caseId: string,
+    isConfirmed: boolean,
+  ): Promise<ScanResult> {
+    const { companyId } = actor;
+    const orderId = order.id;
+    const name = await nameOf(tx, { type: 'case', id: caseId });
+    const target = eq(issuedItems.caseId, caseId);
+    const [existing] = await tx
+      .select()
+      .from(issuedItems)
+      .where(and(target, eq(issuedItems.orderId, orderId)));
+    if (existing && openOf(existing) > 0)
+      throw new InputError('text', `${name} ist schon geladen.`);
+    const elsewhere = await openElsewhere(tx, orderId, target);
+    if (elsewhere) {
+      throw new InputError(
+        'text',
+        `${name} ist noch auf dem Auftrag ${elsewhere} unterwegs. Nimm es dort zuerst zurück.`,
+      );
+    }
+    const contents = await caseContents(tx, [caseId], orderId);
+    if (!isConfirmed) {
+      const isBooked = await isCaseBooked(tx, orderId, caseId);
+      const going = contents
+        .filter((one) => !one.staysBecause)
+        .map((one) => ({
+          id: one.deviceId ?? one.articleId,
+          name: [one.name, one.detail].filter(Boolean).join(', '),
+        }));
+      const asked = await question(
+        tx,
+        order,
+        isBooked ? null : `${name} ist nicht gebucht.`,
+        going,
+      );
+      if (asked) return asked;
+    }
+    await tx
+      .insert(issuedItems)
+      .values({ companyId, orderId, caseId })
+      .onConflictDoUpdate({
+        target: [issuedItems.companyId, issuedItems.orderId, issuedItems.caseId],
+        set: { returned: 0, lost: 0 },
+      });
+
+    const loose = new Set(
+      (
+        await tx
+          .select({ deviceId: issuedItems.deviceId })
+          .from(issuedItems)
+          .where(and(eq(issuedItems.orderId, orderId), isOpen))
+      ).map((item) => item.deviceId),
+    );
+    let count = 0;
+    for (const { articleId, deviceId, quantity, staysBecause } of contents) {
+      // Ein Teil, das schon einzeln geladen ist, zählt nicht noch einmal.
+      if (staysBecause || (deviceId && loose.has(deviceId))) continue;
+      if (deviceId)
+        await putDevice(tx, companyId, orderId, { articleId, deviceId, inCaseId: caseId });
+      else await putQuantity(tx, actor, orderId, articleId, quantity, caseId);
+      count += quantity;
+    }
+    const staying = contents.filter((one) => one.staysBecause).length;
+    return {
+      done: [
+        count ? `${name} mit ${pieces(count)} geladen` : `${name} geladen`,
+        staying && (staying === 1 ? '1 Gerät daraus fehlt' : `${staying} Geräte daraus fehlen`),
+      ]
+        .filter(Boolean)
+        .join(', '),
+    };
+  }
+
   return { load, loadQuantity, unload, takeBack, takeBackQuantity, settlePiece, takeBackAll };
 }
 
@@ -312,127 +475,12 @@ async function nameOf(tx: TenantTransaction, { type, id }: Found): Promise<strin
   return `${row!.article}, ${deviceNumber(row!)}`;
 }
 
-async function loadDevice(
-  tx: TenantTransaction,
-  { companyId }: Actor,
-  orderId: string,
-  deviceId: string,
-  isConfirmed: boolean,
-): Promise<ScanResult> {
-  const [device] = await tx.select().from(devices).where(eq(devices.id, deviceId)).for('update');
-  const name = await nameOf(tx, { type: 'device', id: deviceId });
-  const target = eq(issuedItems.deviceId, deviceId);
-  const [existing] = await tx
-    .select()
-    .from(issuedItems)
-    .where(and(target, eq(issuedItems.orderId, orderId)));
-  if (existing && openOf(existing) > 0) throw new InputError('text', `${name} ist schon geladen.`);
-  if (device!.condition !== 'ok') {
-    throw new InputError(
-      'text',
-      device!.condition === 'defective'
-        ? `${name} ist als defekt markiert. Nimm ein anderes.`
-        : `${name} ist ausgemustert.`,
-    );
-  }
-  const elsewhere = await openElsewhere(tx, orderId, target);
-  if (elsewhere) {
-    throw new InputError(
-      'text',
-      `${name} ist noch auf dem Auftrag ${elsewhere} unterwegs. Nimm es dort zuerst zurück.`,
-    );
-  }
-  const { booked, loaded } = await looseCount(tx, orderId, device!.articleId);
-  if (loaded >= booked && !isConfirmed) {
-    if (device!.caseId && (await isCaseBooked(tx, orderId, device!.caseId))) {
-      const caseName = await nameOf(tx, { type: 'case', id: device!.caseId });
-      throw new InputError(
-        'text',
-        `${name} steckt in ${caseName}. Scan das Case, dann ist sein Inhalt mit dabei.`,
-      );
-    }
-    return {
-      question: booked
-        ? `Davon sind schon alle ${booked} geladen. ${name} wäre eins zu viel.`
-        : `${name} ist nicht gebucht.`,
-    };
-  }
-  await putDevice(tx, companyId, orderId, {
-    articleId: device!.articleId,
-    deviceId,
-    inCaseId: null,
-  });
-  return { done: `${name} geladen` };
-}
-
 async function isCaseBooked(tx: TenantTransaction, orderId: string, caseId: string) {
   const [row] = await tx
     .select({ id: bookings.id })
     .from(bookings)
     .where(and(eq(bookings.orderId, orderId), eq(bookings.caseId, caseId)));
   return Boolean(row);
-}
-
-async function loadCase(
-  tx: TenantTransaction,
-  actor: Actor,
-  orderId: string,
-  caseId: string,
-  isConfirmed: boolean,
-): Promise<ScanResult> {
-  const { companyId } = actor;
-  const name = await nameOf(tx, { type: 'case', id: caseId });
-  const target = eq(issuedItems.caseId, caseId);
-  const [existing] = await tx
-    .select()
-    .from(issuedItems)
-    .where(and(target, eq(issuedItems.orderId, orderId)));
-  if (existing && openOf(existing) > 0) throw new InputError('text', `${name} ist schon geladen.`);
-  const elsewhere = await openElsewhere(tx, orderId, target);
-  if (elsewhere) {
-    throw new InputError(
-      'text',
-      `${name} ist noch auf dem Auftrag ${elsewhere} unterwegs. Nimm es dort zuerst zurück.`,
-    );
-  }
-  if (!isConfirmed && !(await isCaseBooked(tx, orderId, caseId))) {
-    return { question: `${name} ist nicht gebucht.` };
-  }
-  await tx
-    .insert(issuedItems)
-    .values({ companyId, orderId, caseId })
-    .onConflictDoUpdate({
-      target: [issuedItems.companyId, issuedItems.orderId, issuedItems.caseId],
-      set: { returned: 0, lost: 0 },
-    });
-
-  const contents = await caseContents(tx, [caseId], orderId);
-  const loose = new Set(
-    (
-      await tx
-        .select({ deviceId: issuedItems.deviceId })
-        .from(issuedItems)
-        .where(and(eq(issuedItems.orderId, orderId), isOpen))
-    ).map((item) => item.deviceId),
-  );
-  let count = 0;
-  for (const { articleId, deviceId, quantity, staysBecause } of contents) {
-    // Ein Teil, das schon einzeln geladen ist, zählt nicht noch einmal.
-    if (staysBecause || (deviceId && loose.has(deviceId))) continue;
-    if (deviceId)
-      await putDevice(tx, companyId, orderId, { articleId, deviceId, inCaseId: caseId });
-    else await putQuantity(tx, actor, orderId, articleId, quantity, caseId);
-    count += quantity;
-  }
-  const staying = contents.filter((one) => one.staysBecause).length;
-  return {
-    done: [
-      count ? `${name} mit ${pieces(count)} geladen` : `${name} geladen`,
-      staying && (staying === 1 ? '1 Gerät daraus fehlt' : `${staying} Geräte daraus fehlen`),
-    ]
-      .filter(Boolean)
-      .join(', '),
-  };
 }
 
 const putDevice = (
