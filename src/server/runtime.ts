@@ -5,6 +5,10 @@ import { createCompaniesService } from './companies.ts';
 import { createCompanyService } from './company.ts';
 import { createFileService } from './files.ts';
 import { createMailService } from './mail.ts';
+import { createBookingService } from './orders/bookings.ts';
+import { createCustomerService } from './orders/customers.ts';
+import { createLoadingService } from './orders/loading.ts';
+import { createOrderService } from './orders/orders.ts';
 import { createArticleService } from './stock/articles.ts';
 import { createCaseService } from './stock/cases.ts';
 import { createDeviceService } from './stock/devices.ts';
@@ -12,6 +16,7 @@ import { createLabelService } from './stock/labels.ts';
 import { createLookupService } from './stock/lookup.ts';
 import { createCategoryService, createLocationService } from './stock/places.ts';
 import { createScaleService } from './stock/scale.ts';
+import { today } from './today.ts';
 import { createUserService } from './users.ts';
 
 /* Die Dienste der laufenden Anwendung. Tests bauen sich eigene. */
@@ -39,3 +44,8 @@ export const categories = createCategoryService({ withTenant });
 export const priceScale = createScaleService({ withTenant });
 export const labels = createLabelService({ withTenant });
 export const lookup = createLookupService({ withTenant });
+
+export const customers = createCustomerService({ withTenant });
+export const orders = createOrderService({ withTenant, today });
+export const bookings = createBookingService({ withTenant, today });
+export const loading = createLoadingService({ withTenant, today });

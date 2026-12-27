@@ -4,6 +4,7 @@ import { can, type Permission, type Role } from '../../../../server/permissions.
 
 const areas: { href: string; label: string; permission: Permission; exact?: boolean }[] = [
   { href: '/lager', label: 'Material', permission: 'stock:read', exact: true },
+  { href: '/lager/frei', label: 'Frei pro Tag', permission: 'stock:read' },
   { href: '/lager/cases', label: 'Cases', permission: 'stock:read' },
   { href: '/lager/etiketten', label: 'Etiketten', permission: 'stock:manage' },
   { href: '/lager/orte', label: 'Lagerorte', permission: 'stock:manage' },

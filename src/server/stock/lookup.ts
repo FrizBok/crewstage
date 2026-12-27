@@ -20,12 +20,15 @@ export async function lookUp(tx: TenantTransaction, text: string): Promise<Found
 
   const code = codeIn(wanted);
   if (code) {
-    for (const [type, table] of [
-      ['device', devices],
-      ['case', cases],
-      ['article', articles],
+    for (const [type, table, isThere] of [
+      ['device', devices, undefined],
+      ['case', cases, cases.active],
+      ['article', articles, undefined],
     ] as const) {
-      const [row] = await tx.select({ id: table.id }).from(table).where(eq(table.code, code));
+      const [row] = await tx
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.code, code), isThere));
       if (row) return { type, id: row.id };
     }
   }

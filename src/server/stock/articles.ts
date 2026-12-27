@@ -50,6 +50,8 @@ const violations = {
   articles_location_fk: ['locationId', 'Diesen Ort gibt es nicht mehr.'],
 } as const;
 
+const inOrders = 'Das Material steht in Aufträgen. List es aus, statt es zu löschen.';
+
 const devicesOf = (condition: SQL) => sql<number>`(
   select count(*)::int from ${devices}
    where ${devices.articleId} = ${articles.id} and ${condition})`;
@@ -254,6 +256,8 @@ export function createArticleService({
       {
         devices_article_fk: ['form', 'Dazu gibt es noch Geräte. Lösch sie zuerst.'],
         case_items_article_fk: ['form', 'Davon steckt noch etwas in einem Case.'],
+        bookings_article_fk: ['form', inOrders],
+        issued_items_article_fk: ['form', inOrders],
       },
       () =>
         files.replaceImage(tenantOf(actor), 'photo', null, async (tx) => {

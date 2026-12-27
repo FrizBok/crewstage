@@ -13,6 +13,7 @@ import {
   pgSchema,
   pgTable,
   text,
+  time,
   timestamp,
   unique,
   uniqueIndex,
@@ -260,12 +261,16 @@ export const cases = pgTable(
     locationId: uuid(),
     code: code(),
     labelPrinted: boolean().notNull().default(false),
+    /** Aufgelöst wird ein Case, das in Aufträgen steht. Dort bleibt sein Name lesbar. */
+    active: boolean().notNull().default(true),
     ...timestamps,
   },
   (t) => [
     unique('cases_company_id_id_unique').on(t.companyId, t.id),
     unique('cases_code_unique').on(t.companyId, t.code),
-    uniqueIndex('cases_name_unique').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('cases_name_unique')
+      .on(t.companyId, sql`lower(${t.name})`)
+      .where(sql`${t.active}`),
     foreignKey({
       name: 'cases_location_fk',
       columns: [t.companyId, t.locationId],
@@ -365,6 +370,182 @@ export const priceScales = pgTable('price_scales', {
   extraDayFactor: numeric({ precision: 6, scale: 2, mode: 'number' }).notNull(),
   ...timestamps,
 });
+
+/* Aufträge, siehe docs/plaene/phase-3-auftraege.md */
+
+export const customers = pgTable(
+  'customers',
+  {
+    id: id(),
+    companyId: companyId(),
+    /** Firma oder Person. */
+    name: text().notNull(),
+    contact: text().notNull().default(''),
+    email: text().notNull().default(''),
+    phone: text().notNull().default(''),
+    street: text().notNull().default(''),
+    postalCode: text().notNull().default(''),
+    city: text().notNull().default(''),
+    note: text().notNull().default(''),
+    ...timestamps,
+  },
+  (t) => [
+    unique('customers_company_id_id_unique').on(t.companyId, t.id),
+    uniqueIndex('customers_name_unique').on(t.companyId, sql`lower(${t.name})`),
+  ],
+);
+
+export const orderKind = pgEnum('order_kind', ['event', 'rental']);
+
+/** Gilt für alles, was am Auftrag hängt. Unterwegs und zurück ergeben sich aus issued_items. */
+export const orderStatus = pgEnum('order_status', ['tentative', 'confirmed', 'cancelled']);
+
+export const orders = pgTable(
+  'orders',
+  {
+    id: id(),
+    companyId: companyId(),
+    /** Fortlaufend je Firma. */
+    number: integer().notNull(),
+    name: text().notNull(),
+    kind: orderKind().notNull(),
+    status: orderStatus().notNull().default('tentative'),
+    customerId: uuid(),
+    place: text().notNull().default(''),
+    note: text().notNull().default(''),
+    /** Abfahrt oder Abholung. Ortszeit ohne Zeitzone, denn gerechnet wird nur in ganzen Tagen. */
+    startsOn: date().notNull(),
+    startsAt: time().notNull(),
+    /** Rückkehr oder Rückgabe. */
+    endsOn: date().notNull(),
+    endsAt: time().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('orders_company_id_id_unique').on(t.companyId, t.id),
+    unique('orders_number_unique').on(t.companyId, t.number),
+    index().on(t.companyId, t.endsOn),
+    foreignKey({
+      name: 'orders_customer_fk',
+      columns: [t.companyId, t.customerId],
+      foreignColumns: [customers.companyId, customers.id],
+    }),
+    check('orders_period', sql`(${t.startsOn}, ${t.startsAt}) <= (${t.endsOn}, ${t.endsAt})`),
+  ],
+);
+
+/** Was ein Auftrag braucht: ein Material mit Stückzahl oder ein ganzes Case. */
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: id(),
+    companyId: companyId(),
+    orderId: uuid().notNull(),
+    articleId: uuid(),
+    caseId: uuid(),
+    quantity: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('bookings_article_unique').on(t.companyId, t.orderId, t.articleId),
+    unique('bookings_case_unique').on(t.companyId, t.orderId, t.caseId),
+    index().on(t.companyId, t.articleId),
+    index().on(t.companyId, t.caseId),
+    foreignKey({
+      name: 'bookings_order_fk',
+      columns: [t.companyId, t.orderId],
+      foreignColumns: [orders.companyId, orders.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'bookings_article_fk',
+      columns: [t.companyId, t.articleId],
+      foreignColumns: [articles.companyId, articles.id],
+    }),
+    foreignKey({
+      name: 'bookings_case_fk',
+      columns: [t.companyId, t.caseId],
+      foreignColumns: [cases.companyId, cases.id],
+    }),
+    check('bookings_target', sql`num_nonnulls(${t.articleId}, ${t.caseId}) = 1`),
+    check(
+      'bookings_quantity',
+      sql`${t.quantity} > 0 and (${t.caseId} is null or ${t.quantity} = 1)`,
+    ),
+  ],
+);
+
+/**
+ * Was ein Auftrag wirklich mitgenommen hat. Jede Zeile ist ein Gerät, eine Menge oder ein Case;
+ * der Inhalt eines Case hat eigene Zeilen, die über in_case_id auf das Case zeigen.
+ */
+export const issuedItems = pgTable(
+  'issued_items',
+  {
+    id: id(),
+    companyId: companyId(),
+    orderId: uuid().notNull(),
+    articleId: uuid(),
+    deviceId: uuid(),
+    caseId: uuid(),
+    inCaseId: uuid(),
+    quantity: integer().notNull().default(1),
+    returned: integer().notNull().default(0),
+    lost: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    unique('issued_items_device_unique').on(t.companyId, t.orderId, t.deviceId),
+    unique('issued_items_case_unique').on(t.companyId, t.orderId, t.caseId),
+    uniqueIndex('issued_items_quantity_unique')
+      .on(t.companyId, t.orderId, t.articleId, sql`coalesce(${t.inCaseId}, ${t.orderId})`)
+      .where(sql`${t.deviceId} is null and ${t.articleId} is not null`),
+    // Unterwegs ist jedes Gerät und jedes Case höchstens auf einem Auftrag.
+    uniqueIndex('issued_items_device_out')
+      .on(t.companyId, t.deviceId)
+      .where(sql`${t.returned} + ${t.lost} < ${t.quantity}`),
+    uniqueIndex('issued_items_case_out')
+      .on(t.companyId, t.caseId)
+      .where(sql`${t.returned} + ${t.lost} < ${t.quantity}`),
+    index().on(t.companyId, t.articleId),
+    foreignKey({
+      name: 'issued_items_order_fk',
+      columns: [t.companyId, t.orderId],
+      foreignColumns: [orders.companyId, orders.id],
+    }),
+    foreignKey({
+      name: 'issued_items_article_fk',
+      columns: [t.companyId, t.articleId],
+      foreignColumns: [articles.companyId, articles.id],
+    }),
+    foreignKey({
+      name: 'issued_items_device_fk',
+      columns: [t.companyId, t.deviceId],
+      foreignColumns: [devices.companyId, devices.id],
+    }),
+    foreignKey({
+      name: 'issued_items_case_fk',
+      columns: [t.companyId, t.caseId],
+      foreignColumns: [cases.companyId, cases.id],
+    }),
+    foreignKey({
+      name: 'issued_items_in_case_fk',
+      columns: [t.companyId, t.inCaseId],
+      foreignColumns: [cases.companyId, cases.id],
+    }),
+    check(
+      'issued_items_target',
+      sql`num_nonnulls(${t.articleId}, ${t.caseId}) = 1
+        and (${t.deviceId} is null or ${t.articleId} is not null)
+        and (${t.inCaseId} is null or ${t.caseId} is null)`,
+    ),
+    check(
+      'issued_items_quantity',
+      sql`${t.quantity} > 0 and ${t.returned} >= 0 and ${t.lost} >= 0
+        and ${t.returned} + ${t.lost} <= ${t.quantity}
+        and (${t.quantity} = 1 or num_nonnulls(${t.deviceId}, ${t.caseId}) = 0)`,
+    ),
+  ],
+);
 
 /*
  * Schema "auth": alles, was keiner Firma gehört, also die Anmeldung und der Versand von CrewStage

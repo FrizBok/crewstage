@@ -18,7 +18,7 @@ export function StockForm({ id }: { id: string }) {
         label="Stück"
         inputMode="numeric"
         autoComplete="off"
-        hint="Zugang und Entnahme rechnen mit dem Bestand, die Zählung ersetzt ihn."
+        hint="Zugang und Entnahme rechnen mit dem Bestand, die Zählung ersetzt ihn. Zähl auch mit, was gerade unterwegs ist."
         state={state}
       />
       <div className="app-actions">

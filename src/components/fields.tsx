@@ -1,5 +1,5 @@
-import { CalendarDays, ChevronDown, TriangleAlert } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import { CalendarDays, ChevronDown, Clock, TriangleAlert } from 'lucide-react';
+import type { ChangeEventHandler, ComponentProps, ReactNode, Ref } from 'react';
 import type { FormState } from '../server/form.ts';
 
 interface CommonProps {
@@ -150,5 +150,69 @@ export function DateField({
         <CalendarDays className="cs-icon" aria-hidden />
       </span>
     </Field>
+  );
+}
+
+/** Zeitpunkt aus Datum und Uhrzeit nebeneinander, auch am schmalen Handy. */
+export function WhenField({
+  dateName,
+  timeName,
+  label,
+  state,
+  defaultDate,
+  defaultTime,
+  dateRef,
+  onDateChange,
+}: {
+  dateName: string;
+  timeName: string;
+  label: string;
+  state?: FormState;
+  defaultDate: string;
+  defaultTime: string;
+  dateRef?: Ref<HTMLInputElement>;
+  onDateChange?: ChangeEventHandler<HTMLInputElement>;
+}) {
+  const date = describe({ name: dateName, state });
+  const time = describe({ name: timeName, state });
+  const [error, errorId] = date.error
+    ? [date.error, `${dateName}-error`]
+    : [time.error, `${timeName}-error`];
+  return (
+    <div className="cs-field" role="group" aria-labelledby={`${dateName}-label`}>
+      <span className="cs-field__label" id={`${dateName}-label`}>
+        {label}
+      </span>
+      <div className="cs-when">
+        <span className="cs-datetime">
+          <input
+            className="cs-input"
+            type="date"
+            aria-label={`${label}, Datum`}
+            ref={dateRef}
+            onChange={onDateChange}
+            {...date.aria}
+            defaultValue={state?.values?.[dateName] ?? defaultDate}
+          />
+          <CalendarDays className="cs-icon" aria-hidden />
+        </span>
+        <span className="cs-datetime">
+          <input
+            className="cs-input"
+            type="time"
+            aria-label={`${label}, Uhrzeit`}
+            {...time.aria}
+            defaultValue={state?.values?.[timeName] ?? defaultTime}
+          />
+          <Clock className="cs-icon" aria-hidden />
+        </span>
+      </div>
+      {error && (
+        <span className="cs-field__error" id={errorId}>
+          <TriangleAlert className="cs-icon" aria-hidden />
+          {error}
+        </span>
+      )}
+    </div>
   );
 }

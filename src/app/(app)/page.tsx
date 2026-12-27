@@ -1,32 +1,129 @@
+import { TriangleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { LogoOutline } from '../../components/logo.tsx';
 import { FirstSteps, type Step } from '../../components/steps.tsx';
 import type { CurrentUser } from '../../server/auth.ts';
+import { formatDay, formatPeriod, formatTime } from '../../server/dates.ts';
+import { type OrderSummary, phaseOf } from '../../server/orders/orders.ts';
 import { can } from '../../server/permissions.ts';
-import { articles, company, team } from '../../server/runtime.ts';
+import { articles, bookings, company, orders, team } from '../../server/runtime.ts';
 import { requireUser, tenantOf } from '../../server/session.ts';
+import { today } from '../../server/today.ts';
+import { PhaseStatus } from './auftraege/_teile/status.tsx';
 
 export const metadata: Metadata = { title: 'Heute' };
 
 export default async function TodayPage() {
   const user = await requireUser();
-  const steps = can(user.roles, 'users:manage') ? await firstSteps(user) : [];
+  const day = today();
+  const [steps, agenda, shortages] = await Promise.all([
+    can(user.roles, 'users:manage') ? firstSteps(user) : [],
+    orders.agenda(user),
+    can(user.roles, 'orders:read-all') ? bookings.allShortages(user) : [],
+  ]);
+  const { overdue, leaving, returning, upcoming } = agenda;
+  const isSettingUp = steps.some((step) => !step.done);
+  const isEmpty = [overdue, leaving, returning, upcoming].every((list) => list.length === 0);
   return (
     <>
       <h1 className="cs-title-1">Heute</h1>
-      {steps.some((step) => !step.done) ? (
-        <FirstSteps steps={steps} />
-      ) : (
-        <div className="cs-empty">
-          <LogoOutline />
-          <h2 className="cs-title-2">Heute steht nichts an</h2>
-          <p className="cs-muted">
-            Sobald Aufträge dazukommen, siehst du hier, was rausgeht, was zurückkommt und was fällig
-            ist.
+      {isSettingUp && <FirstSteps steps={steps} />}
+      {shortages.length > 0 && (
+        <div className="cs-notice cs-notice--danger">
+          <TriangleAlert className="cs-icon" aria-hidden />
+          <p className="cs-notice__text cs-strong">
+            {shortages.length === 1
+              ? `${shortages[0]!.name} ist am ${formatDay(shortages[0]!.day, day)} überzogen`
+              : `Bei ${shortages.length} Positionen reicht der Bestand nicht`}
           </p>
+          <Link className="cs-button cs-button--secondary" href="/auftraege/engpaesse">
+            Ansehen
+          </Link>
+        </div>
+      )}
+      {isEmpty ? (
+        !isSettingUp && (
+          <div className="cs-empty">
+            <LogoOutline />
+            <h2 className="cs-title-2">Heute steht nichts an</h2>
+            <p className="cs-muted">
+              Sobald Aufträge dazukommen, siehst du hier, was rausgeht, was zurückkommt und was
+              fällig ist.
+            </p>
+          </div>
+        )
+      ) : (
+        <div className="app-split">
+          <div className="app-split__column">
+            <Orders title="Überfällig" orders={overdue} today={day}>
+              {(order) => `Rückgabe war ${formatDay(order.endsOn, day)}`}
+            </Orders>
+            <Orders title="Geht raus" orders={leaving} today={day} empty="Heute geht nichts raus.">
+              {(order) => formatTime(order.startsAt)}
+            </Orders>
+            <Orders
+              title="Kommt zurück"
+              orders={returning}
+              today={day}
+              empty="Heute kommt nichts zurück."
+            >
+              {(order) => formatTime(order.endsAt)}
+            </Orders>
+          </div>
+          <div className="app-split__column">
+            <Orders
+              title="Als Nächstes"
+              orders={upcoming}
+              today={day}
+              empty="Danach ist noch nichts geplant."
+            >
+              {(order) => formatPeriod(order.startsOn, order.endsOn, day)}
+            </Orders>
+          </div>
         </div>
       )}
     </>
+  );
+}
+
+/** Ohne empty verschwindet der Abschnitt, wenn es nichts gibt. */
+function Orders({
+  title,
+  orders: list,
+  today: day,
+  empty,
+  children: when,
+}: {
+  title: string;
+  orders: OrderSummary[];
+  today: string;
+  empty?: string;
+  children: (order: OrderSummary) => ReactNode;
+}) {
+  if (list.length === 0 && !empty) return null;
+  return (
+    <section className="app-section">
+      <h2 className="cs-title-2">{title}</h2>
+      {list.length === 0 && <p className="cs-muted">{empty}</p>}
+      <ul className="app-full">
+        {list.map((order) => (
+          <li key={order.id}>
+            <Link className="cs-row app-row-link" href={`/auftraege/${order.id}`}>
+              <div className="cs-row__text app-changes">
+                <div className="cs-strong">{order.name}</div>
+                <div className="cs-small cs-muted">
+                  {when(order)}
+                  {(order.place || order.customer) && `, ${order.place || order.customer}`}
+                </div>
+              </div>
+              <PhaseStatus phase={phaseOf(order, day)} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

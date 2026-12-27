@@ -64,7 +64,7 @@ export function createLabelService({ withTenant }: StockOptions) {
           ).map((row) => ({ ...row, type: 'article', detail: 'Menge' }));
         default:
           return [
-            ...(await caseLabels(eq(cases.labelPrinted, false))),
+            ...(await caseLabels(and(eq(cases.labelPrinted, false), cases.active)!)),
             ...(await deviceLabels(
               and(eq(devices.labelPrinted, false), ne(devices.condition, 'retired')),
             )),
