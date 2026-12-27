@@ -1,5 +1,6 @@
 import { roleLabels } from '../components/roles.ts';
 import type { AuditEntry } from './audit.ts';
+import { formatEuro } from './stock/amounts.ts';
 
 /* Übersetzt Protokolleinträge in Sätze. Neue Tabellen und Spalten hier ergänzen. */
 
@@ -7,6 +8,18 @@ const things: Record<string, string> = {
   companies: 'die Firmendaten',
   files: 'eine Datei',
   mail_settings: 'das eigene Postfach',
+  price_scales: 'die Mietstaffel',
+};
+
+/** Tabellen, deren Einträge einen Namen haben. */
+const named: Record<string, string> = {
+  users: 'den Nutzer',
+  categories: 'das Gewerk',
+  locations: 'den Lagerort',
+  articles: 'das Material',
+  devices: 'das Gerät',
+  cases: 'das Case',
+  case_items: 'den Case-Inhalt',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -28,31 +41,74 @@ const columns: Record<string, string> = {
   password_encrypted: 'Passwort',
   from_name: 'Absendername',
   from_address: 'Absenderadresse',
+  description: 'Beschreibung',
+  note: 'Notiz',
+  category_id: 'Gewerk',
+  location_id: 'Lagerort',
+  parent_id: 'Liegt in',
+  case_id: 'Case',
+  quantity: 'Stückzahl',
+  min_stock: 'Mindestbestand',
+  daily_price_cents: 'Miete pro Tag',
+  pricing: 'Mehrere Tage',
+  photo_file_id: 'Foto',
+  serial_number: 'Seriennummer',
+  condition: 'Zustand',
+  purchased_on: 'Kaufdatum',
+  purchase_value_cents: 'Anschaffungswert',
+  label_printed: 'Etikett',
+  factors: 'Faktoren',
+  extra_day_factor: 'Jeder weitere Tag',
 };
 
 export function auditTitle(entry: AuditEntry): string {
   const actor = entry.actor ?? 'Der Betreiber von CrewStage';
-  const name = entry.subject ?? entry.newValues.name ?? entry.oldValues.name;
-  const thing =
-    entry.table === 'users'
-      ? `den Nutzer ${String(name)}`
-      : (things[entry.table] ?? `einen Eintrag in ${entry.table}`);
-  return `${actor} hat ${thing} ${verbs[entry.action]}`;
+  return `${actor} hat ${thingOf(entry)} ${verbs[entry.action]}`;
+}
+
+function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
+  const kind = named[table];
+  if (!kind) return things[table] ?? `einen Eintrag in ${table}`;
+  if (subject) return `${kind} ${subject}`;
+  // Gelöschtes hat keinen Namen mehr, aber die letzten Werte.
+  const last = { ...oldValues, ...newValues };
+  if (table === 'devices') return `${kind} ${last.article_id}, Nr. ${last.inventory_number}`;
+  if (table === 'case_items') return `${kind} ${last.article_id} in ${last.case_id}`;
+  return `${kind} ${last.name}`;
 }
 
 /** Eine Zeile je geänderter Angabe. Beim Anlegen und Löschen genügt der Titel. */
 export function auditChanges(entry: AuditEntry): string[] {
   if (entry.action !== 'update') return [];
   return Object.keys(entry.newValues).map((column) => {
-    const label = columns[column] ?? column;
+    const label =
+      (column === 'active' && entry.table !== 'users' && 'Material') || (columns[column] ?? column);
     // Hier stehen nur Kennungen oder Prüfwerte, die niemandem etwas sagen.
-    if (column === 'password_encrypted' || column === 'logo_file_id') return `${label} geändert`;
-    return `${label}: ${show(column, entry.oldValues[column])} → ${show(column, entry.newValues[column])}`;
+    if (column === 'password_encrypted' || column.endsWith('_file_id')) return `${label} geändert`;
+    if (column === 'label_printed') return `${label} gedruckt`;
+    return `${label}: ${show(entry.table, column, entry.oldValues[column])} → ${show(entry.table, column, entry.newValues[column])}`;
   });
 }
 
-function show(column: string, value: unknown): string {
-  if (value === null || value === '') return 'leer';
+/** Auch von der Oberfläche benutzt: So heißt der Zustand eines Geräts überall. */
+export const conditionLabels = {
+  ok: 'Einsatzbereit',
+  defective: 'Defekt',
+  retired: 'Ausgemustert',
+};
+
+function show(table: string, column: string, value: unknown): string {
+  if (value === null || value === '') return column === 'case_id' ? 'keins' : 'leer';
+  if (column.endsWith('_cents')) return formatEuro(Number(value));
+  if (column === 'purchased_on') return String(value).split('-').reverse().join('.');
+  if (column === 'pricing') return value === 'scale' ? 'Staffel' : 'Tagespreis mal Tage';
+  if (column === 'condition') {
+    return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
+  }
+  if (Array.isArray(value))
+    return value.map((one) => Number(one).toLocaleString('de-DE')).join(' · ');
+  if (column === 'extra_day_factor') return Number(value).toLocaleString('de-DE');
+  if (column === 'active' && table !== 'users') return value ? 'im Bestand' : 'ausgelistet';
   if (column === 'active') return value ? 'aktiv' : 'gesperrt';
   if (column === 'role') return roleLabels[value as keyof typeof roleLabels] ?? String(value);
   if (column === 'mail_sender') return value === 'own' ? 'eigenes Postfach' : 'CrewStage';

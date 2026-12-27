@@ -1,6 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { userRole, users } from '../db/schema.ts';
 import type { createWithTenant, TenantTransaction } from '../db/tenant.ts';
+import { violatedConstraint } from '../db/errors.ts';
 import type { Auth, CurrentUser } from './auth.ts';
 import { emailAddress, InputError, requiredText } from './input.ts';
 import type { Role } from './permissions.ts';
@@ -156,12 +157,4 @@ function checkInput(input: Record<'name' | 'email' | 'role', unknown>) {
   };
 }
 
-export function isTakenEmail(error: unknown): boolean {
-  const cause = error instanceof Error ? error.cause : undefined;
-  return (
-    typeof cause === 'object' &&
-    cause !== null &&
-    'constraint' in cause &&
-    cause.constraint === 'users_email_unique'
-  );
-}
+export const isTakenEmail = (error: unknown) => violatedConstraint(error) === 'users_email_unique';
