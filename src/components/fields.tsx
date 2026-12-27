@@ -81,19 +81,18 @@ export function SelectField({
   state,
   defaultValue,
   options,
-  disabled,
+  ...select
 }: CommonProps & {
   defaultValue?: string;
   options: readonly { value: string; label: string }[];
-  disabled?: boolean;
-}) {
+} & Pick<ComponentProps<'select'>, 'disabled' | 'onChange'>) {
   const { error, aria } = describe({ name, hint, state });
   const value = state?.values?.[name] ?? defaultValue;
   return (
     <Field name={name} label={label} hint={hint} error={error}>
       <span className="cs-select">
         {/* Der Schlüssel baut die Auswahl neu auf: React setzt sie nach dem Absenden sonst zurück. */}
-        <select key={value} className="cs-input" {...aria} defaultValue={value} disabled={disabled}>
+        <select key={value} className="cs-input" {...select} {...aria} defaultValue={value}>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -106,17 +105,48 @@ export function SelectField({
   );
 }
 
+export function TextAreaField({
+  name,
+  label,
+  hint,
+  state,
+  defaultValue,
+  ...input
+}: CommonProps & Omit<ComponentProps<'textarea'>, 'name'>) {
+  const { error, aria } = describe({ name, hint, state });
+  return (
+    <Field name={name} label={label} hint={hint} error={error}>
+      <textarea
+        className="cs-input app-textarea"
+        rows={3}
+        {...input}
+        {...aria}
+        defaultValue={state?.values?.[name] ?? defaultValue}
+      />
+    </Field>
+  );
+}
+
 /** Datumsfeld nach dem Baustein „DatumUndUhrzeit“: am Handy so groß wie jedes andere Feld. */
 export function DateField({
   name,
   label,
+  hint,
+  state,
+  defaultValue,
   ...input
-}: Pick<CommonProps, 'name' | 'label'> &
-  Pick<ComponentProps<'input'>, 'defaultValue' | 'min' | 'max'>) {
+}: CommonProps & Pick<ComponentProps<'input'>, 'defaultValue' | 'min' | 'max' | 'required'>) {
+  const { error, aria } = describe({ name, hint, state });
   return (
-    <Field name={name} label={label} className="cs-field--date">
+    <Field name={name} label={label} hint={hint} error={error} className="cs-field--date">
       <span className="cs-datetime">
-        <input className="cs-input" type="date" required id={name} name={name} {...input} />
+        <input
+          className="cs-input"
+          type="date"
+          {...input}
+          {...aria}
+          defaultValue={state?.values?.[name] ?? defaultValue}
+        />
         <CalendarDays className="cs-icon" aria-hidden />
       </span>
     </Field>

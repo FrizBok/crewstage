@@ -1,0 +1,133 @@
+'use client';
+
+import { Check } from 'lucide-react';
+import Link from 'next/link';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { TextField } from '../../../../components/fields.tsx';
+import { FormError, SubmitButton } from '../../../../components/form.tsx';
+import { PhotoField } from '../../../../components/photo-field.tsx';
+import { ArticleFields, DeviceFields, PriceFields } from '../_teile/article-fields.tsx';
+import type { Option } from '../_teile/location-field.tsx';
+import { createArticle, type CreateState } from '../actions.ts';
+
+export function NewArticleForm({
+  categories,
+  locations,
+  showPrices,
+  showValue,
+  today,
+}: {
+  categories: Option[];
+  locations: Option[];
+  showPrices: boolean;
+  showValue: boolean;
+  today: string;
+}) {
+  const [state, action] = useActionState(createArticle, {} as CreateState);
+  const [kind, setKind] = useState('device');
+  // Neben dem Formular aufgehoben: React leert Dateifelder nach jedem Absenden, auch bei einem Fehler.
+  const photo = useRef<File | null>(null);
+  const isQuantity = kind === 'quantity';
+  const { created } = state;
+  useEffect(() => {
+    photo.current = null;
+    // Die Bestätigung steht oben; am Handy ist man nach dem Absenden ganz unten.
+    if (created) scrollTo({ top: 0 });
+  }, [created]);
+
+  return (
+    <>
+      {created && <Created {...created} />}
+      <form
+        className="app-form"
+        noValidate
+        action={(data) => {
+          if (photo.current) data.set('photo', photo.current);
+          action(data);
+        }}
+      >
+        <FormError state={state} />
+        <PhotoField
+          key={created?.id}
+          label="Foto aufnehmen"
+          error={state.errors?.photo}
+          onPhoto={(file) => {
+            photo.current = file;
+          }}
+        />
+        <fieldset className="app-choice">
+          <legend className="cs-field__label">Wie willst du es führen?</legend>
+          {[
+            { value: 'device', label: 'Einzeln', text: 'Jedes Gerät mit eigenem QR-Etikett' },
+            {
+              value: 'quantity',
+              label: 'Als Menge',
+              text: 'Nur eine Stückzahl, für Kabel und Co.',
+            },
+          ].map((option) => (
+            <label key={option.value}>
+              <input
+                type="radio"
+                name="kind"
+                value={option.value}
+                // Mit „checked“ spränge die Auswahl zurück, wenn React das Formular nach dem Absenden leert.
+                defaultChecked={kind === option.value}
+                onChange={() => setKind(option.value)}
+              />
+              <span>
+                <span className="cs-strong">{option.label}</span>
+                <span className="cs-small cs-muted">{option.text}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <ArticleFields
+          isQuantity={isQuantity}
+          categories={categories}
+          locations={locations}
+          state={state}
+        />
+        <TextField
+          key={kind}
+          name={isQuantity ? 'quantity' : 'count'}
+          label={isQuantity ? 'Stückzahl' : 'Anzahl Geräte'}
+          inputMode="numeric"
+          autoComplete="off"
+          defaultValue={isQuantity ? '' : '1'}
+          state={state}
+        />
+        {showPrices && <PriceFields state={state} />}
+        {!isQuantity && <DeviceFields showValue={showValue} today={today} state={state} />}
+        <div className="app-actions app-thumb-zone">
+          <SubmitButton>Material anlegen</SubmitButton>
+          <Link className="cs-button cs-button--secondary" href="/lager">
+            {created ? 'Fertig' : 'Abbrechen'}
+          </Link>
+        </div>
+      </form>
+    </>
+  );
+}
+
+function Created({ id, name, pieces, kind }: NonNullable<CreateState['created']>) {
+  return (
+    <div className="cs-notice" role="status">
+      <Check className="cs-icon" aria-hidden />
+      <div className="cs-notice__text">
+        <p className="cs-strong">{name} angelegt</p>
+        <p className="cs-small cs-muted">
+          {kind === 'device' ? (pieces === 1 ? '1 Gerät' : `${pieces} Geräte`) : `${pieces} Stück`}.
+          Gewerk und Lagerort bleiben für das nächste Teil stehen.
+        </p>
+      </div>
+      <Link className="cs-button cs-button--quiet" href={`/lager/material/${id}`}>
+        Ansehen
+      </Link>
+      {kind === 'device' && (
+        <Link className="cs-button cs-button--quiet" href="/lager/etiketten">
+          Etiketten
+        </Link>
+      )}
+    </div>
+  );
+}

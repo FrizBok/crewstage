@@ -24,12 +24,10 @@ REVOKE EXECUTE ON FUNCTION app.add_default_categories() FROM PUBLIC;
 CREATE TRIGGER default_categories AFTER INSERT ON companies
   FOR EACH ROW EXECUTE FUNCTION app.add_default_categories();
 --> statement-breakpoint
--- Die vorbelegten Gewerke hat niemand angelegt, sie gehören nicht ins Protokoll. Sie entstehen im
--- Trigger darüber, also eine Ebene tiefer als alles, was ein Mensch ändert.
+-- Die vorbelegten Gewerke hat niemand angelegt, sie gehören nicht ins Protokoll. Deshalb
+-- pausiert der Protokoll-Trigger, bis die bestehenden Firmen versorgt sind. Bei neuen Firmen entstehen
+-- die Gewerke im Trigger darüber, also eine Ebene tiefer als alles, was ein Mensch ändert.
 DROP TRIGGER audit ON categories;
---> statement-breakpoint
-CREATE TRIGGER audit AFTER INSERT OR UPDATE OR DELETE ON categories
-  FOR EACH ROW WHEN (pg_trigger_depth() = 0) EXECUTE FUNCTION app.write_audit_log();
 --> statement-breakpoint
 
 -- Firmen, die es schon gibt. Die Firmentrennung gilt auch für den Besitzer der Tabellen; nur für das
@@ -51,3 +49,7 @@ END
 $$;
 --> statement-breakpoint
 ALTER TABLE companies FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+
+CREATE TRIGGER audit AFTER INSERT OR UPDATE OR DELETE ON categories
+  FOR EACH ROW WHEN (pg_trigger_depth() = 0) EXECUTE FUNCTION app.write_audit_log();

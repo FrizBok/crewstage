@@ -216,6 +216,16 @@ describe('Cases', () => {
     return { ...company, caseId, first: first!, second: second! };
   }
 
+  it('ohne eigenen Lagerort lassen sie dem Gerät seinen', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    const hall = await stock.locations.create(chef, { name: 'Halle 1', parentId: '' });
+    const articleId = await devicesOf('Shure SM58', { locationId: hall });
+    const [device] = (await stock.articles.get(chef, articleId))!.devices;
+    const caseId = await stock.cases.create(chef, { name: 'Neues Case' });
+    await stock.cases.addDevice(chef, caseId, 'Nr. 1');
+    expect((await stock.devices.get(chef, device!.id))!.place).toBe('Halle 1');
+  });
+
   it('nehmen Geräte per Nummer oder QR-Code auf, und die liegen dann dort', async () => {
     const { chef, caseId, first, second } = await packed();
     expect(await stock.cases.addDevice(chef, caseId, 'Nr. 1')).toBe('Shure ULXD, Nr. 1');

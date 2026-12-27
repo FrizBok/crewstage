@@ -85,7 +85,6 @@ export function createArticleService({
           kind: articles.kind,
           minStock: articles.minStock,
           dailyPriceCents: articles.dailyPriceCents,
-          photoFileId: articles.photoFileId,
           stock,
           defective,
           isLow: sql<boolean>`coalesce(${isLow}, false)`,
@@ -147,6 +146,17 @@ export function createArticleService({
         cases: packed,
       };
     });
+  }
+
+  /** Mengenartikel für ein Auswahlfeld. */
+  async function quantityOptions(actor: Actor) {
+    return withTenant(tenantOf(actor), (tx) =>
+      tx
+        .select({ value: articles.id, label: articles.name })
+        .from(articles)
+        .where(and(eq(articles.kind, 'quantity'), articles.active))
+        .orderBy(asc(sql`lower(${articles.name})`)),
+    );
   }
 
   /** Legt Material an, bei Einzelgeräten gleich mit allen Stücken. */
@@ -267,7 +277,19 @@ export function createArticleService({
     });
   }
 
-  return { list, counts, get, create, update, setPrice, changeStock, setActive, setPhoto, remove };
+  return {
+    list,
+    counts,
+    quantityOptions,
+    get,
+    create,
+    update,
+    setPrice,
+    changeStock,
+    setActive,
+    setPhoto,
+    remove,
+  };
 }
 
 export async function lockArticle(tx: TenantTransaction, id: string) {

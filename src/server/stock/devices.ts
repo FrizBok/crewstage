@@ -110,7 +110,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
       if (!row) return null;
       const paths = await pathsById(tx);
       const { device } = row;
-      const place = row.case ? row.case.locationId : (device.locationId ?? row.article.locationId);
+      const place = row.case?.locationId ?? device.locationId ?? row.article.locationId;
       return {
         ...device,
         purchaseValueCents: can(actor.role, 'purchase:manage') ? device.purchaseValueCents : null,

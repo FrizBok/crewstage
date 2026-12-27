@@ -3,7 +3,7 @@ import { LogoOutline } from '../../components/logo.tsx';
 import { FirstSteps, type Step } from '../../components/steps.tsx';
 import type { CurrentUser } from '../../server/auth.ts';
 import { can } from '../../server/permissions.ts';
-import { company, team } from '../../server/runtime.ts';
+import { articles, company, team } from '../../server/runtime.ts';
 import { requireUser, tenantOf } from '../../server/session.ts';
 
 export const metadata: Metadata = { title: 'Heute' };
@@ -21,8 +21,8 @@ export default async function TodayPage() {
           <LogoOutline />
           <h2 className="cs-title-2">Heute steht nichts an</h2>
           <p className="cs-muted">
-            Sobald Lager und Aufträge dazukommen, siehst du hier, was rausgeht, was zurückkommt und
-            was fällig ist.
+            Sobald Aufträge dazukommen, siehst du hier, was rausgeht, was zurückkommt und was fällig
+            ist.
           </p>
         </div>
       )}
@@ -31,7 +31,11 @@ export default async function TodayPage() {
 }
 
 async function firstSteps(user: CurrentUser): Promise<Step[]> {
-  const [own, members] = await Promise.all([company.get(tenantOf(user)), team.list(user)]);
+  const [own, members, stock] = await Promise.all([
+    company.get(tenantOf(user)),
+    team.list(user),
+    articles.counts(user),
+  ]);
   return [
     {
       href: '/einstellungen/firma',
@@ -44,6 +48,12 @@ async function firstSteps(user: CurrentUser): Promise<Step[]> {
       title: 'Team einladen',
       text: 'Jede Person bekommt ihren eigenen Zugang mit einer Rolle.',
       done: members.length > 1,
+    },
+    {
+      href: '/lager/neu',
+      title: 'Material anlegen',
+      text: 'Gleiche Geräte entstehen in einem Schritt. Etiketten druckst du danach.',
+      done: stock.all > 0,
     },
   ];
 }

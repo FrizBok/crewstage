@@ -4,8 +4,12 @@ import {
   ArrowLeftRight,
   Building2,
   CalendarDays,
+  ChevronRight,
   CircleUserRound,
+  Ellipsis,
   Mail,
+  Package,
+  ScanLine,
   Settings,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -13,6 +17,10 @@ import { usePathname } from 'next/navigation';
 
 const areas = {
   today: { href: '/', label: 'Heute', Icon: CalendarDays },
+  stock: { href: '/lager', label: 'Lager', Icon: Package },
+  scan: { href: '/scannen', label: 'Scannen', Icon: ScanLine },
+  /** Am Handy, wenn nicht alles in die Leiste passt. */
+  more: { href: '/mehr', label: 'Mehr', Icon: Ellipsis },
   settings: { href: '/einstellungen', label: 'Einstellungen', Icon: Settings },
   profile: { href: '/profil', label: 'Profil', Icon: CircleUserRound },
   // Nur für den Betreiber: hin zu seinem Bereich und zurück zur eigenen Firma.
@@ -55,12 +63,19 @@ export function Navigation({
 const scrollIntoView = (element: HTMLElement | null) =>
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
-export function Tabs({ items }: { items: { href: string; label: string }[] }) {
+/** Unterseiten eines Bereichs. exact: gilt nur für genau diese Adresse, nicht für alles darunter. */
+export function Tabs({
+  label: ariaLabel,
+  items,
+}: {
+  label: string;
+  items: { href: string; label: string; exact?: boolean }[];
+}) {
   const path = usePathname();
   return (
-    <nav className="cs-filter app-tabs" aria-label="Einstellungen">
-      {items.map(({ href, label }) => {
-        const isCurrent = path.startsWith(href);
+    <nav className="cs-filter app-tabs" aria-label={ariaLabel}>
+      {items.map(({ href, label, exact }) => {
+        const isCurrent = exact ? path === href : path.startsWith(href);
         return (
           <Link
             key={href}
@@ -74,5 +89,25 @@ export function Tabs({ items }: { items: { href: string; label: string }[] }) {
         );
       })}
     </nav>
+  );
+}
+
+/** Die Liste hinter „Mehr“. */
+export function AreaList({ items }: { items: Area[] }) {
+  return (
+    <ul>
+      {items.map((item) => {
+        const { href, label, Icon } = areas[item];
+        return (
+          <li key={href}>
+            <Link className="cs-row app-row-link" href={href}>
+              <Icon className="cs-icon" aria-hidden />
+              <span className="cs-row__text cs-strong">{label}</span>
+              <ChevronRight className="cs-icon" aria-hidden />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

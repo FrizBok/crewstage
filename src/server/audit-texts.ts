@@ -101,7 +101,7 @@ function show(table: string, column: string, value: unknown): string {
   if (value === null || value === '') return column === 'case_id' ? 'keins' : 'leer';
   if (column.endsWith('_cents')) return formatEuro(Number(value));
   if (column === 'purchased_on') return String(value).split('-').reverse().join('.');
-  if (column === 'pricing') return value === 'scale' ? 'Staffel' : 'Tagespreis mal Tage';
+  if (column === 'pricing') return value === 'scale' ? 'Nach Staffel' : 'Jeder Tag voll';
   if (column === 'condition') {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
   }

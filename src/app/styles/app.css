@@ -129,6 +129,10 @@ dialog.cs-dialog::backdrop {
   padding-top: var(--space-6);
   border-top: 1px solid var(--line);
 }
+/* Ein Textknopf ohne Fläche soll mit der Überschrift darüber fluchten, nicht erst sein Text dahinter. */
+.app-section > .cs-button--quiet {
+  margin-inline-start: -18px;
+}
 .app-form {
   display: flex;
   flex-direction: column;
@@ -235,4 +239,309 @@ li + li > .cs-row:first-child {
 }
 .app-entry .cs-button {
   align-self: stretch;
+}
+
+/* Lager */
+.app-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.app-head > .cs-title-1,
+.app-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-back {
+  align-self: flex-start;
+  margin-left: -18px;
+}
+.app-full {
+  width: 100%;
+}
+.app-link {
+  color: var(--accent-ink);
+}
+.app-warning {
+  color: var(--warning);
+}
+.app-phone {
+  display: none;
+}
+.app-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.app-filter .cs-search {
+  flex: 1 1 320px;
+}
+.app-stock tbody th {
+  width: 50%;
+}
+.app-stock tbody th,
+.app-cell-link {
+  overflow-wrap: anywhere;
+}
+/* Die ganze Zelle ist antippbar, nicht nur das Wort */
+.app-cell-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 48px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.app-cell-link:hover .cs-strong {
+  color: var(--accent-ink);
+}
+.app-more-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.app-more-views a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  color: var(--ink-muted);
+}
+.app-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-4) var(--space-6);
+  width: 100%;
+}
+.app-facts dd {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.app-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.app-overview .app-facts {
+  flex: 1 1 320px;
+  align-content: start;
+}
+.app-photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.app-photo > img {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+.app-photo:empty {
+  display: none;
+}
+.app-photo-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.app-photo-pick img {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+.app-photo-pick label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.app-textarea {
+  resize: vertical;
+}
+.app-pair--even {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: start;
+}
+.app-pair--even .cs-field--date {
+  max-width: none;
+}
+.app-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--line);
+}
+.app-scale {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: var(--space-3);
+}
+.app-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+.app-choice legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.app-choice label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.app-choice label > span,
+.app-choice label > span > span {
+  display: block;
+}
+.app-choice label:has(:checked) {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.app-choice label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.app-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent-ink);
+}
+.app-scanner {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.app-scanner video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.app-scanner::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+}
+@media (max-width: 760px) {
+  .app-desktop {
+    display: none !important;
+  }
+  .app-phone {
+    display: inline;
+  }
+  /* Hauptaktion im Daumenbereich, gleich über der Menüleiste */
+  .app-thumb-zone .cs-button {
+    flex: 1 1 auto;
+    min-height: var(--control-lg);
+  }
+}
+
+/* Etiketten: in Millimetern und immer hell, auf dem Bildschirm wie auf dem Papier */
+.app-sheets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.app-sheet {
+  flex: none;
+  display: grid;
+  align-content: start;
+  background: #ffffff;
+  color: #000000;
+  outline: 1px solid var(--line);
+}
+.app-sheet--bogen {
+  grid-template-columns: repeat(3, 70mm);
+}
+.app-label {
+  display: flex;
+  align-items: center;
+  gap: 1mm;
+  overflow: hidden;
+  padding: 1mm 2mm 1mm 1mm;
+}
+.app-label__code {
+  flex: none;
+  height: 100%;
+  aspect-ratio: 1;
+}
+.app-sheet--bogen .app-label__code {
+  height: 32mm;
+}
+.app-label__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6mm;
+  min-width: 0;
+  font-size: 7pt;
+  line-height: 1.2;
+}
+.app-label__text > * {
+  overflow-wrap: anywhere;
+}
+.app-label__text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 9pt;
+}
+.app-label__detail {
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+@media print {
+  :root,
+  html[data-theme] {
+    color-scheme: light;
+  }
+  html,
+  .cs-app {
+    background: #ffffff;
+  }
+  .app-shell .cs-shell__side,
+  .app-shell > .cs-tabbar,
+  .app-topbar,
+  .app-noprint {
+    display: none !important;
+  }
+  .app-shell,
+  .app-shell .cs-shell__main,
+  .app-main,
+  .app-sheets {
+    display: block;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .app-sheet {
+    outline: 0;
+    overflow: hidden;
+    break-inside: avoid;
+  }
+  .app-sheet + .app-sheet {
+    break-before: page;
+  }
 }

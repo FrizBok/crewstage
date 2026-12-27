@@ -26,7 +26,7 @@
 4. **Case.** Ein Gerät steckt in höchstens einem Case und liegt dann dort, wo das Case liegt. In allen Cases zusammen steckt nie mehr, als da ist.
 5. **Lagerort eines Geräts** ist der des Case, sonst sein eigener, sonst der des Materials.
 6. **Ausmustern statt löschen.** Löschen ist für Fehleingaben da. Ein ausgemustertes Gerät verlässt sein Case.
-7. **Mietpreis** ist netto pro Tag. Über mehrere Tage gilt je Material entweder Tagespreis mal Tage oder die Staffel der Firma.
+7. **Mietpreis** ist netto pro Tag. Über mehrere Tage gilt je Material entweder Tagespreis mal Tage („Jeder Tag voll“) oder die Staffel der Firma.
 8. **QR-Code** enthält `<Adresse>/e/<Kennung>`. So öffnet auch die normale Handykamera das richtige Teil. Beim Scannen in CrewStage zählt nur die Kennung, alte Etiketten überstehen also einen Umzug auf eine andere Adresse. Geräte, Cases und Mengenartikel (für das Regal) haben je eine Kennung.
 
 ## Rechte
@@ -44,24 +44,24 @@ Preise und Werte entfernt schon der Dienst auf dem Server, nicht erst die Oberfl
 
 ### A Datenbank und Fachlogik (`src/server/stock`)
 
-- [ ] Tabellen, Firmentrennung, Rechte, Gewerke für neue und bestehende Firmen
-- [ ] `amounts.ts`: Geld und ganze Zahlen aus deutscher Eingabe; `pricing.ts`: Mietpreis für n Tage
-- [ ] `places.ts` (Lagerorte, Gewerke), `articles.ts`, `devices.ts`, `cases.ts`, `scale.ts`, `labels.ts`
-- [ ] Fotos über die Dateiablage aus Phase 1
+- [x] Tabellen, Firmentrennung, Rechte, Gewerke für neue und bestehende Firmen
+- [x] `amounts.ts`: Geld und ganze Zahlen aus deutscher Eingabe; `pricing.ts`: Mietpreis für n Tage
+- [x] `places.ts` (Lagerorte, Gewerke), `articles.ts`, `devices.ts`, `cases.ts`, `scale.ts`, `labels.ts`
+- [x] Fotos über die Dateiablage aus Phase 1
 - **Prüfung:** jede Regel oben hat einen Test gegen echtes PostgreSQL, dazu Firmentrennung und fehlende Preise je Rolle
 
 ### B Oberfläche
 
-- [ ] Menü: Lager; am Handy „Scannen“ in der Mitte, ab sechs Punkten „Mehr“
-- [ ] Übersicht mit Suche beim Tippen, Filter nach Gewerk, Hinweis bei zu wenig Bestand
-- [ ] Schnellerfassung: Foto, viele gleiche Geräte in einem Schritt, Gewerk und Lagerort bleiben für das nächste Teil stehen
-- [ ] Seiten für Material, Gerät und Case mit Verlauf; Lagerorte, Gewerke, Mietstaffel
+- [x] Menü: Lager; am Handy „Scannen“ in der Mitte, ab sechs Punkten „Mehr“
+- [x] Übersicht mit Suche beim Tippen, Filter nach Gewerk, Hinweis bei zu wenig Bestand
+- [x] Schnellerfassung: Foto, viele gleiche Geräte in einem Schritt, Gewerk und Lagerort bleiben für das nächste Teil stehen
+- [x] Seiten für Material, Gerät und Case mit Verlauf; Lagerorte, Gewerke, Mietstaffel
 
 ### C Etiketten und Scan
 
-- [ ] Etiketten für Etikettendrucker (62 × 29 mm) und A4-Bogen (70 × 37 mm, 24 Stück), auch ab einer bestimmten Stelle auf dem Bogen
-- [ ] Scannen mit der Kamera, mit einem Handscanner am PC oder durch Eintippen der Nummer
-- [ ] Cases per Scan packen
+- [x] Etiketten für Etikettendrucker (62 × 29 mm) und A4-Bogen (70 × 37 mm, 24 Stück), auch ab einer bestimmten Stelle auf dem Bogen
+- [x] Scannen mit der Kamera, mit einem Handscanner am PC oder durch Eintippen der Nummer
+- [x] Cases per Scan packen
 - **Prüfung:** gedrucktes PDF hat die richtigen Maße, der QR-Code darauf ist lesbar und führt zum Gerät
 
 ## Worauf bei der Prüfung besonders zu achten ist

@@ -1,0 +1,178 @@
+'use client';
+
+import {
+  DateField,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../../../../components/fields.tsx';
+import type { FormState } from '../../../../server/form.ts';
+import { LocationField, type Option } from './location-field.tsx';
+
+export interface ArticleValues {
+  name: string;
+  description: string;
+  note: string;
+  categoryId: string;
+  locationId: string | null;
+  minStock: number | null;
+}
+
+/** Angaben, die beim Anlegen und beim Bearbeiten gleich sind. */
+export function ArticleFields({
+  article,
+  isQuantity,
+  categories,
+  locations,
+  state,
+}: {
+  article?: ArticleValues;
+  isQuantity: boolean;
+  categories: Option[];
+  locations: Option[];
+  state: FormState;
+}) {
+  return (
+    <>
+      <TextField
+        name="name"
+        label="Bezeichnung"
+        placeholder={isQuantity ? 'CEE-Kabel 32 A, 25 m' : 'Shure SM58'}
+        autoComplete="off"
+        defaultValue={article?.name}
+        state={state}
+      />
+      <TextField
+        name="description"
+        label="Beschreibung (freiwillig)"
+        placeholder={isQuantity ? undefined : 'Gesangsmikrofon'}
+        autoComplete="off"
+        defaultValue={article?.description}
+        state={state}
+      />
+      <SelectField
+        name="categoryId"
+        label="Gewerk"
+        defaultValue={article?.categoryId ?? categories[0]?.value}
+        options={categories}
+        state={state}
+      />
+      <LocationField defaultValue={article?.locationId ?? ''} locations={locations} state={state} />
+      {isQuantity && (
+        <TextField
+          name="minStock"
+          label="Mindestbestand (freiwillig)"
+          inputMode="numeric"
+          autoComplete="off"
+          hint="Liegt weniger im Lager, weist CrewStage darauf hin."
+          defaultValue={article?.minStock ?? ''}
+          state={state}
+        />
+      )}
+      {article && (
+        <TextAreaField
+          name="note"
+          label="Notiz (freiwillig)"
+          defaultValue={article.note}
+          state={state}
+        />
+      )}
+    </>
+  );
+}
+
+export function PriceFields({
+  dailyPrice = '',
+  pricing = 'daily',
+  state,
+}: {
+  dailyPrice?: string;
+  pricing?: string;
+  state: FormState;
+}) {
+  return (
+    <div className="app-pair app-pair--even">
+      <TextField
+        name="dailyPrice"
+        label="Miete pro Tag, netto"
+        inputMode="decimal"
+        placeholder="75,00"
+        autoComplete="off"
+        defaultValue={dailyPrice}
+        state={state}
+      />
+      <SelectField
+        name="pricing"
+        label="Mehrere Tage"
+        defaultValue={pricing}
+        options={[
+          { value: 'daily', label: 'Jeder Tag voll' },
+          { value: 'scale', label: 'Nach Staffel' },
+        ]}
+        state={state}
+      />
+    </div>
+  );
+}
+
+/** Stückzahl und Angaben zu neuen Einzelgeräten. */
+export function DeviceFields({
+  showValue,
+  today,
+  state,
+}: {
+  showValue: boolean;
+  today: string;
+  state: FormState;
+}) {
+  return (
+    <>
+      <TextAreaField
+        name="serialNumbers"
+        label="Seriennummern (freiwillig)"
+        hint="Eine pro Zeile. Sind es mehr als die Anzahl, zählen die Zeilen."
+        autoComplete="off"
+        spellCheck={false}
+        state={state}
+      />
+      <DateAndValue showValue={showValue} today={today} state={state} />
+    </>
+  );
+}
+
+export function DateAndValue({
+  showValue,
+  today,
+  purchasedOn = '',
+  purchaseValue = '',
+  state,
+}: {
+  showValue: boolean;
+  today: string;
+  purchasedOn?: string;
+  purchaseValue?: string;
+  state: FormState;
+}) {
+  return (
+    <div className="app-pair app-pair--even">
+      <DateField
+        name="purchasedOn"
+        label="Kaufdatum"
+        max={today}
+        defaultValue={purchasedOn}
+        state={state}
+      />
+      {showValue && (
+        <TextField
+          name="purchaseValue"
+          label="Wert je Stück, netto"
+          inputMode="decimal"
+          placeholder="1.290,00"
+          autoComplete="off"
+          defaultValue={purchaseValue}
+          state={state}
+        />
+      )}
+    </div>
+  );
+}
