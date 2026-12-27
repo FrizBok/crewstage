@@ -5,6 +5,7 @@ import { startTransition, useActionState } from 'react';
 import { TextField } from '../../../../../components/fields.tsx';
 import { DoneMessage, FormError, SubmitButton } from '../../../../../components/form.tsx';
 import { PhotoField } from '../../../../../components/photo-field.tsx';
+import type { Taxation } from '../../../../../server/taxation.ts';
 import { PriceFields } from '../../_teile/article-fields.tsx';
 import { changeStock, setPhoto, setPrice } from '../../actions.ts';
 
@@ -39,7 +40,15 @@ export function StockForm({ id }: { id: string }) {
   );
 }
 
-export function PriceForm({ id, ...price }: { id: string; dailyPrice: string; pricing: string }) {
+export function PriceForm({
+  id,
+  ...price
+}: {
+  id: string;
+  taxation: Taxation;
+  dailyPrice: string;
+  pricing: string;
+}) {
   const [state, action] = useActionState(setPrice.bind(null, id), {});
   return (
     <form className="app-form" action={action} noValidate>

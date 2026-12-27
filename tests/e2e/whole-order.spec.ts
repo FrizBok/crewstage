@@ -104,8 +104,32 @@ test('Material wird gebucht, und die Miete steht am Auftrag', async () => {
   await chef.getByRole('link', { name: 'Fertig' }).click();
   // 3 Stück, 3 Tage zu je 50 Euro
   await expect(chef.getByRole('cell', { name: '450,00 €' }).first()).toBeVisible();
+  await expect(chef.getByRole('row', { name: 'Umsatzsteuer 19 %' })).toContainText('85,50 €');
+  await expect(chef.getByRole('row', { name: 'Gesamt, brutto' })).toContainText('535,50 €');
   await chef.getByRole('button', { name: 'Fest buchen' }).click();
   await expect(chef.getByText('Fest gebucht').first()).toBeVisible();
+});
+
+test('als Kleinunternehmer fällt die Umsatzsteuer weg, die Preise bleiben gleich', async () => {
+  const choose = async (taxation: string) => {
+    await chef.goto('/einstellungen/firma');
+    await chef.getByLabel('Besteuerung').selectOption({ label: taxation });
+    await chef.getByRole('button', { name: 'Speichern' }).click();
+    await expect(chef.getByText('Gespeichert')).toBeVisible();
+    await expect(chef.getByLabel('Besteuerung').locator('option:checked')).toHaveText(taxation);
+  };
+  await choose('Kleinunternehmerregelung (0 %)');
+  await chef.goto(gala);
+  await expect(chef.getByRole('row', { name: 'Endpreis ohne Umsatzsteuer' })).toContainText(
+    '450,00 €',
+  );
+  await expect(chef.getByText('19 %')).toHaveCount(0);
+  await chef.getByRole('link', { name: /Ayrton Diablo/ }).click();
+  await expect(chef.getByLabel('Miete pro Tag, Endpreis')).toHaveValue('50,00');
+
+  await choose('Normale Besteuerung (19 %)');
+  await chef.goto('/lager/neu');
+  await expect(chef.getByLabel('Miete pro Tag, netto')).toBeVisible();
 });
 
 test('zu viel gebucht ergibt eine Meldung und geht trotzdem', async () => {

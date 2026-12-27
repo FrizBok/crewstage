@@ -7,7 +7,7 @@ import { orderKindLabels } from '../../../../server/audit-texts.ts';
 import { formatMoment } from '../../../../server/dates.ts';
 import { phaseOf } from '../../../../server/orders/orders.ts';
 import { can } from '../../../../server/permissions.ts';
-import { audit, orders, repairs } from '../../../../server/runtime.ts';
+import { audit, company, orders, repairs } from '../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { today } from '../../../../server/today.ts';
 import { BackLink, Facts, History } from '../../lager/_teile/details.tsx';
@@ -26,9 +26,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const order = await orders.get(user, id);
   if (!order) notFound();
-  const [history, damage] = await Promise.all([
+  const [history, damage, { taxation }] = await Promise.all([
     audit.history(tenantOf(user), 'orders', id, []),
     repairs.ofOrder(user, id),
+    company.get(tenantOf(user)),
   ]);
 
   const day = today();
@@ -108,6 +109,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 days={days}
                 shortages={shortages}
                 showPrices={can(user.roles, 'prices:manage')}
+                taxation={taxation}
               />
             ) : (
               <>

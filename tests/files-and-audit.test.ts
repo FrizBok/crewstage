@@ -7,6 +7,7 @@ import { createWithTenant } from '../src/db/tenant.ts';
 import { auditPageSize, createAuditService } from '../src/server/audit.ts';
 import { createCompanyService } from '../src/server/company.ts';
 import { createFileService, maxImageBytes } from '../src/server/files.ts';
+import { companyInput } from './setup/stock.ts';
 import { appPool, newCompany, ownerPool } from './setup/tenants.ts';
 
 const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('Bild')]);
@@ -70,15 +71,7 @@ describe('Protokoll ansehen', () => {
   it('nennt Personen beim Namen und blättert lückenlos', async () => {
     const tenant = await newCompany(owner, 'Start');
     for (let i = 0; i < auditPageSize; i++) {
-      await company.update(tenant, {
-        name: `Name ${i}`,
-        street: '',
-        postalCode: '',
-        city: '',
-        email: '',
-        phone: '',
-        shortCode: '',
-      });
+      await company.update(tenant, companyInput({ name: `Name ${i}` }));
     }
     const first = await audit.list(tenant, {});
     expect(first).toMatchObject({ hasMore: true });

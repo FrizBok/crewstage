@@ -3,11 +3,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LogoOutline } from '../../../components/logo.tsx';
 import { can } from '../../../server/permissions.ts';
-import { articles, categories } from '../../../server/runtime.ts';
-import { requirePermission } from '../../../server/session.ts';
+import { articles, categories, company } from '../../../server/runtime.ts';
+import { requirePermission, tenantOf } from '../../../server/session.ts';
 import { formatEuro } from '../../../server/stock/amounts.ts';
 import { pricingLabels } from '../../../server/audit-texts.ts';
 import { articlePageSize } from '../../../server/stock/articles.ts';
+import { dailyRentLabel } from '../../../server/taxation.ts';
 import { StockHeader } from './_teile/header.tsx';
 import { StockFilter } from './filter.tsx';
 
@@ -34,13 +35,15 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const view = nur && views[nur];
   const limit = Math.min(Math.max(Number(params.anzahl) || 0, articlePageSize), 5000);
 
-  const [{ articles: rows, hasMore }, counts, categoryList, low, defective] = await Promise.all([
-    articles.list(user, { search, categoryId, only: view?.only, limit }),
-    articles.counts(user),
-    categories.list(user),
-    articles.list(user, { only: 'low', limit: alertSize }),
-    articles.list(user, { only: 'defective', limit: alertSize }),
-  ]);
+  const [{ articles: rows, hasMore }, counts, categoryList, low, defective, { taxation }] =
+    await Promise.all([
+      articles.list(user, { search, categoryId, only: view?.only, limit }),
+      articles.counts(user),
+      categories.list(user),
+      articles.list(user, { only: 'low', limit: alertSize }),
+      articles.list(user, { only: 'defective', limit: alertSize }),
+      company.get(tenantOf(user)),
+    ]);
   const hasAlerts = low.articles.length > 0 || defective.articles.length > 0;
   const canManage = can(user.roles, 'stock:manage');
   const showPrices = can(user.roles, 'prices:manage');
@@ -131,7 +134,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                     </th>
                     {showPrices && (
                       <th scope="col" className="cs-num app-desktop">
-                        Miete pro Tag
+                        {dailyRentLabel(taxation)}
                       </th>
                     )}
                     {showPrices && (

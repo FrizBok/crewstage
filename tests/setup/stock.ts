@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Pool } from 'pg';
 import { createWithTenant } from '../../src/db/tenant.ts';
 import { createAuditService } from '../../src/server/audit.ts';
-import { createCompanyService } from '../../src/server/company.ts';
+import { type CompanyInput, createCompanyService } from '../../src/server/company.ts';
 import { createDeadlineService } from '../../src/server/deadlines/deadlines.ts';
 import { createFileService } from '../../src/server/files.ts';
 import { createEntryService } from '../../src/server/fleet/entries.ts';
@@ -62,9 +62,23 @@ export async function stockServices(app: Pool, today: () => string = () => '2027
 
 export type Stock = Awaited<ReturnType<typeof stockServices>>;
 
+/** Was das Formular mit den Firmendaten abschickt. */
+export const companyInput = (more: Partial<CompanyInput> = {}): CompanyInput => ({
+  name: 'Testfirma',
+  street: '',
+  postalCode: '',
+  city: '',
+  email: '',
+  phone: '',
+  shortCode: '',
+  taxation: 'standard',
+  ...more,
+});
+
 /** Neue Firma mit einem Chef und dem ersten Gewerk (Ton). */
 export async function stockCompany(owner: Pool, stock: Stock) {
-  const { companyId, userId } = await newCompany(owner);
+  const tenant = await newCompany(owner);
+  const { companyId, userId } = tenant;
   const as = (...roles: Role[]): Actor => ({ id: userId, companyId, roles });
   const chef = as('chef');
   const categoryId = (await stock.categories.list(chef))[0]!.id;
@@ -80,19 +94,8 @@ export async function stockCompany(owner: Pool, stock: Stock) {
     });
   /** Kürzel für Firma und erstes Gewerk, danach vergibt CrewStage Geräte-IDs. */
   const useShortCodes = async (company: string, category: string) => {
-    await stock.company.update(
-      { companyId, userId },
-      {
-        name: 'Testfirma',
-        street: '',
-        postalCode: '',
-        city: '',
-        email: '',
-        phone: '',
-        shortCode: company,
-      },
-    );
+    await stock.company.update(tenant, companyInput({ shortCode: company }));
     await stock.categories.update(chef, categoryId, { name: 'Ton', shortCode: category });
   };
-  return { chef, as, categoryId, devicesOf, quantityOf, useShortCodes };
+  return { tenant, chef, as, categoryId, devicesOf, quantityOf, useShortCodes };
 }

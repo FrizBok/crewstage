@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionButton, ConfirmButton } from '../../../../../components/confirm.tsx';
 import { can } from '../../../../../server/permissions.ts';
-import { articles, audit, bookings, priceScale } from '../../../../../server/runtime.ts';
+import { articles, audit, bookings, company, priceScale } from '../../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../../server/session.ts';
 import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
 import { rentalPriceCents } from '../../../../../server/stock/pricing.ts';
 import { deviceNumber } from '../../../../../server/stock/tags.ts';
+import { dailyRentLabel } from '../../../../../server/taxation.ts';
 import { today } from '../../../../../server/today.ts';
 import { CoverageSection, DeadlineSection } from '../../../fristen/_teile/deadline-section.tsx';
 import { RepairSection } from '../../../werkstatt/_teile/repair-section.tsx';
@@ -29,7 +30,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   const canManage = can(user.roles, 'stock:manage');
   const showPrices = can(user.roles, 'prices:manage');
   const day = today();
-  const [history, scale, free, orderList] = await Promise.all([
+  const [history, scale, free, orderList, { taxation }] = await Promise.all([
     audit.history(
       tenantOf(user),
       'articles',
@@ -39,6 +40,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
     priceScale.get(user),
     bookings.perDay(user, [id], day, dayCount),
     bookings.ofItem(user, 'article', id),
+    company.get(tenantOf(user)),
   ]);
   const isQuantity = article.kind === 'quantity';
   const { dailyPriceCents, pricing } = article;
@@ -114,7 +116,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
                 ['Mindestbestand', article.minStock],
                 ['Gewerk', article.category],
                 ['Lagerort', article.location ?? 'Noch keiner'],
-                ['Miete pro Tag, netto', dailyPriceCents !== null && formatEuro(dailyPriceCents)],
+                [dailyRentLabel(taxation), dailyPriceCents !== null && formatEuro(dailyPriceCents)],
                 ['Notiz', article.note],
               ]}
             />
@@ -225,7 +227,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
           {showPrices && (
             <section className="app-section">
               <h2 className="cs-title-2">Mietpreis</h2>
-              <PriceForm id={id} dailyPrice={euroInput(dailyPriceCents)} pricing={pricing} />
+              <PriceForm
+                id={id}
+                taxation={taxation}
+                dailyPrice={euroInput(dailyPriceCents)}
+                pricing={pricing}
+              />
               {dailyPriceCents !== null && (
                 <p className="cs-small cs-muted">
                   Macht je Stück {priceFor(1)} für 1 Tag, {priceFor(3)} für 3 Tage und {priceFor(7)}{' '}
