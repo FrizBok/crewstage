@@ -76,6 +76,7 @@ const columns: Record<string, string> = {
   photo_file_id: 'Foto',
   tag: 'Geräte-ID',
   short_code: 'Kürzel',
+  number_digits: 'Stellen der Nummer',
   taxation: 'Besteuerung',
   serial_number: 'Seriennummer',
   condition: 'Zustand',

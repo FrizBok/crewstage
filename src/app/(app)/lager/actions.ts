@@ -257,14 +257,16 @@ export async function removeLocation(id: string, _: FormState, data: FormData): 
 
 export async function createCategory(_: FormState, data: FormData): Promise<FormState> {
   return run('stock:manage', data, async (user, input) => {
-    await categories.create(user, { name: input.name, shortCode: input.shortCode });
+    const { name, shortCode, numberDigits } = input;
+    await categories.create(user, { name, shortCode, numberDigits });
     return { done: 'Gewerk angelegt' };
   });
 }
 
 export async function updateCategory(id: string, _: FormState, data: FormData): Promise<FormState> {
   return run('stock:manage', data, async (user, input) => {
-    await categories.update(user, id, { name: input.name, shortCode: input.shortCode });
+    const { name, shortCode, numberDigits } = input;
+    await categories.update(user, id, { name, shortCode, numberDigits });
     return saved;
   });
 }

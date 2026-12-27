@@ -1,4 +1,4 @@
-import { and, asc, count, eq, exists, ilike, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, ilike, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
 import {
   articleKind,
@@ -23,7 +23,7 @@ import {
   type NewDevicesInput,
 } from './devices.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
-import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
+import { type Actor, ascByName, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 import { blockedOf, blockedQuantity } from '../workshop/blocking.ts';
 
 export type ArticleKind = (typeof articleKind.enumValues)[number];
@@ -98,7 +98,7 @@ export function createArticleService({
         .from(articles)
         .innerJoin(categories, eq(categories.id, articles.categoryId))
         .where(where)
-        .orderBy(asc(sql`lower(${articles.name})`))
+        .orderBy(ascByName(articles.name))
         .limit(limit + 1);
       return {
         hasMore: rows.length > limit,
@@ -138,7 +138,7 @@ export function createArticleService({
         .from(caseItems)
         .innerJoin(cases, eq(cases.id, caseItems.caseId))
         .where(eq(caseItems.articleId, id))
-        .orderBy(asc(cases.name));
+        .orderBy(ascByName(cases.name));
       return {
         ...withoutPrices(actor, row.article),
         category: row.category,
@@ -161,7 +161,7 @@ export function createArticleService({
         .select({ value: articles.id, label: articles.name })
         .from(articles)
         .where(and(eq(articles.kind, 'quantity'), articles.active))
-        .orderBy(asc(sql`lower(${articles.name})`)),
+        .orderBy(ascByName(articles.name)),
     );
   }
 

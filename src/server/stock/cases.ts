@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
 import { articles, caseItems, cases, devices, orders } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
@@ -10,7 +10,7 @@ import { newCode } from './codes.ts';
 import { deviceRows } from './devices.ts';
 import { lookUp } from './lookup.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
-import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
+import { type Actor, ascByName, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 import { deviceNumber } from './tags.ts';
 
 type CaseInput = LocationInput & Partial<Record<'name' | 'note', unknown>>;
@@ -45,7 +45,7 @@ export function createCaseService({
         })
         .from(cases)
         .where(eq(cases.active, true))
-        .orderBy(asc(sql`lower(${cases.name})`));
+        .orderBy(ascByName(cases.name));
       return rows.map(({ locationId, ...row }) => ({
         ...row,
         location: (locationId && paths.get(locationId)) ?? null,
@@ -71,7 +71,7 @@ export function createCaseService({
         .from(caseItems)
         .innerJoin(articles, eq(articles.id, caseItems.articleId))
         .where(eq(caseItems.caseId, id))
-        .orderBy(asc(articles.name));
+        .orderBy(ascByName(articles.name));
       return {
         ...row,
         location: (row.locationId && (await pathsById(tx)).get(row.locationId)) ?? null,

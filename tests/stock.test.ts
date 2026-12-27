@@ -160,6 +160,16 @@ describe('Suche und Filter', () => {
     expect(await stock.articles.counts(chef)).toEqual({ all: 4, low: 1 });
   });
 
+  it('sortiert nach Länge, auch wenn die Liste nicht alles zeigt', async () => {
+    const { chef, quantityOf } = await stockCompany(owner, stock);
+    for (const name of ['HDMI 10 m', 'Übertrager', 'HDMI 5 m', 'hdmi 1,5 m', 'Zarge', 'HDMI 1 m']) {
+      await quantityOf(name, 1);
+    }
+    const sorted = ['HDMI 1 m', 'hdmi 1,5 m', 'HDMI 5 m', 'HDMI 10 m', 'Übertrager', 'Zarge'];
+    expect(await names(chef, {})).toEqual(sorted);
+    expect(await names(chef, { limit: 3 })).toEqual(sorted.slice(0, 3));
+  });
+
   it('sagt, ob es mehr gibt, als die Liste zeigt', async () => {
     const { chef, quantityOf } = await stockCompany(owner, stock);
     for (const name of ['A', 'B', 'C']) await quantityOf(name, 1);
@@ -458,6 +468,72 @@ describe('Geräte-IDs', () => {
     expect(await stock.devices.nextTag(chef, first)).toBe('ABC-TON-0013');
     // Die Nummern laufen je Gewerk, nicht je Material.
     expect(await tagsOf(chef, await devicesOf('Yamaha DM7'))).toEqual(['ABC-TON-0013']);
+  });
+
+  it('zählt mit so vielen Stellen, wie am Gewerk steht, und lässt vergebene IDs stehen', async () => {
+    const { chef, categoryId, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    await useShortCodes('ABC', 'K');
+    const id = await devicesOf('Schuko 10 m');
+    const category = { name: 'Kabel', shortCode: 'K' };
+    await stock.categories.update(chef, categoryId, { ...category, numberDigits: '5' });
+    await stock.devices.add(chef, id, {});
+    // Eine Seite, die das Feld noch nicht kennt, stellt nichts zurück.
+    await stock.categories.update(chef, categoryId, category);
+    await stock.devices.add(chef, id, {});
+    expect(await tagsOf(chef, id)).toEqual(['ABC-K-0001', 'ABC-K-00002', 'ABC-K-00003']);
+    for (const numberDigits of ['2', '7', 'viele']) {
+      await expect(
+        stock.categories.update(chef, categoryId, { ...category, numberDigits }),
+      ).rejects.toMatchObject({ field: 'numberDigits' });
+    }
+  });
+
+  it('zählt auf Wunsch ab einer ersten ID weiter, auch vor vorhandenen', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    const id = await devicesOf('Schuko 10 m', { tags: 'ABC-K-00500' });
+    await stock.devices.add(chef, id, { firstTag: 'ABC-K-00098', count: '3' });
+    expect(await tagsOf(chef, id)).toEqual([
+      'ABC-K-00500',
+      'ABC-K-00098',
+      'ABC-K-00099',
+      'ABC-K-00100',
+    ]);
+  });
+
+  it('macht aus einer bloßen Startnummer eine ID des Gewerks', async () => {
+    const { chef, categoryId, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    // Ohne Kürzel gibt es kein Muster, dann gilt die Nummer selbst.
+    const id = await devicesOf('Schuko 10 m', { firstTag: '7', count: '2' });
+    await useShortCodes('ABC', 'K');
+    const category = { name: 'Kabel', shortCode: 'K', numberDigits: '5' };
+    await stock.categories.update(chef, categoryId, category);
+    await stock.devices.add(chef, id, { firstTag: '120', count: '2' });
+    expect(await tagsOf(chef, id)).toEqual(['7', '8', 'ABC-K-00120', 'ABC-K-00121']);
+  });
+
+  it('nennt die vergebene ID, wenn die Reihe auf eine trifft, und legt dann nichts an', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    const id = await devicesOf('Schuko 10 m', { tags: 'abc-k-00003' });
+    await expect(
+      stock.devices.add(chef, id, { firstTag: 'ABC-K-00001', count: '5' }),
+    ).rejects.toMatchObject({
+      field: 'firstTag',
+      message: expect.stringContaining('ABC-K-00003'),
+    });
+    expect(await tagsOf(chef, id)).toEqual(['abc-k-00003']);
+  });
+
+  it('weist eine erste ID ab, von der aus sich nicht zählen lässt', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    const id = await devicesOf('Schuko 10 m');
+    for (const input of [
+      { firstTag: 'ABC-K' },
+      { firstTag: 'x'.repeat(21) },
+      { firstTag: `${'x'.repeat(18)}99`, count: '2' },
+      { firstTag: 'ABC-K-00001', tags: 'ABC-K-00009' },
+    ]) {
+      await expect(stock.devices.add(chef, id, input)).rejects.toMatchObject({ field: 'firstTag' });
+    }
   });
 
   it('vergibt ohne Kürzel keine und holt es auf Wunsch nach', async () => {

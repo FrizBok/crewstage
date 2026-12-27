@@ -12,6 +12,7 @@ import {
   pgEnum,
   pgSchema,
   pgTable,
+  smallint,
   text,
   time,
   timestamp,
@@ -171,12 +172,15 @@ export const categories = pgTable(
     name: text().notNull(),
     /** Mittelteil der Geräte-IDs, siehe src/server/stock/tags.ts */
     shortCode: text().notNull().default(''),
+    /** So viele Stellen hat die laufende Nummer neuer Geräte-IDs mindestens. */
+    numberDigits: smallint().notNull().default(4),
     position: integer().notNull(),
     ...timestamps,
   },
   (t) => [
     unique('categories_company_id_id_unique').on(t.companyId, t.id),
     uniqueIndex('categories_name_unique').on(t.companyId, sql`lower(${t.name})`),
+    check('categories_number_digits_check', sql`${t.numberDigits} between 3 and 6`),
   ],
 );
 

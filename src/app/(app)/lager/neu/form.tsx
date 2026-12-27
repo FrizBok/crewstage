@@ -65,7 +65,7 @@ export function NewArticleForm({
             {
               value: 'quantity',
               label: 'Als Menge',
-              text: 'Nur eine Stückzahl, für Kabel und Co.',
+              text: 'Nur eine Stückzahl ohne eigene Nummern',
             },
           ].map((option) => (
             <label key={option.value}>

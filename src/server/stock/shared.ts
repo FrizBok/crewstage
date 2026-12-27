@@ -1,3 +1,4 @@
+import { asc, type Column, sql } from 'drizzle-orm';
 import type { createWithTenant } from '../../db/tenant.ts';
 import type { CurrentUser } from '../auth.ts';
 import { InputError } from '../input.ts';
@@ -16,4 +17,8 @@ export const isId = (value: unknown): value is string =>
 
 export const gone = () => new InputError('form', 'Das gibt es nicht mehr. Lade die Seite neu.');
 
+/** „5 m“ steht vor „10 m“. */
 export const byName = new Intl.Collator('de', { numeric: true, sensitivity: 'base' }).compare;
+
+/** Dieselbe Reihenfolge für Abfragen, damit sie auch bei abgeschnittenen Listen stimmt. */
+export const ascByName = (column: Column) => asc(sql`${column} collate app.natural_order`);

@@ -9,7 +9,7 @@ import { can } from '../permissions.ts';
 import { euroCents, wholeNumber } from './amounts.ts';
 import { newCode } from './codes.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
-import { lockNumbers, tagOf, tagSequence, withoutTag } from './tags.ts';
+import { lockNumbers, tagOf, tagSequence, tagSeries, withoutTag } from './tags.ts';
 import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 import { closeForGood } from '../workshop/blocking.ts';
 import { today as currentDay } from '../today.ts';
@@ -20,7 +20,12 @@ export type DeviceCondition = (typeof deviceCondition.enumValues)[number];
 export const maxNewDevices = 200;
 
 export type NewDevicesInput = LocationInput &
-  Partial<Record<'count' | 'tags' | 'serialNumbers' | 'purchasedOn' | 'purchaseValue', unknown>>;
+  Partial<
+    Record<
+      'count' | 'firstTag' | 'tags' | 'serialNumbers' | 'purchasedOn' | 'purchaseValue',
+      unknown
+    >
+  >;
 
 export const deviceViolations = {
   devices_tag_unique: ['tags', 'Eine dieser Geräte-IDs gibt es schon.'],
@@ -33,9 +38,14 @@ export const deviceViolations = {
 
 export function checkNewDevices(actor: Actor, input: NewDevicesInput) {
   const tags = uniqueLines('tags', input.tags, 'Die Geräte-ID', tagOf);
+  const firstTag = tagOf('firstTag', input.firstTag);
+  if (firstTag && tags.length) {
+    throw new InputError('firstTag', 'Nimm entweder eine erste ID oder die Liste, nicht beides.');
+  }
   const serialNumbers = uniqueLines('serialNumbers', input.serialNumbers, 'Die Seriennummer');
   const wanted = wholeNumber('count', input.count || '1', { min: 1, max: maxNewDevices });
   return {
+    firstTag,
     tags,
     serialNumbers,
     count: Math.max(wanted, tags.length, serialNumbers.length),
@@ -74,11 +84,12 @@ export async function insertDevices(
   companyId: string,
   articleId: string,
   locationId: string | null,
-  { count, tags, serialNumbers, ...shared }: ReturnType<typeof checkNewDevices>,
+  { count, firstTag, tags: listed, serialNumbers, ...shared }: ReturnType<typeof checkNewDevices>,
 ): Promise<void> {
   await lockNumbers(tx, companyId);
   const [last] = await tx.select({ number: max(devices.inventoryNumber) }).from(devices);
   const first = (last?.number ?? 0) + 1;
+  const tags = firstTag ? await tagSeries(tx, articleId, firstTag, count) : listed;
   const nextTag = await tagSequence(tx, articleId, tags);
   await tx.insert(devices).values(
     Array.from({ length: count }, (_, i) => ({
