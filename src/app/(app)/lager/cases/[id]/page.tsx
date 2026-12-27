@@ -29,83 +29,87 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <BackLink href="/lager/cases">Cases</BackLink>
         <h1 className="cs-title-1">{one.name}</h1>
       </div>
-      <Facts
-        items={[
-          ['Lagerort', one.location ?? 'Noch keiner'],
-          ['Notiz', one.note],
-        ]}
-      />
-      <section className="app-section">
-        <h2 className="cs-title-2">Inhalt</h2>
-        {isEmpty && <p className="cs-muted">Das Case ist noch leer.</p>}
-        <ul className="app-full">
-          {one.devices.map((device) => (
-            <li className="cs-row" key={device.id}>
-              <Link className="cs-row__text app-cell-link" href={`/lager/geraete/${device.id}`}>
-                <span className="cs-strong">{device.article}</span>
-                <span className="cs-small cs-muted app-changes">
-                  Nr. {device.inventoryNumber}
-                  {device.serialNumber && `, ${device.serialNumber}`}
-                </span>
-                {device.condition !== 'ok' && <Condition value={device.condition} />}
-              </Link>
-              {canManage && (
-                <ActionButton variant="quiet" action={unpackDevice.bind(null, id, device.id)}>
-                  Herausnehmen
-                </ActionButton>
-              )}
-            </li>
-          ))}
-          {one.items.map((item) => (
-            <li className="cs-row" key={item.id}>
-              <Link
-                className="cs-row__text app-cell-link"
-                href={`/lager/material/${item.articleId}`}
-              >
-                <span className="cs-strong">{item.name}</span>
-                <span className="cs-small cs-muted">{item.quantity} Stück</span>
-              </Link>
-              {canManage && (
-                <ActionButton
-                  variant="quiet"
-                  action={unpackQuantity.bind(null, id, item.articleId)}
+      <div className={canManage ? 'app-split' : 'app-split__column'}>
+        <div className="app-split__column">
+          <Facts
+            items={[
+              ['Lagerort', one.location ?? 'Noch keiner'],
+              ['Notiz', one.note],
+            ]}
+          />
+          <section className="app-section">
+            <h2 className="cs-title-2">Inhalt</h2>
+            {isEmpty && <p className="cs-muted">Das Case ist noch leer.</p>}
+            <ul className="app-full app-row-grid">
+              {one.devices.map((device) => (
+                <li className="cs-row" key={device.id}>
+                  <Link className="cs-row__text app-cell-link" href={`/lager/geraete/${device.id}`}>
+                    <span className="cs-strong">{device.article}</span>
+                    <span className="cs-small cs-muted app-changes">
+                      Nr. {device.inventoryNumber}
+                      {device.serialNumber && `, ${device.serialNumber}`}
+                    </span>
+                    {device.condition !== 'ok' && <Condition value={device.condition} />}
+                  </Link>
+                  {canManage && (
+                    <ActionButton variant="quiet" action={unpackDevice.bind(null, id, device.id)}>
+                      Herausnehmen
+                    </ActionButton>
+                  )}
+                </li>
+              ))}
+              {one.items.map((item) => (
+                <li className="cs-row" key={item.id}>
+                  <Link
+                    className="cs-row__text app-cell-link"
+                    href={`/lager/material/${item.articleId}`}
+                  >
+                    <span className="cs-strong">{item.name}</span>
+                    <span className="cs-small cs-muted">{item.quantity} Stück</span>
+                  </Link>
+                  {canManage && (
+                    <ActionButton
+                      variant="quiet"
+                      action={unpackQuantity.bind(null, id, item.articleId)}
+                    >
+                      Herausnehmen
+                    </ActionButton>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        {canManage && (
+          <div className="app-split__column">
+            <PackForms id={id} articles={quantityArticles} />
+            <section className="app-section">
+              <h2 className="cs-title-2">Angaben</h2>
+              <CaseForm
+                id={id}
+                values={{ name: one.name, note: one.note, locationId: one.locationId ?? '' }}
+                locations={locationOptions(locationList)}
+              />
+            </section>
+            <section className="app-section">
+              <div className="app-actions">
+                <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?case=${id}`}>
+                  <Printer className="cs-icon" aria-hidden />
+                  Etikett drucken
+                </Link>
+                <ConfirmButton
+                  label="Case löschen"
+                  question={`${one.name} löschen?`}
+                  confirm="Löschen"
+                  action={removeCase.bind(null, id)}
                 >
-                  Herausnehmen
-                </ActionButton>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {canManage && (
-        <>
-          <PackForms id={id} articles={quantityArticles} />
-          <section className="app-section">
-            <h2 className="cs-title-2">Angaben</h2>
-            <CaseForm
-              id={id}
-              values={{ name: one.name, note: one.note, locationId: one.locationId ?? '' }}
-              locations={locationOptions(locationList)}
-            />
-          </section>
-          <section className="app-section">
-            <div className="app-actions">
-              <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?case=${id}`}>
-                <Printer className="cs-icon" aria-hidden />
-                Etikett drucken
-              </Link>
-              <ConfirmButton
-                label="Case löschen"
-                question={`${one.name} löschen?`}
-                confirm="Löschen"
-                action={removeCase.bind(null, id)}
-              >
-                Der Inhalt bleibt im Bestand, liegt dann aber wieder einzeln im Lager.
-              </ConfirmButton>
-            </div>
-          </section>
-        </>
-      )}
+                  Der Inhalt bleibt im Bestand, liegt dann aber wieder einzeln im Lager.
+                </ConfirmButton>
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
     </>
   );
 }

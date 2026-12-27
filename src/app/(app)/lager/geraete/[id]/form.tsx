@@ -22,7 +22,7 @@ export function DeviceForm({
 }) {
   const [state, action] = useActionState(updateDevice.bind(null, id), {});
   return (
-    <form className="app-form" action={action} noValidate>
+    <form className="app-form app-form--wide" action={action} noValidate>
       <FormError state={state} />
       <TextField
         name="serialNumber"

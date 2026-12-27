@@ -21,7 +21,7 @@ export function NewDevicesForm({
 }) {
   const [state, action] = useActionState(addDevices.bind(null, id), {});
   return (
-    <form className="app-form" action={action} noValidate>
+    <form className="app-form app-form--wide" action={action} noValidate>
       <FormError state={state} />
       <TextField
         name="count"

@@ -9,7 +9,7 @@ import { openItem } from './actions.ts';
 export function ScanForm() {
   const [state, action] = useActionState(openItem, {});
   return (
-    <>
+    <div className="app-split app-split--lead">
       <Scanner
         onCode={(text) => {
           const data = new FormData();
@@ -29,6 +29,6 @@ export function ScanForm() {
         />
         <SubmitButton>Suchen</SubmitButton>
       </form>
-    </>
+    </div>
   );
 }

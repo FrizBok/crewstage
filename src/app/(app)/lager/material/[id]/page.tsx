@@ -69,64 +69,116 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <div className="app-overview">
-        <div className="app-photo">
-          {article.photoFileId && (
-            // eslint-disable-next-line @next/next/no-img-element -- hinter der Anmeldung, nicht optimierbar
-            <img src={`/api/foto/${id}?v=${article.photoFileId}`} alt={article.name} />
-          )}
-          {canManage && (
-            <div className="app-actions">
-              <ArticlePhotoForm id={id} hasPhoto={Boolean(article.photoFileId)} />
+      <div className="app-split">
+        <div className="app-split__column">
+          <div className="app-overview">
+            <div className="app-photo">
               {article.photoFileId && (
-                <ActionButton variant="quiet" action={removePhoto.bind(null, id)}>
-                  Foto entfernen
-                </ActionButton>
+                // eslint-disable-next-line @next/next/no-img-element -- hinter der Anmeldung, nicht optimierbar
+                <img src={`/api/foto/${id}?v=${article.photoFileId}`} alt={article.name} />
+              )}
+              {canManage && (
+                <div className="app-actions">
+                  <ArticlePhotoForm id={id} hasPhoto={Boolean(article.photoFileId)} />
+                  {article.photoFileId && (
+                    <ActionButton variant="quiet" action={removePhoto.bind(null, id)}>
+                      Foto entfernen
+                    </ActionButton>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
-        <Facts
-          items={[
-            [
-              'Bestand',
-              <span key="stock">
-                <span className="cs-figure">{article.stock.toLocaleString('de-DE')}</span>
-                {article.defective > 0 && (
-                  <span className="app-warning"> davon {article.defective} defekt</span>
-                )}
-              </span>,
-            ],
-            ['Mindestbestand', article.minStock],
-            ['Gewerk', article.category],
-            ['Lagerort', article.location ?? 'Noch keiner'],
-            ['Miete pro Tag, netto', dailyPriceCents !== null && formatEuro(dailyPriceCents)],
-            ['Notiz', article.note],
-          ]}
-        />
-      </div>
+            <Facts
+              items={[
+                [
+                  'Bestand',
+                  <span key="stock">
+                    <span className="cs-figure">{article.stock.toLocaleString('de-DE')}</span>
+                    {article.defective > 0 && (
+                      <span className="app-warning"> davon {article.defective} defekt</span>
+                    )}
+                  </span>,
+                ],
+                ['Mindestbestand', article.minStock],
+                ['Gewerk', article.category],
+                ['Lagerort', article.location ?? 'Noch keiner'],
+                ['Miete pro Tag, netto', dailyPriceCents !== null && formatEuro(dailyPriceCents)],
+                ['Notiz', article.note],
+              ]}
+            />
+          </div>
 
-      {isQuantity ? (
-        <>
-          {canManage && (
+          {isQuantity ? (
+            <>
+              {canManage && (
+                <section className="app-section">
+                  <h2 className="cs-title-2">Bestand ändern</h2>
+                  <StockForm id={id} />
+                  <Link
+                    className="cs-button cs-button--quiet"
+                    href={`/lager/etiketten?material=${id}`}
+                  >
+                    <Printer className="cs-icon" aria-hidden />
+                    Etikett für das Regal drucken
+                  </Link>
+                </section>
+              )}
+              {article.cases.length > 0 && (
+                <section className="app-section">
+                  <h2 className="cs-title-2">In Cases</h2>
+                  <ul className="app-full">
+                    {article.cases.map((one) => (
+                      <li key={one.id}>
+                        <Link className="cs-row app-row-link" href={`/lager/cases/${one.id}`}>
+                          <span className="cs-row__text cs-strong">{one.name}</span>
+                          <span className="cs-row__value">{one.quantity} Stück</span>
+                          <ChevronRight className="cs-icon" aria-hidden />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
+          ) : (
             <section className="app-section">
-              <h2 className="cs-title-2">Bestand ändern</h2>
-              <StockForm id={id} />
-              <Link className="cs-button cs-button--quiet" href={`/lager/etiketten?material=${id}`}>
-                <Printer className="cs-icon" aria-hidden />
-                Etikett für das Regal drucken
-              </Link>
-            </section>
-          )}
-          {article.cases.length > 0 && (
-            <section className="app-section">
-              <h2 className="cs-title-2">In Cases</h2>
-              <ul className="app-full">
-                {article.cases.map((one) => (
-                  <li key={one.id}>
-                    <Link className="cs-row app-row-link" href={`/lager/cases/${one.id}`}>
-                      <span className="cs-row__text cs-strong">{one.name}</span>
-                      <span className="cs-row__value">{one.quantity} Stück</span>
+              <div className="cs-bar app-full">
+                <h2 className="cs-title-2">Geräte</h2>
+                {canManage && (
+                  <div className="cs-bar__group">
+                    {article.stock > 0 && (
+                      <Link
+                        className="cs-button cs-button--quiet"
+                        href={`/lager/etiketten?geraete=${id}`}
+                      >
+                        <Printer className="cs-icon" aria-hidden />
+                        Etiketten drucken
+                      </Link>
+                    )}
+                    <Link
+                      className="cs-button cs-button--secondary"
+                      href={`/lager/material/${id}/geraete`}
+                    >
+                      <Plus className="cs-icon" aria-hidden />
+                      Geräte anlegen
+                    </Link>
+                  </div>
+                )}
+              </div>
+              {article.devices.length === 0 && <p className="cs-muted">Noch keine Geräte.</p>}
+              <ul className="app-full app-row-grid">
+                {article.devices.map((device) => (
+                  <li key={device.id}>
+                    <Link className="cs-row app-row-link" href={`/lager/geraete/${device.id}`}>
+                      <div className="cs-row__text">
+                        <div className="cs-strong">Nr. {device.inventoryNumber}</div>
+                        <div className="cs-small cs-muted app-changes">
+                          {[device.serialNumber, device.case ?? device.location]
+                            .filter(Boolean)
+                            .join(', ') || 'Ohne Seriennummer'}
+                        </div>
+                      </div>
+                      <Condition value={device.condition} />
                       <ChevronRight className="cs-icon" aria-hidden />
                     </Link>
                   </li>
@@ -134,96 +186,53 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
               </ul>
             </section>
           )}
-        </>
-      ) : (
-        <section className="app-section">
-          <div className="cs-bar app-full">
-            <h2 className="cs-title-2">Geräte</h2>
-            {canManage && (
-              <div className="cs-bar__group">
-                {article.stock > 0 && (
-                  <Link
-                    className="cs-button cs-button--quiet"
-                    href={`/lager/etiketten?geraete=${id}`}
-                  >
-                    <Printer className="cs-icon" aria-hidden />
-                    Etiketten drucken
-                  </Link>
-                )}
-                <Link
-                  className="cs-button cs-button--secondary"
-                  href={`/lager/material/${id}/geraete`}
-                >
-                  <Plus className="cs-icon" aria-hidden />
-                  Geräte anlegen
-                </Link>
-              </div>
-            )}
-          </div>
-          {article.devices.length === 0 && <p className="cs-muted">Noch keine Geräte.</p>}
-          <ul className="app-full">
-            {article.devices.map((device) => (
-              <li key={device.id}>
-                <Link className="cs-row app-row-link" href={`/lager/geraete/${device.id}`}>
-                  <div className="cs-row__text">
-                    <div className="cs-strong">Nr. {device.inventoryNumber}</div>
-                    <div className="cs-small cs-muted app-changes">
-                      {[device.serialNumber, device.case ?? device.location]
-                        .filter(Boolean)
-                        .join(', ') || 'Ohne Seriennummer'}
-                    </div>
-                  </div>
-                  <Condition value={device.condition} />
-                  <ChevronRight className="cs-icon" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {showPrices && (
-        <section className="app-section">
-          <h2 className="cs-title-2">Mietpreis</h2>
-          <PriceForm id={id} dailyPrice={euroInput(dailyPriceCents)} pricing={pricing} />
-          {dailyPriceCents !== null && (
-            <p className="cs-small cs-muted">
-              Macht je Stück {priceFor(1)} für 1 Tag, {priceFor(3)} für 3 Tage und {priceFor(7)} für
-              7 Tage.
-            </p>
+        </div>
+        <div className="app-split__column">
+          {showPrices && (
+            <section className="app-section">
+              <h2 className="cs-title-2">Mietpreis</h2>
+              <PriceForm id={id} dailyPrice={euroInput(dailyPriceCents)} pricing={pricing} />
+              {dailyPriceCents !== null && (
+                <p className="cs-small cs-muted">
+                  Macht je Stück {priceFor(1)} für 1 Tag, {priceFor(3)} für 3 Tage und {priceFor(7)}{' '}
+                  für 7 Tage.
+                </p>
+              )}
+            </section>
           )}
-        </section>
-      )}
 
-      <History entries={history} />
+          <History entries={history} />
 
-      {canManage && (
-        <section className="app-section">
-          <div className="app-actions">
-            {article.active && (
-              <ConfirmButton
-                label="Auslisten"
-                question={`${article.name} auslisten?`}
-                confirm="Auslisten"
-                action={setArticleActive.bind(null, id, false)}
-              >
-                Das Material verschwindet aus Listen und Suche. Du findest es unter „Ausgelistetes
-                Material“ und kannst es dort wieder aufnehmen.
-              </ConfirmButton>
-            )}
-            {article.devices.length === 0 && article.cases.length === 0 && (
-              <ConfirmButton
-                label="Löschen"
-                question={`${article.name} löschen?`}
-                confirm="Löschen"
-                action={removeArticle.bind(null, id)}
-              >
-                Das lässt sich nicht rückgängig machen. Lösch nur, was versehentlich angelegt wurde.
-              </ConfirmButton>
-            )}
-          </div>
-        </section>
-      )}
+          {canManage && (
+            <section className="app-section">
+              <div className="app-actions">
+                {article.active && (
+                  <ConfirmButton
+                    label="Auslisten"
+                    question={`${article.name} auslisten?`}
+                    confirm="Auslisten"
+                    action={setArticleActive.bind(null, id, false)}
+                  >
+                    Das Material verschwindet aus Listen und Suche. Du findest es unter
+                    „Ausgelistetes Material“ und kannst es dort wieder aufnehmen.
+                  </ConfirmButton>
+                )}
+                {article.devices.length === 0 && article.cases.length === 0 && (
+                  <ConfirmButton
+                    label="Löschen"
+                    question={`${article.name} löschen?`}
+                    confirm="Löschen"
+                    action={removeArticle.bind(null, id)}
+                  >
+                    Das lässt sich nicht rückgängig machen. Lösch nur, was versehentlich angelegt
+                    wurde.
+                  </ConfirmButton>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </>
   );
 }
