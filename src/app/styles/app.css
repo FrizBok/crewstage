@@ -802,6 +802,8 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
 
 /* Etiketten: in Millimetern und immer hell, auf dem Bildschirm wie auf dem Papier */
 .app-sheets {
+  /* Platz für den Rahmen der Etiketten, den das Scrollen sonst abschneidet. */
+  padding: 1px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -818,6 +820,21 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
 }
 .app-sheet--bogen {
   grid-template-columns: repeat(3, 70mm);
+}
+.app-sheet--picture {
+  width: 400px;
+  max-width: 100%;
+}
+/* Ein Bildpunkt ist ein Druckpunkt, deshalb nicht weichzeichnen, außer verkleinert am Handy. */
+.app-label-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+}
+@media (min-width: 440px) {
+  .app-label-picture {
+    image-rendering: pixelated;
+  }
 }
 .app-label {
   display: flex;
@@ -903,6 +920,14 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
     outline: 0;
     overflow: hidden;
     break-inside: avoid;
+  }
+  .app-label-picture {
+    image-rendering: pixelated;
+  }
+  .app-sheet--picture {
+    width: 50mm;
+    height: 30mm;
+    max-width: none;
   }
   .app-sheet + .app-sheet {
     break-before: page;

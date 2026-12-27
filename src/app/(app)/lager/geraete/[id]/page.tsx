@@ -7,6 +7,7 @@ import { can } from '../../../../../server/permissions.ts';
 import { audit, bookings, devices, locations } from '../../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../../server/session.ts';
 import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
+import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { today } from '../../../../../server/today.ts';
 import { BackLink, Condition, Facts, History, locationOptions } from '../../_teile/details.tsx';
 import { removeDevice, setCondition } from '../../actions.ts';
@@ -22,13 +23,14 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
 
   const canManage = can(user.roles, 'stock:manage');
   const showValue = can(user.roles, 'purchase:manage');
-  const [history, locationList, order] = await Promise.all([
+  const [history, locationList, order, nextTag] = await Promise.all([
     audit.history(tenantOf(user), 'devices', id, showValue ? [] : ['purchase_value_cents']),
     canManage ? locations.list(user) : [],
     bookings.whereabouts(user, 'device', id),
+    canManage ? devices.nextTag(user, device.article.id) : null,
   ]);
   const { article, condition } = device;
-  const name = `${article.name}, Nr. ${device.inventoryNumber}`;
+  const name = `${article.name}, ${deviceNumber(device)}`;
   return (
     <>
       <div className="app-head">
@@ -107,12 +109,14 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
                 <DeviceForm
                   id={id}
                   device={{
+                    tag: device.tag,
                     serialNumber: device.serialNumber,
                     locationId: device.locationId ?? '',
                     purchasedOn: device.purchasedOn ?? '',
                     purchaseValue: euroInput(device.purchaseValueCents),
                     note: device.note,
                   }}
+                  nextTag={nextTag}
                   locations={locationOptions(locationList)}
                   showValue={showValue}
                   today={today()}

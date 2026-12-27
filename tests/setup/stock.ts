@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Pool } from 'pg';
 import { createWithTenant } from '../../src/db/tenant.ts';
 import { createAuditService } from '../../src/server/audit.ts';
+import { createCompanyService } from '../../src/server/company.ts';
 import { createFileService } from '../../src/server/files.ts';
 import type { Role } from '../../src/server/permissions.ts';
 import { createBookingService } from '../../src/server/orders/bookings.ts';
@@ -28,6 +29,7 @@ export async function stockServices(app: Pool, today: () => string = () => '2027
   return {
     directory,
     files,
+    company: createCompanyService({ withTenant }),
     audit: createAuditService({ withTenant }),
     articles: createArticleService({ withTenant, files }),
     devices: createDeviceService({ withTenant }),
@@ -62,5 +64,21 @@ export async function stockCompany(owner: Pool, stock: Stock) {
       quantity: String(quantity),
       ...more,
     });
-  return { chef, as, categoryId, devicesOf, quantityOf };
+  /** Kürzel für Firma und erstes Gewerk, danach vergibt CrewStage Geräte-IDs. */
+  const useShortCodes = async (company: string, category: string) => {
+    await stock.company.update(
+      { companyId, userId },
+      {
+        name: 'Testfirma',
+        street: '',
+        postalCode: '',
+        city: '',
+        email: '',
+        phone: '',
+        shortCode: company,
+      },
+    );
+    await stock.categories.update(chef, categoryId, { name: 'Ton', shortCode: category });
+  };
+  return { chef, as, categoryId, devicesOf, quantityOf, useShortCodes };
 }

@@ -6,6 +6,7 @@ import { ActionButton, ConfirmButton } from '../../../../../components/confirm.t
 import { can } from '../../../../../server/permissions.ts';
 import { articles, bookings, cases, locations } from '../../../../../server/runtime.ts';
 import { requirePermission } from '../../../../../server/session.ts';
+import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { today } from '../../../../../server/today.ts';
 import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, locationOptions } from '../../_teile/details.tsx';
@@ -60,7 +61,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                   <Link className="cs-row__text app-cell-link" href={`/lager/geraete/${device.id}`}>
                     <span className="cs-strong">{device.article}</span>
                     <span className="cs-small cs-muted app-changes">
-                      Nr. {device.inventoryNumber}
+                      {deviceNumber(device)}
                       {device.serialNumber && `, ${device.serialNumber}`}
                     </span>
                     {device.condition !== 'ok' && <Condition value={device.condition} />}

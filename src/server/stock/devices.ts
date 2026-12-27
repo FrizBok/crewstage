@@ -1,4 +1,5 @@
 import { and, asc, eq, max, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { explainViolations } from '../../db/errors.ts';
 import { articles, cases, deviceCondition, devices } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
@@ -8,6 +9,7 @@ import { can } from '../permissions.ts';
 import { euroCents, wholeNumber } from './amounts.ts';
 import { newCode } from './codes.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
+import { lockNumbers, tagOf, tagSequence, withoutTag } from './tags.ts';
 import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 
 export type DeviceCondition = (typeof deviceCondition.enumValues)[number];
@@ -16,9 +18,10 @@ export type DeviceCondition = (typeof deviceCondition.enumValues)[number];
 export const maxNewDevices = 200;
 
 export type NewDevicesInput = LocationInput &
-  Partial<Record<'count' | 'serialNumbers' | 'purchasedOn' | 'purchaseValue', unknown>>;
+  Partial<Record<'count' | 'tags' | 'serialNumbers' | 'purchasedOn' | 'purchaseValue', unknown>>;
 
 export const deviceViolations = {
+  devices_tag_unique: ['tags', 'Eine dieser Geräte-IDs gibt es schon.'],
   devices_serial_number_unique: [
     'serialNumbers',
     'Eine dieser Seriennummern gibt es bei diesem Material schon.',
@@ -27,24 +30,13 @@ export const deviceViolations = {
 } as const;
 
 export function checkNewDevices(actor: Actor, input: NewDevicesInput) {
-  const serialNumbers = optionalText('serialNumbers', input.serialNumbers, 20_000)
-    .split('\n')
-    .map((line) => optionalText('serialNumbers', line))
-    .filter(Boolean);
-  const seen = new Set<string>();
-  for (const serialNumber of serialNumbers) {
-    if (seen.has(serialNumber.toLowerCase())) {
-      throw new InputError('serialNumbers', `Die Seriennummer ${serialNumber} steht doppelt da.`);
-    }
-    seen.add(serialNumber.toLowerCase());
-  }
-  if (serialNumbers.length > maxNewDevices) {
-    throw new InputError('serialNumbers', `Höchstens ${maxNewDevices} Geräte in einem Schritt.`);
-  }
+  const tags = uniqueLines('tags', input.tags, 'Die Geräte-ID', tagOf);
+  const serialNumbers = uniqueLines('serialNumbers', input.serialNumbers, 'Die Seriennummer');
   const wanted = wholeNumber('count', input.count || '1', { min: 1, max: maxNewDevices });
   return {
+    tags,
     serialNumbers,
-    count: Math.max(wanted, serialNumbers.length),
+    count: Math.max(wanted, tags.length, serialNumbers.length),
     purchasedOn: calendarDay('purchasedOn', input.purchasedOn),
     purchaseValueCents: can(actor.roles, 'purchase:manage')
       ? euroCents('purchaseValue', input.purchaseValue)
@@ -52,25 +44,47 @@ export function checkNewDevices(actor: Actor, input: NewDevicesInput) {
   };
 }
 
+/** Eine Angabe je Zeile, keine doppelt. */
+function uniqueLines(
+  field: string,
+  value: unknown,
+  what: string,
+  checked: (field: string, line: unknown) => string = optionalText,
+): string[] {
+  const lines = optionalText(field, value, 20_000)
+    .split('\n')
+    .map((line) => checked(field, line))
+    .filter(Boolean);
+  const seen = new Set<string>();
+  for (const line of lines) {
+    if (seen.has(line.toLowerCase()))
+      throw new InputError(field, `${what} ${line} steht doppelt da.`);
+    seen.add(line.toLowerCase());
+  }
+  if (lines.length > maxNewDevices) {
+    throw new InputError(field, `Höchstens ${maxNewDevices} Geräte in einem Schritt.`);
+  }
+  return lines;
+}
+
 export async function insertDevices(
   tx: TenantTransaction,
   companyId: string,
   articleId: string,
   locationId: string | null,
-  { count, serialNumbers, ...shared }: ReturnType<typeof checkNewDevices>,
+  { count, tags, serialNumbers, ...shared }: ReturnType<typeof checkNewDevices>,
 ): Promise<void> {
-  // Nur einer je Firma vergibt gerade Nummern, sonst bekämen zwei Leute dieselben.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`inventory:${companyId}`}, 0))`,
-  );
+  await lockNumbers(tx, companyId);
   const [last] = await tx.select({ number: max(devices.inventoryNumber) }).from(devices);
   const first = (last?.number ?? 0) + 1;
+  const nextTag = await tagSequence(tx, articleId, tags);
   await tx.insert(devices).values(
     Array.from({ length: count }, (_, i) => ({
       companyId,
       articleId,
       locationId,
       inventoryNumber: first + i,
+      tag: tags[i] ?? nextTag?.() ?? '',
       serialNumber: serialNumbers[i] ?? '',
       code: newCode(),
       ...shared,
@@ -127,9 +141,13 @@ export function createDeviceService({ withTenant }: StockOptions) {
     actor: Actor,
     id: string,
     input: LocationInput &
-      Partial<Record<'serialNumber' | 'purchasedOn' | 'purchaseValue' | 'note', unknown>>,
+      Partial<Record<'tag' | 'serialNumber' | 'purchasedOn' | 'purchaseValue' | 'note', unknown>>,
   ): Promise<void> {
+    const tag = tagOf('tag', input.tag);
     const values = {
+      tag,
+      // Auf dem alten Etikett steht dann die falsche ID.
+      labelPrinted: sql<boolean>`${devices.labelPrinted} and ${devices.tag} = ${tag}`,
       serialNumber: optionalText('serialNumber', input.serialNumber),
       purchasedOn: calendarDay('purchasedOn', input.purchasedOn),
       note: optionalText('note', input.note, 2000),
@@ -140,6 +158,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
     await explainViolations(
       {
         ...deviceViolations,
+        devices_tag_unique: ['tag', 'Diese Geräte-ID gibt es schon.'],
         devices_serial_number_unique: [
           'serialNumber',
           'Diese Seriennummer gibt es bei diesem Material schon.',
@@ -166,7 +185,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
   async function change(
     actor: Actor,
     id: string,
-    valuesFor: (tx: TenantTransaction) => Promise<Partial<typeof devices.$inferInsert>>,
+    valuesFor: (tx: TenantTransaction) => Promise<PgUpdateSetSource<typeof devices>>,
   ): Promise<void> {
     await withTenant(tenantOf(actor), async (tx) => {
       const { rowCount } = await tx
@@ -190,7 +209,37 @@ export function createDeviceService({ withTenant }: StockOptions) {
     );
   }
 
-  return { add, get, update, setCondition, remove };
+  /** Welche ID das nächste Gerät dieses Materials bekäme. null: Es fehlen Kürzel. */
+  async function nextTag(actor: Actor, articleId: string): Promise<string | null> {
+    if (!isId(articleId)) return null;
+    return withTenant(
+      tenantOf(actor),
+      async (tx) => (await tagSequence(tx, articleId))?.() ?? null,
+    );
+  }
+
+  /** Wie viele Geräte noch keine ID haben, und wie vielen davon CrewStage eine geben kann. */
+  async function untagged(actor: Actor): Promise<{ all: number; ready: number }> {
+    const rows = await withTenant(tenantOf(actor), withoutTag);
+    return { all: rows.length, ready: rows.filter((row) => row.isReady).length };
+  }
+
+  /** Gibt allen Geräten ohne ID eine. Übrig bleiben die, deren Gewerk kein Kürzel hat. */
+  async function assignTags(actor: Actor): Promise<number> {
+    return withTenant(tenantOf(actor), async (tx) => {
+      await lockNumbers(tx, actor.companyId);
+      let assigned = 0;
+      for (const { id, articleId } of await withoutTag(tx)) {
+        const tag = (await tagSequence(tx, articleId))?.();
+        if (!tag) continue;
+        await tx.update(devices).set({ tag, labelPrinted: false }).where(eq(devices.id, id));
+        assigned++;
+      }
+      return assigned;
+    });
+  }
+
+  return { add, get, update, setCondition, remove, nextTag, untagged, assignTags };
 }
 
 /** Geräte eines Materials oder eines Case, ausgemusterte zuletzt. */
@@ -201,6 +250,7 @@ export function deviceRows(
   return tx
     .select({
       id: devices.id,
+      tag: devices.tag,
       inventoryNumber: devices.inventoryNumber,
       serialNumber: devices.serialNumber,
       condition: devices.condition,

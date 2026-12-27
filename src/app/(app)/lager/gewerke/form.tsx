@@ -8,11 +8,11 @@ import type { FormState } from '../../../../server/form.ts';
 export function CategoryForm({
   action,
   submit,
-  name,
+  category,
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   submit: string;
-  name?: string;
+  category?: { name: string; shortCode: string };
 }) {
   const [state, formAction] = useActionState(action, {});
   return (
@@ -23,7 +23,19 @@ export function CategoryForm({
         label="Name"
         placeholder="Rigging"
         autoComplete="off"
-        defaultValue={name}
+        defaultValue={category?.name}
+        state={state}
+      />
+      <TextField
+        name="shortCode"
+        label="Kürzel für Geräte-IDs (freiwillig)"
+        placeholder="RIG"
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={5}
+        hint="Steht in der Mitte der ID, zum Beispiel ABC-RIG-0001."
+        defaultValue={category?.shortCode}
         state={state}
       />
       <div className="app-actions">

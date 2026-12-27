@@ -76,6 +76,8 @@ describe('Protokoll ansehen', () => {
         postalCode: '',
         city: '',
         email: '',
+        phone: '',
+        shortCode: '',
       });
     }
     const first = await audit.list(tenant, {});

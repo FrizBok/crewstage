@@ -28,7 +28,7 @@ export function StockFilter({ categories }: { categories: { id: string; name: st
           className="cs-input"
           type="search"
           aria-label="Material suchen"
-          placeholder="Bezeichnung, Seriennummer, Lagerort"
+          placeholder="Bezeichnung, Geräte-ID, Lagerort"
           defaultValue={params.get('suche') ?? ''}
           onChange={(event) => {
             const { value } = event.target;

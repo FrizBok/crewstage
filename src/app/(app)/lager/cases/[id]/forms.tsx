@@ -56,7 +56,7 @@ function PackDevice({ id }: { id: string }) {
         <FormError state={state} />
         <TextField
           name="text"
-          label="Inventarnummer oder Seriennummer"
+          label="Geräte-ID, Inventarnummer oder Seriennummer"
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}

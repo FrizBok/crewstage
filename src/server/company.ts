@@ -1,8 +1,12 @@
 import { companies } from '../db/schema.ts';
 import type { createWithTenant, TenantContext } from '../db/tenant.ts';
 import { emailAddress, optionalText, requiredText } from './input.ts';
+import { shortCodeOf } from './stock/tags.ts';
 
-export type CompanyInput = Record<'name' | 'street' | 'postalCode' | 'city' | 'email', unknown>;
+export type CompanyInput = Record<
+  'name' | 'street' | 'postalCode' | 'city' | 'email' | 'phone' | 'shortCode',
+  unknown
+>;
 
 export function createCompanyService({
   withTenant,
@@ -22,6 +26,8 @@ export function createCompanyService({
       postalCode: optionalText('postalCode', input.postalCode, 20),
       city: optionalText('city', input.city),
       email: input.email ? emailAddress('email', input.email) : '',
+      phone: optionalText('phone', input.phone, 40),
+      shortCode: shortCodeOf('shortCode', input.shortCode),
     };
     await withTenant(tenant, (tx) => tx.update(companies).set(values));
   }

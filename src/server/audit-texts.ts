@@ -60,6 +60,8 @@ const columns: Record<string, string> = {
   daily_price_cents: 'Miete pro Tag',
   pricing: 'Mehrere Tage',
   photo_file_id: 'Foto',
+  tag: 'Geräte-ID',
+  short_code: 'Kürzel',
   serial_number: 'Seriennummer',
   condition: 'Zustand',
   purchased_on: 'Kaufdatum',
@@ -101,7 +103,9 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
   if (subject) return `${kind} ${subject}`;
   // Gelöschtes hat keinen Namen mehr, aber die letzten Werte.
   const last = { ...oldValues, ...newValues };
-  if (table === 'devices') return `${kind} ${last.article_id}, Nr. ${last.inventory_number}`;
+  if (table === 'devices') {
+    return `${kind} ${last.article_id}, ${last.tag || `Nr. ${last.inventory_number}`}`;
+  }
   if (table === 'case_items') return `${kind} ${last.article_id} in ${last.case_id}`;
   if (table === 'bookings' || table === 'issued_items') {
     const item =
@@ -120,7 +124,9 @@ export function auditChanges(entry: AuditEntry): string[] {
     const label = (column === 'active' && activeLabels[entry.table]) || (columns[column] ?? column);
     // Hier stehen nur Kennungen oder Prüfwerte, die niemandem etwas sagen.
     if (column === 'password_encrypted' || column.endsWith('_file_id')) return `${label} geändert`;
-    if (column === 'label_printed') return `${label} gedruckt`;
+    if (column === 'label_printed') {
+      return entry.newValues[column] ? `${label} gedruckt` : `${label} muss neu gedruckt werden`;
+    }
     return `${label}: ${show(entry.table, column, entry.oldValues[column])} → ${show(entry.table, column, entry.newValues[column])}`;
   });
 }

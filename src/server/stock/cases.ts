@@ -11,6 +11,7 @@ import { deviceRows } from './devices.ts';
 import { lookUp } from './lookup.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
 import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
+import { deviceNumber } from './tags.ts';
 
 type CaseInput = LocationInput & Partial<Record<'name' | 'note', unknown>>;
 
@@ -152,6 +153,7 @@ export function createCaseService({
       }
       const [device] = await tx
         .select({
+          tag: devices.tag,
           inventoryNumber: devices.inventoryNumber,
           condition: devices.condition,
           caseId: devices.caseId,
@@ -164,7 +166,7 @@ export function createCaseService({
         .where(eq(devices.id, found.id))
         .for('update', { of: devices });
       if (!device) throw gone();
-      const name = `${device.article}, Nr. ${device.inventoryNumber}`;
+      const name = `${device.article}, ${deviceNumber(device)}`;
       if (device.condition === 'retired') {
         throw new InputError('text', `${name} ist ausgemustert.`);
       }

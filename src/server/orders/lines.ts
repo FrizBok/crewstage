@@ -7,6 +7,7 @@ import type { DeviceCondition } from '../stock/devices.ts';
 import { pathsById } from '../stock/places.ts';
 import { type PriceScale, rentalPriceCents } from '../stock/pricing.ts';
 import { byName } from '../stock/shared.ts';
+import { deviceNumber, deviceNumberSql } from '../stock/tags.ts';
 
 /** Etwas, das geladen wurde: ein Gerät, eine Menge oder ein Case. */
 export interface Piece {
@@ -101,7 +102,7 @@ export async function loadLines(
   const issued = await tx
     .select({
       item: issuedItems,
-      inventoryNumber: devices.inventoryNumber,
+      number: { tag: devices.tag, inventoryNumber: devices.inventoryNumber },
       condition: devices.condition,
     })
     .from(issuedItems)
@@ -133,10 +134,10 @@ export async function loadLines(
       : quantity *
           rentalPriceCents(article.dailyPriceCents, article.pricing, rent.days, rent.scale);
   };
-  const pieces = issued.map(({ item, inventoryNumber, condition }) => ({
+  const pieces = issued.map(({ item, number, condition }) => ({
     ...item,
     name: item.articleId ? articleById.get(item.articleId)!.name : '',
-    detail: inventoryNumber === null ? '' : `Nr. ${inventoryNumber}`,
+    detail: number ? deviceNumber(number) : '',
     condition,
   }));
   const sum = (list: typeof pieces, key: 'quantity' | 'returned' | 'lost') =>
@@ -205,7 +206,7 @@ export async function caseContents(tx: TenantTransaction, caseIds: string[], ord
     Content & { caseId: string; deviceId: string | null } & Record<string, unknown>
   >(sql`
     select d.case_id as "caseId", d.id as "deviceId", a.id as "articleId", a.name,
-           'Nr. ' || d.inventory_number as detail, 1 as quantity,
+           ${deviceNumberSql} as detail, 1 as quantity,
            case when d.condition <> 'ok' then 'defective'
                 when exists (select from issued_items i
                   join ${orders} ${sql.identifier('other_order')} on ${otherOrder.id} = i.order_id

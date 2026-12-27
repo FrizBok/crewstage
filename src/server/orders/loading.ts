@@ -16,6 +16,7 @@ import { lockArticle, packedQuantity } from '../stock/articles.ts';
 import { dissolveCase } from '../stock/cases.ts';
 import { type Found, lookUp } from '../stock/lookup.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
+import { deviceNumber } from '../stock/tags.ts';
 import { caseContents } from './lines.ts';
 import { lockOrder, type OrderOptions } from './shared.ts';
 
@@ -300,11 +301,15 @@ async function nameOf(tx: TenantTransaction, { type, id }: Found): Promise<strin
     return row!.name;
   }
   const [row] = await tx
-    .select({ article: articles.name, number: devices.inventoryNumber })
+    .select({
+      article: articles.name,
+      tag: devices.tag,
+      inventoryNumber: devices.inventoryNumber,
+    })
     .from(devices)
     .innerJoin(articles, eq(articles.id, devices.articleId))
     .where(eq(devices.id, id));
-  return `${row!.article}, Nr. ${row!.number}`;
+  return `${row!.article}, ${deviceNumber(row!)}`;
 }
 
 async function loadDevice(

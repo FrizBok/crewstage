@@ -10,12 +10,17 @@ import { updateDevice } from '../../actions.ts';
 export function DeviceForm({
   id,
   device,
+  nextTag,
   locations,
   showValue,
   today,
 }: {
   id: string;
-  device: Record<'serialNumber' | 'locationId' | 'purchasedOn' | 'purchaseValue' | 'note', string>;
+  device: Record<
+    'tag' | 'serialNumber' | 'locationId' | 'purchasedOn' | 'purchaseValue' | 'note',
+    string
+  >;
+  nextTag: string | null;
   locations: Option[];
   showValue: boolean;
   today: string;
@@ -24,6 +29,15 @@ export function DeviceForm({
   return (
     <form className="app-form app-form--wide" action={action} noValidate>
       <FormError state={state} />
+      <TextField
+        name="tag"
+        label="Geräte-ID"
+        autoComplete="off"
+        spellCheck={false}
+        defaultValue={device.tag}
+        hint={!device.tag && nextTag ? `Als Nächstes wäre ${nextTag} frei.` : undefined}
+        state={state}
+      />
       <TextField
         name="serialNumber"
         label="Seriennummer"

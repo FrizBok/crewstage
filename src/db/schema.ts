@@ -52,6 +52,10 @@ export const companies = pgTable(
     city: text().notNull().default(''),
     /** Antworten auf Mails der Firma gehen hierhin. */
     email: text().notNull().default(''),
+    /** Steht auf den Etiketten, damit sich Finder melden können. */
+    phone: text().notNull().default(''),
+    /** Anfang der Geräte-IDs, siehe src/server/stock/tags.ts */
+    shortCode: text().notNull().default(''),
     mailSender: mailSender().notNull().default('crewstage'),
     logoFileId: uuid(),
     ...timestamps,
@@ -160,6 +164,8 @@ export const categories = pgTable(
     id: id(),
     companyId: companyId(),
     name: text().notNull(),
+    /** Mittelteil der Geräte-IDs, siehe src/server/stock/tags.ts */
+    shortCode: text().notNull().default(''),
     position: integer().notNull(),
     ...timestamps,
   },
@@ -287,8 +293,10 @@ export const devices = pgTable(
     id: id(),
     companyId: companyId(),
     articleId: uuid().notNull(),
-    /** Fortlaufend je Firma, steht lesbar auf dem Etikett. */
+    /** Fortlaufend je Firma. Steht auf dem Etikett, solange das Gerät keine eigene ID hat. */
     inventoryNumber: integer().notNull(),
+    /** Geräte-ID der Firma, zum Beispiel ABC-TON-0001. Leer heißt: keine. */
+    tag: text().notNull().default(''),
     serialNumber: text().notNull().default(''),
     condition: deviceCondition().notNull().default('ok'),
     /** Leer heißt: dort, wo das Material liegt. Steckt das Gerät in einem Case, gilt dessen Ort. */
@@ -305,6 +313,9 @@ export const devices = pgTable(
     unique('devices_company_id_id_unique').on(t.companyId, t.id),
     unique('devices_code_unique').on(t.companyId, t.code),
     unique('devices_inventory_number_unique').on(t.companyId, t.inventoryNumber),
+    uniqueIndex('devices_tag_unique')
+      .on(t.companyId, sql`lower(${t.tag})`)
+      .where(sql`${t.tag} <> ''`),
     uniqueIndex('devices_serial_number_unique')
       .on(t.companyId, t.articleId, sql`lower(${t.serialNumber})`)
       .where(sql`${t.serialNumber} <> ''`),

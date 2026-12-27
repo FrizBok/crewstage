@@ -361,6 +361,7 @@ function matches(tx: TenantTransaction, word: string, paths: Map<string, string>
           and(
             eq(devices.articleId, articles.id),
             or(
+              ilike(devices.tag, pattern),
               ilike(devices.serialNumber, pattern),
               /^\d{1,9}$/.test(word) ? eq(devices.inventoryNumber, Number(word)) : undefined,
               inArray(devices.locationId, places),

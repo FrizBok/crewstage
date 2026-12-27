@@ -117,10 +117,13 @@ export function PriceFields({
 
 /** Stückzahl und Angaben zu neuen Einzelgeräten. */
 export function DeviceFields({
+  nextTag,
   showValue,
   today,
   state,
 }: {
+  /** Die ID, die das nächste Gerät bekäme, wenn sie schon feststeht. */
+  nextTag?: string | null;
   showValue: boolean;
   today: string;
   state: FormState;
@@ -128,9 +131,21 @@ export function DeviceFields({
   return (
     <>
       <TextAreaField
+        name="tags"
+        label="Geräte-IDs (freiwillig)"
+        hint={
+          nextTag
+            ? `Leer lassen, dann zählt CrewStage ab ${nextTag} weiter. Vorhandene IDs trägst du hier ein, eine pro Zeile.`
+            : 'Vorhandene IDs, eine pro Zeile. Haben Firma und Gewerk ein Kürzel, vergibt CrewStage sonst selbst welche.'
+        }
+        autoComplete="off"
+        spellCheck={false}
+        state={state}
+      />
+      <TextAreaField
         name="serialNumbers"
         label="Seriennummern (freiwillig)"
-        hint="Eine pro Zeile. Sind es mehr als die Anzahl, zählen die Zeilen."
+        hint="Eine pro Zeile, in derselben Reihenfolge wie die IDs. Sind es mehr als die Anzahl, zählen die Zeilen."
         autoComplete="off"
         spellCheck={false}
         state={state}

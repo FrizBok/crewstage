@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, devices, expect, type Page, test } from '@playwright/test';
 
@@ -169,6 +169,11 @@ test('ein Case wird gepackt und nimmt nichts doppelt', async () => {
 test('Etiketten haben die richtige Größe, und die Kamera liest sie', async ({ baseURL }) => {
   await chef.goto('/lager/etiketten');
   await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 4' })).toBeVisible();
+  await expect(chef.locator('canvas[data-ready]')).toHaveCount(4);
+  expect(await pdfPages()).toEqual(Array(4).fill([50, 30]));
+
+  await chef.getByLabel('Etiketten').selectOption('62 × 29 mm');
+  await expect(chef.locator('.app-label')).toHaveCount(4);
   expect(await pdfPages()).toEqual(Array(4).fill([62, 29]));
 
   await chef.getByLabel('Etiketten').selectOption('A4-Bogen, 24 Stück zu 70 × 37 mm');
@@ -213,7 +218,9 @@ async function filmLabel(text: string, baseURL: string) {
   await context.addCookies(await chef.context().cookies());
   const page = await context.newPage();
   await page.goto('/lager/etiketten');
-  const label = await page.locator('.app-label', { hasText: text }).screenshot();
+  const picture = page.getByRole('img', { name: text });
+  await expect(picture).toHaveAttribute('data-ready');
+  const label = await picture.screenshot();
   await page.setViewportSize({ width: 180, height: 320 });
   await page.setContent(
     `<body style="margin:0;background:#666">
@@ -336,4 +343,39 @@ test('am großen Bildschirm steht die Übersicht in zwei Spalten, und nichts rag
     }
   }
   await context.close();
+});
+
+test('Geräte bekommen IDs mit den Kürzeln der Firma, und Etiketten gibt es als Bild', async () => {
+  await chef.goto('/einstellungen/firma');
+  await chef.getByLabel('Telefon').fill('030 23125 000');
+  await chef.getByLabel('Kürzel für Geräte-IDs').fill('abc');
+  await chef.getByRole('button', { name: 'Speichern' }).click();
+  await expect(chef.getByText('Gespeichert', { exact: true })).toBeVisible();
+  await chef.goto('/lager/gewerke');
+  await chef.getByRole('link', { name: 'Licht' }).click();
+  // Auch die Übersicht hat dieses Feld, zum Anlegen.
+  await expect(chef.getByRole('heading', { name: 'Licht' })).toBeVisible();
+  await chef.getByLabel('Kürzel für Geräte-IDs').fill('LI');
+  await chef.getByRole('button', { name: 'Speichern' }).click();
+  await expect(chef.getByText('Gespeichert', { exact: true })).toBeVisible();
+
+  await chef.goto('/lager');
+  await chef.getByRole('link', { name: 'Robe Spiider' }).filter({ visible: true }).first().click();
+  await chef.getByRole('link', { name: 'Etiketten drucken' }).click();
+  await chef.getByRole('button', { name: 'IDs vergeben' }).click();
+  const label = chef.getByRole('img', { name: 'ABC-LI-0001' });
+  await expect(label).toHaveAttribute('data-ready');
+
+  await chef.goto('/lager');
+  await chef.getByLabel('Suche').fill('ABC-LI-0001');
+  await chef.getByRole('link', { name: 'Robe Spiider' }).filter({ visible: true }).first().click();
+  await chef.getByRole('link', { name: 'ABC-LI-0001' }).click();
+  await chef.getByRole('link', { name: 'Etikett drucken' }).click();
+  const download = chef.waitForEvent('download');
+  await chef.getByRole('button', { name: 'Als Bild' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('ABC-LI-0001 Robe Spiider.png');
+  // Breite und Höhe stehen im Kopf der PNG-Datei: 50 × 30 mm bei 203 Punkten je Zoll.
+  const png = await readFile(await file.path());
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([400, 240]);
 });

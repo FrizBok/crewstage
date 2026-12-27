@@ -1,13 +1,19 @@
 import { and, asc, eq, inArray, ne, type SQL } from 'drizzle-orm';
-import { articles, cases, devices } from '../../db/schema.ts';
+import { articles, cases, categories, devices } from '../../db/schema.ts';
+import { deviceNumber } from './tags.ts';
 import { type Actor, isId, type StockOptions, tenantOf } from './shared.ts';
 
 export interface Label {
   id: string;
   type: 'device' | 'case' | 'article';
   title: string;
-  /** Zweite Zeile, zum Beispiel „Nr. 12“. */
+  description: string;
+  /** Gewerk, beim Case „Case“. */
+  group: string;
+  /** Woran man das Stück erkennt: Geräte-ID oder „Nr. 12“, sonst „Case“ oder „Menge“. */
   detail: string;
+  /** Geräte-ID, falls das Gerät eine hat. */
+  tag: string;
   code: string;
 }
 
@@ -27,15 +33,24 @@ export function createLabelService({ withTenant }: StockOptions) {
             .select({
               id: devices.id,
               title: articles.name,
-              number: devices.inventoryNumber,
+              description: articles.description,
+              group: categories.name,
+              tag: devices.tag,
+              inventoryNumber: devices.inventoryNumber,
               code: devices.code,
             })
             .from(devices)
             .innerJoin(articles, eq(articles.id, devices.articleId))
+            .innerJoin(categories, eq(categories.id, articles.categoryId))
             .where(where)
             .orderBy(asc(devices.inventoryNumber))
             .limit(maxLabels)
-        ).map(({ number, ...row }) => ({ ...row, type: 'device', detail: `Nr. ${number}` }));
+        ).map(({ tag, inventoryNumber, ...row }) => ({
+          ...row,
+          tag,
+          type: 'device',
+          detail: deviceNumber({ tag, inventoryNumber }),
+        }));
       const caseLabels = async (where: SQL): Promise<Label[]> =>
         (
           await tx
@@ -44,7 +59,14 @@ export function createLabelService({ withTenant }: StockOptions) {
             .where(where)
             .orderBy(asc(cases.name))
             .limit(maxLabels)
-        ).map((row) => ({ ...row, type: 'case', detail: 'Case' }));
+        ).map((row) => ({
+          ...row,
+          type: 'case',
+          tag: '',
+          description: '',
+          group: 'Case',
+          detail: 'Case',
+        }));
 
       switch (selection?.type) {
         case 'device':
@@ -58,10 +80,17 @@ export function createLabelService({ withTenant }: StockOptions) {
         case 'article':
           return (
             await tx
-              .select({ id: articles.id, title: articles.name, code: articles.code })
+              .select({
+                id: articles.id,
+                title: articles.name,
+                description: articles.description,
+                group: categories.name,
+                code: articles.code,
+              })
               .from(articles)
+              .innerJoin(categories, eq(categories.id, articles.categoryId))
               .where(and(eq(articles.id, selection.id), eq(articles.kind, 'quantity')))
-          ).map((row) => ({ ...row, type: 'article', detail: 'Menge' }));
+          ).map((row) => ({ ...row, tag: '', type: 'article', detail: 'Menge' }));
         default:
           return [
             ...(await caseLabels(and(eq(cases.labelPrinted, false), cases.active)!)),
