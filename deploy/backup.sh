@@ -1,7 +1,8 @@
 #!/bin/sh
-# Sicherung von Datenbank und Dateien mit restic: verschlüsselt, platzsparend, außerhalb des Servers.
+# Sicherung von Datenbank und Dateien mit restic: verschlüsselt und platzsparend. Der Ort ist ein Ordner,
+# den ein NAS abholt, oder ein S3-kompatibler Speicher.
 #
-#   backup nightly   jede Nacht um 3 Uhr sichern (Normalbetrieb)
+#   backup nightly   jede Nacht um 3 Uhr sichern, und gleich, wenn die letzte zu alt ist (Normalbetrieb)
 #   backup now       sofort sichern und die Wiederherstellung proben
 #   backup restore   Datenbank und Dateien durch die letzte Sicherung ersetzen
 #   backup healthy   0, wenn die letzte Sicherung höchstens 26 Stunden alt ist
@@ -24,15 +25,37 @@ require_settings() {
   fi
 }
 
+# Ein Aufruf von Hand wartet, bis die nächtliche Sicherung fertig ist, und umgekehrt.
+one_at_a_time() {
+  exec 9>/state/lock
+  flock 9
+}
+
 save() {
+  # Eine leere Datenbank, etwa auf einem neuen Server, darf nie zur letzten Sicherung werden.
+  if [ "$(psql -d "$database" -Atc 'select count(*) from auth.accounts')" -eq 0 ]; then
+    log "Es gibt noch keinen Zugang, also nichts zu sichern."
+    exit 1
+  fi
   restic cat config >/dev/null 2>&1 || restic init
-  pg_dump --format=custom --file="$work/database.dump" "$database"
+  # Ohne eigene Kompression erkennt restic, was sich seit gestern nicht geändert hat, und packt selbst.
+  pg_dump --format=custom --compress=none --file="$work/database.dump" "$database"
   restic backup --quiet --host crewstage --tag crewstage "$work/database.dump" "$files"
   rehearse
   restic forget --quiet --host crewstage --group-by host --prune \
     --keep-daily 7 --keep-weekly 5 --keep-monthly 12
+  share
   date +%s >"$last_success"
   log "Gesichert, Wiederherstellung geprobt."
+}
+
+# Gehört der Ordner einer eigenen Gruppe, darf sie lesen, was darin liegt. So holt das NAS die Sicherungen ab.
+share() {
+  [ -d "$RESTIC_REPOSITORY" ] || return 0
+  group=$(stat -c %g "$RESTIC_REPOSITORY")
+  [ "$group" -ne 0 ] || return 0
+  chgrp -R "$group" "$RESTIC_REPOSITORY"
+  chmod -R g+rX "$RESTIC_REPOSITORY"
 }
 
 fetch_latest() {
@@ -51,13 +74,8 @@ rehearse() {
     while read -r file; do
       [ -f "$work/restored$files/$file" ] || echo "$file"
     done)
-  users=$(psql -d "$probe" -Atc 'select count(*) from users')
   dropdb --force "$probe"
   rm -rf "$work/restored"
-  if [ "$users" -eq 0 ]; then
-    log "In der Sicherung stehen keine Nutzer."
-    exit 1
-  fi
   # Zwischen Datenbank und Dateien vergeht ein Moment, in dem jemand eine Datei löschen kann.
   [ -z "$missing" ] || log "Hinweis, in der Sicherung fehlen Dateien: $missing"
 }
@@ -72,7 +90,17 @@ restore() {
   log "Wiederhergestellt. Jetzt docker compose up -d ausführen."
 }
 
+healthy() {
+  [ -f "$last_success" ] && [ $(($(date +%s) - $(cat "$last_success"))) -lt 93600 ]
+}
+
+# Eigener Prozess, damit ein Fehler in dieser Nacht die nächste Sicherung nicht verhindert.
+try_now() {
+  "$0" now || log "FEHLER: Die Sicherung ist fehlgeschlagen."
+}
+
 nightly() {
+  healthy || try_now
   while true; do
     # Sekunden bis zur nächsten vollen Stunde drei, Ortszeit.
     seconds_today=$(($(date +%-H) * 3600 + $(date +%-M) * 60 + $(date +%-S)))
@@ -81,8 +109,7 @@ nightly() {
     log "Nächste Sicherung in $((wait_seconds / 60)) Minuten."
     sleep "$wait_seconds" &
     wait $!
-    # Eigener Prozess, damit ein Fehler in dieser Nacht die nächste nicht verhindert.
-    "$0" now || log "FEHLER: Die Sicherung ist fehlgeschlagen."
+    try_now
   done
 }
 
@@ -94,14 +121,16 @@ case "${1:-}" in
     ;;
   now)
     require_settings
+    one_at_a_time
     save
     ;;
   restore)
     require_settings
+    one_at_a_time
     restore
     ;;
   healthy)
-    [ -f "$last_success" ] && [ $(($(date +%s) - $(cat "$last_success"))) -lt 93600 ]
+    healthy
     ;;
   *)
     echo "Aufruf: backup nightly | now | restore | healthy"

@@ -29,7 +29,8 @@ FROM restic/restic:0.20.0 AS restic
 FROM postgres:18-alpine AS backup
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY deploy/backup.sh /usr/local/bin/backup
-HEALTHCHECK --interval=10m --start-period=26h CMD ["backup", "healthy"]
+# Beim Start sichert der Dienst sofort, wenn es nötig ist. So lange wartet "docker compose up --wait".
+HEALTHCHECK --interval=1m --start-period=10m CMD ["backup", "healthy"]
 ENTRYPOINT ["backup"]
 CMD ["nightly"]
 

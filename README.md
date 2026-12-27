@@ -55,16 +55,40 @@ git pull
 docker compose up --build -d --wait
 ```
 
-Auf einem echten Server ist das noch nicht erprobt, und eine Überwachung fehlt noch. Bis dahin gehören keine echten Daten hinein.
+Eine Überwachung fehlt noch. Echte Daten erst eintragen, wenn die Sicherung läuft.
 
 ### Sicherung
 
-Mit `COMPOSE_PROFILES=backup` und den `BACKUP_`-Zeilen in der `.env` gehen Datenbank und Dateien jede Nacht verschlüsselt an einen S3-kompatiblen Speicher. Jede Sicherung wird zur Probe wiederhergestellt.
+Datenbank und Dateien werden jede Nacht um 3 Uhr verschlüsselt gesichert. Jede Sicherung wird zur Probe wiederhergestellt. Ein NAS holt sie ab, dafür muss im eigenen Netz kein Port offen sein. Auf dem Server als root:
+
+```sh
+scripts/nas-backup.sh                 # Sicherung einschalten, liegt in /var/backups/crewstage
+docker compose up --build -d --wait   # sichert gleich zum ersten Mal
+```
+
+`scripts/nas-pull.sh` kommt auf das NAS und läuft dort einmal am Tag, am besten um 5 Uhr:
+
+```sh
+sh nas-pull.sh crewstage.example.com
+```
+
+Beim ersten Aufruf zeigt es den Befehl, der das NAS auf dem Server zulässt. Das NAS darf dort nur diesen einen Ordner lesen. Auf dem NAS wird nie etwas überschrieben oder gelöscht, auch wenn auf dem Server Sicherungen verschwinden. Der Ordner dort wächst also mit der Zeit.
+
+Statt auf ein NAS kann die Sicherung an einen S3-kompatiblen Speicher gehen, siehe `.env.example`.
 
 ```sh
 docker compose run --rm backup now       # sofort sichern
 docker compose run --rm backup restore   # letzte Sicherung zurückholen, ersetzt alle Daten
 docker compose up -d                     # danach wieder starten
+```
+
+Ist der ganze Server verloren: CrewStage neu einrichten, aber noch nicht starten, in der `.env` die alten Werte für `BACKUP_PASSWORD` und `SECRET_KEY` eintragen, `scripts/nas-backup.sh` aufrufen, den Inhalt des Ordners `sicherung` vom NAS nach `/var/backups/crewstage` kopieren und dann statt des ersten Starts:
+
+```sh
+docker compose build
+docker compose run --rm migrate          # legt die Zugänge zur Datenbank an
+docker compose run --rm backup restore
+docker compose up -d --wait
 ```
 
 `BACKUP_PASSWORD` und `SECRET_KEY` außerhalb des Servers aufheben. Ohne das erste ist keine Sicherung lesbar, ohne das zweite müssen gespeicherte E-Mail-Passwörter neu eingetragen werden.

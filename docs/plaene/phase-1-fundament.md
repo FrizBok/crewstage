@@ -85,10 +85,11 @@
 
 ## Teil D: mit Zugang zum Server
 
-- [ ] Domain und HTTPS, Postfach, Sicherungsort, Updates mit einem Befehl und Weg zurück, Überwachung von außen, getrennte Testumgebung
+- [x] Nächtliche Sicherung in einen Ordner, den ein NAS nur lesend abholt
+- [ ] Domain und HTTPS, Postfach, Updates mit einem Befehl und Weg zurück, Überwachung von außen, getrennte Testumgebung
 - [ ] Datums- und Uhrzeitfelder auf einem echten iPhone und einem echten Android-Gerät ansehen
 - [ ] Jede Mail einmal an Outlook, Gmail und Apple Mail schicken, hell und dunkel
-- **Nötig:** Zugang zum Server, Domain, Postfach für den Versand, zweiter Ort für die Sicherung.
+- **Nötig:** Zugang zum Server, Domain, Postfach für den Versand.
 
 ## Worauf bei der Prüfung besonders zu achten ist
 
