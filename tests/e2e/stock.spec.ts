@@ -388,6 +388,37 @@ test('Geräte bekommen IDs mit den Kürzeln der Firma, und Etiketten gibt es als
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([400, 240]);
 });
 
+test('viele Kabel entstehen auf einmal, mit fortlaufenden IDs ab einer Startnummer', async () => {
+  await chef.goto('/lager/gewerke');
+  await chef.getByLabel('Name', { exact: true }).fill('Kabel');
+  await chef.getByLabel('Kürzel für Geräte-IDs').fill('K');
+  await chef.getByLabel('Stellen der laufenden Nummer').selectOption('5');
+  await chef.getByRole('button', { name: 'Gewerk anlegen' }).click();
+  await expect(chef.getByRole('link', { name: 'Kabel K' })).toBeVisible();
+
+  await chef.goto('/lager/neu');
+  await chef.getByLabel('Bezeichnung').fill('Schuko 10 m');
+  await chef.getByLabel('Gewerk').selectOption('Kabel');
+  await chef.getByLabel('Anzahl Geräte').fill('50');
+  await chef.getByLabel('Erste Geräte-ID').fill('ABC-K-00120');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('50 Geräte.')).toBeVisible();
+  await chef.getByRole('link', { name: 'Ansehen' }).click();
+  await expect(chef.getByRole('link', { name: 'ABC-K-00169' })).toBeVisible();
+
+  // Trifft die Reihe auf eine vergebene ID, bleiben die Eingaben stehen.
+  await chef.getByRole('link', { name: 'Geräte anlegen' }).click();
+  await expect(chef.getByText('Leer geht es mit ABC-K-00170 weiter.')).toBeVisible();
+  await chef.getByLabel('Anzahl Geräte').fill('3');
+  await chef.getByLabel('Erste Geräte-ID').fill('118');
+  await chef.getByRole('button', { name: 'Geräte anlegen' }).click();
+  await expect(chef.getByText('ABC-K-00120 gibt es schon.')).toBeVisible();
+  await expect(chef.getByLabel('Erste Geräte-ID')).toHaveValue('118');
+  await chef.getByLabel('Anzahl Geräte').fill('2');
+  await chef.getByRole('button', { name: 'Geräte anlegen' }).click();
+  await expect(chef.getByText('2 Geräte angelegt')).toBeVisible();
+});
+
 test('Etiketten lassen sich aus Bausteinen selbst gestalten', async () => {
   await chef.goto('/lager/etiketten');
   await chef.getByRole('link', { name: 'Vorlagen bearbeiten' }).click();

@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { TextField } from '../../../../components/fields.tsx';
+import { SelectField, TextField } from '../../../../components/fields.tsx';
 import { DoneMessage, FormError, SubmitButton } from '../../../../components/form.tsx';
 import type { FormState } from '../../../../server/form.ts';
 
@@ -12,7 +12,7 @@ export function CategoryForm({
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   submit: string;
-  category?: { name: string; shortCode: string };
+  category?: { name: string; shortCode: string; numberDigits: number };
 }) {
   const [state, formAction] = useActionState(action, {});
   return (
@@ -36,6 +36,17 @@ export function CategoryForm({
         maxLength={5}
         hint="Steht in der Mitte der ID, zum Beispiel ABC-RIG-0001."
         defaultValue={category?.shortCode}
+        state={state}
+      />
+      <SelectField
+        name="numberDigits"
+        label="Stellen der laufenden Nummer"
+        hint="Gilt für neue IDs. Schon vergebene bleiben, wie sie sind."
+        defaultValue={String(category?.numberDigits ?? 4)}
+        options={[3, 4, 5, 6].map((digits) => ({
+          value: String(digits),
+          label: `${digits} Stellen, also ${'1'.padStart(digits, '0')}`,
+        }))}
         state={state}
       />
       <div className="app-actions">

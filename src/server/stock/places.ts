@@ -3,6 +3,7 @@ import { explainViolations } from '../../db/errors.ts';
 import { articles, categories, locations } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError, requiredText } from '../input.ts';
+import { wholeNumber } from './amounts.ts';
 import { shortCodeOf } from './tags.ts';
 import { type Actor, byName, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 
@@ -121,7 +122,10 @@ export function createLocationService({ withTenant }: StockOptions) {
   return { list, create, update, remove };
 }
 
-type CategoryInput = Record<'name' | 'shortCode', unknown>;
+type CategoryInput = Record<'name' | 'shortCode', unknown> & {
+  /** Fehlt die Angabe, bleibt sie beim Ändern, wie sie ist. */
+  numberDigits?: unknown;
+};
 
 export function createCategoryService({ withTenant }: StockOptions) {
   const violations = {
@@ -131,6 +135,10 @@ export function createCategoryService({ withTenant }: StockOptions) {
   const checked = (input: CategoryInput) => ({
     name: requiredText('name', input.name, 'Trag den Namen des Gewerks ein.', 40),
     shortCode: shortCodeOf('shortCode', input.shortCode),
+    numberDigits:
+      input.numberDigits === undefined
+        ? undefined
+        : wholeNumber('numberDigits', input.numberDigits, { min: 3, max: 6 }),
   });
 
   const list = (actor: Actor) =>
@@ -140,6 +148,7 @@ export function createCategoryService({ withTenant }: StockOptions) {
           id: categories.id,
           name: categories.name,
           shortCode: categories.shortCode,
+          numberDigits: categories.numberDigits,
           articles: count(articles.id),
         })
         .from(categories)

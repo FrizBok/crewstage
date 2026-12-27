@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, ne, type SQL } from 'drizzle-orm';
 import { articles, cases, categories, devices } from '../../db/schema.ts';
 import { deviceNumber } from './tags.ts';
-import { type Actor, isId, type StockOptions, tenantOf } from './shared.ts';
+import { type Actor, ascByName, isId, type StockOptions, tenantOf } from './shared.ts';
 
 export interface Label {
   id: string;
@@ -59,7 +59,7 @@ export function createLabelService({ withTenant }: StockOptions) {
             .select({ id: cases.id, title: cases.name, code: cases.code })
             .from(cases)
             .where(where)
-            .orderBy(asc(cases.name))
+            .orderBy(ascByName(cases.name))
             .limit(maxLabels)
         ).map((row) => ({
           ...row,

@@ -133,14 +133,24 @@ export function DeviceFields({
 }) {
   return (
     <>
-      <TextAreaField
-        name="tags"
-        label="Geräte-IDs (freiwillig)"
+      <TextField
+        name="firstTag"
+        label="Erste Geräte-ID (freiwillig)"
+        placeholder={nextTag ?? 'ABC-K-00001'}
         hint={
           nextTag
-            ? `Leer lassen, dann zählt CrewStage ab ${nextTag} weiter. Vorhandene IDs trägst du hier ein, eine pro Zeile.`
-            : 'Vorhandene IDs, eine pro Zeile. Haben Firma und Gewerk ein Kürzel, vergibt CrewStage sonst selbst welche.'
+            ? `CrewStage zählt von hier an so weit, wie du Geräte anlegst. Die Nummer allein reicht auch. Leer geht es mit ${nextTag} weiter.`
+            : 'CrewStage zählt von hier an so weit, wie du Geräte anlegst. Leer geht es nach der höchsten ID im Gewerk weiter, wenn Firma und Gewerk ein Kürzel haben.'
         }
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        state={state}
+      />
+      <TextAreaField
+        name="tags"
+        label="Einzelne Geräte-IDs (freiwillig)"
+        hint="Nur wenn die vorhandenen IDs nicht fortlaufend sind, eine pro Zeile."
         autoComplete="off"
         spellCheck={false}
         state={state}
