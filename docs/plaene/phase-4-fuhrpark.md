@@ -47,19 +47,19 @@ Fahrzeuge auf einen Auftrag bucht, wer `orders:manage` hat. Techniker sehen am A
 
 ### A Datenbank und Fachlogik (`src/server/fleet`, `src/server/deadlines`)
 
-- [ ] Tabellen, Firmentrennung, Rechte; läuft auf einer Datenbank mit Daten aus Phase 3
-- [ ] `files.ts`: neben Bildern auch PDF
-- [ ] `vehicles.ts`, `entries.ts`, `deadlines.ts`, dazu `kinds.ts` mit Arten und üblichen Abständen
-- [ ] Fahrzeuge in `demand.ts`, `bookings.ts` und `orders.ts`; Rückfrage beim Laden in `loading.ts`
+- [x] Tabellen, Firmentrennung, Rechte; läuft auf einer Datenbank mit Daten aus Phase 3
+- [x] `files.ts`: neben Bildern auch PDF
+- [x] `vehicles.ts`, `entries.ts`, `deadlines.ts`, dazu `kinds.ts` mit Arten und üblichen Abständen
+- [x] Fahrzeuge in `demand.ts`, `bookings.ts` und `orders.ts`; Rückfrage beim Laden in `loading.ts`
 - **Prüfung:** jede Regel oben hat einen Test gegen echtes PostgreSQL, dazu Firmentrennung und Rollen
 
 ### B Oberfläche
 
-- [ ] Fuhrpark: Liste, Fahrzeug mit Fristen, Einsätzen, Kosten und Papieren
-- [ ] Fristen: gemeinsame Liste, anlegen, erledigen, auch für viele Geräte auf einmal; Abschnitt am Gerät und am Material
-- [ ] Auftrag: Fahrzeuge buchen, Fahrer eintragen; Fahrzeuge auf der Packliste
-- [ ] „Heute“ zeigt, was fällig ist
-- [ ] Menü: am Handy bleiben Heute, Aufträge, Lager und Scannen in der Leiste, der Rest liegt unter „Mehr“
+- [x] Fuhrpark: Liste, Fahrzeug mit Fristen, Einsätzen, Kosten und Papieren
+- [x] Fristen: gemeinsame Liste, anlegen, erledigen, auch für viele Geräte auf einmal; Abschnitt am Gerät und am Material
+- [x] Auftrag: Fahrzeuge buchen, Fahrer eintragen; Fahrzeuge auf der Packliste
+- [x] „Heute“ zeigt, was fällig ist
+- [x] Menü: am Handy bleiben Heute, Aufträge, Lager und Scannen in der Leiste, der Rest liegt unter „Mehr“
 
 ## Worauf bei der Prüfung besonders zu achten ist
 

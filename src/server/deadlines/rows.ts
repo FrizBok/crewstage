@@ -124,8 +124,8 @@ export interface Expiring {
 }
 
 /**
- * Was an Fahrzeugen, Geräten oder Mengen vor einem Tag abläuft, der Tag selbst gilt noch. Mit onlyInspections nur das, womit etwas nicht
- * mehr benutzt werden soll.
+ * Was an Fahrzeugen, Geräten oder Mengen vor einem Tag abläuft, der Tag selbst gilt noch. Mit
+ * onlyInspections nur das, womit etwas nicht mehr benutzt werden soll.
  */
 export async function expiringBefore(
   tx: TenantTransaction,

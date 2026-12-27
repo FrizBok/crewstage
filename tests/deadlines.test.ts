@@ -122,6 +122,10 @@ describe('Fristen anlegen', () => {
     await expect(add(article, 'electrical', '2027-06-01')).rejects.toMatchObject({
       field: 'kind',
     });
+    expect(await stock.deadlines.subject(chef, article)).toMatchObject({
+      name: 'Robe Spiider',
+      devices: 2,
+    });
     await stock.devices.add(chef, id, { count: '4' });
     expect(await stock.deadlines.coverage(chef, id)).toMatchObject([
       { label: 'Elektrische Prüfung', dueOn: '2027-05-01', count: 2, missing: 4 },

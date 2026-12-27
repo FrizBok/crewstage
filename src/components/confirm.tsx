@@ -9,12 +9,15 @@ type Action = (state: FormState, data: FormData) => Promise<FormState>;
 /** Knopf, der etwas Folgenreiches erst nach einer Rückfrage tut. */
 export function ConfirmButton({
   label,
+  icon,
   question,
   confirm,
   action,
   children,
 }: {
   label: string;
+  /** Am Handy steht dann nur das Symbol da, für Knöpfe in engen Zeilen. */
+  icon?: ReactNode;
   question: string;
   /** Wiederholt das Verb der Frage. */
   confirm: string;
@@ -31,7 +34,8 @@ export function ConfirmButton({
         className="cs-button cs-button--quiet"
         onClick={() => dialog.current?.showModal()}
       >
-        {label}
+        {icon}
+        {icon ? <span className="app-wide-text">{label}</span> : label}
       </button>
       <dialog ref={dialog} className="cs-dialog" aria-label={question}>
         <h2 className="cs-title-2">{question}</h2>

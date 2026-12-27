@@ -47,6 +47,16 @@ export default async function PackListPage({ params }: { params: Promise<{ id: s
               .map((text) => `, ${text}`)}
           </span>
         </p>
+        {order.vehicles.map((one) => (
+          <p key={one.id}>
+            <span className="cs-strong">{one.name}</span>
+            <span className="cs-muted">
+              {[one.licensePlate, one.driver && `Fahrer: ${one.driver.name}`]
+                .filter(Boolean)
+                .map((text) => `, ${text}`)}
+            </span>
+          </p>
+        ))}
       </div>
       {mayLoad && status === 'tentative' && (
         <div className="cs-notice app-noprint">
@@ -56,7 +66,7 @@ export default async function PackListPage({ params }: { params: Promise<{ id: s
         </div>
       )}
       {lines.length === 0 ? (
-        <p className="cs-muted">Noch ist nichts gebucht.</p>
+        <p className="cs-muted">Noch ist kein Material gebucht.</p>
       ) : (
         <div className={canLoad ? 'app-split app-split--lead' : 'app-split__column'}>
           {canLoad && (

@@ -1,4 +1,4 @@
-import { PackageCheck, Pencil, Plus, TriangleAlert, Undo2 } from 'lucide-react';
+import { PackageCheck, Pencil, Plus, TriangleAlert, Truck, Undo2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -14,6 +14,7 @@ import { BackLink, Facts, History } from '../../lager/_teile/details.tsx';
 import { LineTable } from '../_teile/line-table.tsx';
 import { ShortageNotice } from '../_teile/shortage-notice.tsx';
 import { PhaseStatus } from '../_teile/status.tsx';
+import { VehicleList } from '../_teile/vehicle-list.tsx';
 import { removeOrder, setOrderStatus } from '../actions.ts';
 import { ConfirmOrder } from './confirm-order.tsx';
 
@@ -29,7 +30,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const day = today();
   const canManage = can(user.roles, 'orders:manage');
   const canLoad = can(user.roles, 'orders:load');
-  const { status, progress, customer, days, lines, shortages } = order;
+  const { status, progress, customer, days, lines, vehicles, shortages } = order;
   const phase = phaseOf(order, day);
   const isEvent = order.kind === 'event';
   // Gescannt wird erst zurück, wenn alles draußen ist oder der letzte Tag da ist.
@@ -57,7 +58,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 Bearbeiten
               </Link>
             )}
-            {isEditable && status === 'tentative' && lines.length > 0 && (
+            {isEditable && status === 'tentative' && lines.length + vehicles.length > 0 && (
               <ConfirmOrder id={id} isShort={shortages.length > 0} />
             )}
             {status === 'confirmed' &&
@@ -121,6 +122,32 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </div>
             )}
           </section>
+          {(isEditable || vehicles.length > 0) && (
+            <section className="app-section">
+              <div className="cs-bar app-full">
+                <h2 className="cs-title-2">Fahrzeuge</h2>
+                {isEditable && (
+                  <Link
+                    className="cs-button cs-button--secondary"
+                    href={`/auftraege/${id}/fahrzeuge`}
+                  >
+                    <Truck className="cs-icon" aria-hidden />
+                    {vehicles.length > 0 ? 'Fahrzeuge ändern' : 'Fahrzeug buchen'}
+                  </Link>
+                )}
+              </div>
+              {vehicles.length > 0 ? (
+                <VehicleList
+                  vehicles={vehicles}
+                  shortages={shortages}
+                  today={day}
+                  canOpen={can(user.roles, 'fleet:read')}
+                />
+              ) : (
+                <p className="cs-muted">Noch keins gebucht.</p>
+              )}
+            </section>
+          )}
         </div>
         <div className="app-split__column">
           <section className="app-section">
@@ -181,8 +208,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     confirm="Absagen"
                     action={setOrderStatus.bind(null, id, 'cancelled')}
                   >
-                    Das Material wird sofort wieder frei. Du findest den Auftrag unter „Abgesagt“
-                    und kannst ihn wieder aufnehmen.
+                    Material und Fahrzeuge werden sofort wieder frei. Du findest den Auftrag unter
+                    „Abgesagt“ und kannst ihn wieder aufnehmen.
                   </ConfirmButton>
                 )}
                 {!order.hasLoaded && (

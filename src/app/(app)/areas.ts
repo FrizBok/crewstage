@@ -10,10 +10,17 @@ export function areasFor({ user, operator }: Session) {
   const main: Area[] = ['today'];
   if (can(user.roles, 'orders:read')) main.push('orders');
   if (can(user.roles, 'stock:read')) main.push('stock');
+  const further: Area[] = [];
+  if (can(user.roles, 'fleet:read')) further.push('fleet');
+  if (can(user.roles, 'deadlines:read')) further.push('deadlines');
   const personal: Area[] = ['profile'];
   if (can(user.roles, 'users:read')) personal.unshift('settings');
   if (operator) personal.unshift('operator');
   // Am PC steht „Scannen“ im Lager selbst, dort hat kaum jemand eine Kamera zur Hand.
-  const onPhone: Area[] = can(user.roles, 'stock:read') ? [...main, 'scan'] : main;
-  return { main, personal, tabs: tabsFor(onPhone, personal) };
+  const scan: Area[] = can(user.roles, 'stock:read') ? ['scan'] : [];
+  return {
+    main: [...main, ...further],
+    personal,
+    ...tabsFor([...main, ...scan, ...further, ...personal]),
+  };
 }

@@ -2,7 +2,6 @@
 
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { Upload } from '../../../server/files.ts';
 import { type FormState, handleForm } from '../../../server/form.ts';
 import { InputError } from '../../../server/input.ts';
 import type { Permission } from '../../../server/permissions.ts';
@@ -16,6 +15,7 @@ import {
 } from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
+import { uploadFrom } from '../../../server/upload.ts';
 
 /*
  * Aktionen im Lager. Jede prüft zuerst das Recht; was Preise angeht, prüfen die Dienste noch einmal
@@ -38,11 +38,7 @@ async function run<T extends FormState>(
   });
 }
 
-async function photoFrom(data: FormData): Promise<Upload | null> {
-  const file = data.get('photo');
-  if (!(file instanceof File) || file.size === 0) return null;
-  return { name: file.name, content: new Uint8Array(await file.arrayBuffer()) };
-}
+const photoFrom = (data: FormData) => uploadFrom(data, 'photo');
 
 /* Material */
 

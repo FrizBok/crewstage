@@ -206,8 +206,9 @@ export function createDeadlineService({
         .select({
           name: articles.name,
           kind: articles.kind,
-          devices: sql<number>`(select count(*)::int from ${devices}
-            where ${devices.articleId} = ${articles.id} and ${devices.condition} <> 'retired')`,
+          // Ausgeschrieben, weil Drizzle hier die Tabelle vor der Spalte weglässt.
+          devices: sql<number>`(select count(*)::int from devices d
+            where d.article_id = articles.id and d.condition <> 'retired')`,
         })
         .from(articles)
         .where(

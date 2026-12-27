@@ -3,6 +3,7 @@
 import {
   ArrowLeftRight,
   Building2,
+  CalendarClock,
   CalendarDays,
   ChevronRight,
   CircleUserRound,
@@ -12,6 +13,7 @@ import {
   Package,
   ScanLine,
   Settings,
+  Truck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -20,6 +22,8 @@ const areas = {
   today: { href: '/', label: 'Heute', Icon: CalendarDays },
   orders: { href: '/auftraege', label: 'Aufträge', Icon: ClipboardList },
   stock: { href: '/lager', label: 'Lager', Icon: Package },
+  fleet: { href: '/fuhrpark', label: 'Fuhrpark', Icon: Truck },
+  deadlines: { href: '/fristen', label: 'Fristen', Icon: CalendarClock },
   scan: { href: '/scannen', label: 'Scannen', Icon: ScanLine },
   /** Am Handy, wenn nicht alles in die Leiste passt. */
   more: { href: '/mehr', label: 'Mehr', Icon: Ellipsis },
@@ -46,11 +50,15 @@ export function Navigation({
   className: 'cs-nav' | 'cs-tabbar';
 }) {
   const path = usePathname();
+  const isIn = (item: Area) =>
+    areas[item].href === '/' ? path === '/' : path.startsWith(areas[item].href);
+  // Was in der Leiste fehlt, liegt unter „Mehr“.
+  const isElsewhere = !items.some(isIn);
   return (
     <nav className={className} aria-label={label}>
       {items.map((item) => {
         const { href, label: text, Icon } = areas[item];
-        const isCurrent = href === '/' ? path === '/' : path.startsWith(href);
+        const isCurrent = isIn(item) || (item === 'more' && isElsewhere);
         return (
           <Link key={href} href={href} aria-current={isCurrent ? 'page' : undefined}>
             <Icon className="cs-icon" aria-hidden />

@@ -10,6 +10,7 @@ import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
 import { rentalPriceCents } from '../../../../../server/stock/pricing.ts';
 import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { today } from '../../../../../server/today.ts';
+import { CoverageSection, DeadlineSection } from '../../../fristen/_teile/deadline-section.tsx';
 import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, History } from '../../_teile/details.tsx';
 import { dayCount, FreeStrip } from '../../_teile/free.tsx';
@@ -120,6 +121,13 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
             <FreeStrip from={day} {...free.get(id)!} />
             <Bookings bookings={orderList} today={day} />
           </section>
+
+          {article.active &&
+            (isQuantity ? (
+              <DeadlineSection user={user} target={{ type: 'article', id }} today={day} />
+            ) : (
+              article.stock > 0 && <CoverageSection user={user} articleId={id} today={day} />
+            ))}
 
           {isQuantity ? (
             <>

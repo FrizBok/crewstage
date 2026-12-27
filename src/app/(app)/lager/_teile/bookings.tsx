@@ -5,7 +5,16 @@ import type { ItemBooking } from '../../../../server/orders/bookings.ts';
 import { PhaseStatus } from '../../auftraege/_teile/status.tsx';
 
 /** Aufträge, die etwas ab heute brauchen. */
-export function Bookings({ bookings, today }: { bookings: ItemBooking[]; today: string }) {
+export function Bookings({
+  bookings,
+  today,
+  showAmount = true,
+}: {
+  bookings: ItemBooking[];
+  today: string;
+  /** Ein Fahrzeug gibt es nur einmal, da sagt die Stückzahl nichts. */
+  showAmount?: boolean;
+}) {
   if (bookings.length === 0) {
     return <p className="cs-muted">Für keinen Auftrag gebucht.</p>;
   }
@@ -21,7 +30,9 @@ export function Bookings({ bookings, today }: { bookings: ItemBooking[]; today: 
               </div>
               <PhaseStatus phase={one.isOverdue ? 'overdue' : one.status} />
             </div>
-            <span className="cs-row__value">{one.amount.toLocaleString('de-DE')} Stück</span>
+            {showAmount && (
+              <span className="cs-row__value">{one.amount.toLocaleString('de-DE')} Stück</span>
+            )}
             <ChevronRight className="cs-icon" aria-hidden />
           </Link>
         </li>
