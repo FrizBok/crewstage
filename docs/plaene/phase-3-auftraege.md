@@ -25,9 +25,10 @@ Verfügbarkeit wird nie gespeichert, sondern aus Bestand, Buchungen und Ausgaben
 4. **Überziehen** ist erlaubt (Fabijans Vorgabe). Wer mehr bucht, als frei ist, bekommt eine Meldung mit Tag und Fehlmenge und bucht mit einem zweiten Klick trotzdem. Danach steht der Hinweis an beiden Aufträgen und unter „Engpässe“, solange er stimmt.
 5. **Ein Case** wird als Ganzes gebucht. Es zählt selbst als ein Stück und nimmt seinen einsatzbereiten Inhalt mit. Sein Mietpreis ist die Summe des Inhalts.
 6. **Welches Gerät mitgeht,** entscheidet erst der Scan beim Laden. Geladen wird nur, was fest gebucht ist. Etwas, das nicht auf der Liste steht, geht nach einer Rückfrage mit.
+   Bei Kabeln und Ähnlichem ist egal, welches mitgeht: Mit „Beim Verleih nur zählen“ am Material (`articles.counted_only`) zählt beim Laden und bei der Rücknahme nur die Stückzahl. Die Geräte behalten ihre Nummern für Prüfungen und Werkstatt, defekte zählen nicht als frei. Steckt ein solches Gerät in einem Case, geht es weiter einzeln mit dem Case mit. Vor dem Laden nennt CrewStage die Nummern, deren Prüfung bis zur Rückkehr abläuft.
 7. **Ein Gerät ist höchstens auf einem Auftrag unterwegs.** Das sichert die Datenbank, auch wenn zwei Leute gleichzeitig scannen.
 8. **Zurück ist frei.** Was zurückgescannt ist, zählt sofort wieder als frei. Was nach dem Rückgabetag noch fehlt, ist an keinem Tag frei, bis es zurück oder als verloren ausgebucht ist.
-9. **Verloren** mustert ein Gerät aus und zieht eine Menge vom Bestand ab.
+9. **Verloren** mustert ein Gerät aus und zieht eine Menge vom Bestand ab. Bei nur gezählten Geräten steht noch nicht fest, welche Nummer fehlt. Sie gelten als vermisst (`articles.missing`) und nicht als frei, bis jemand eins davon ausmustert oder es wieder auftaucht.
 10. **Nicht jeder scannt.** Ohne einen Scan gilt der Auftrag nach dem Rückgabetag einfach als vorbei.
 11. **Löschen** geht nur, solange nichts geladen wurde. Danach wird abgesagt. Ein Case, das in Aufträgen steht, wird aufgelöst statt gelöscht.
 

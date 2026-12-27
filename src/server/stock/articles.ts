@@ -39,7 +39,9 @@ export interface ArticleFilter {
 }
 
 type ArticleInput = LocationInput &
-  Partial<Record<'name' | 'description' | 'note' | 'categoryId' | 'minStock', unknown>>;
+  Partial<
+    Record<'name' | 'description' | 'note' | 'categoryId' | 'minStock' | 'countedOnly', unknown>
+  >;
 type PriceInput = Partial<Record<'dailyPrice' | 'pricing', unknown>>;
 export type NewArticleInput = ArticleInput &
   PriceInput &
@@ -248,6 +250,14 @@ export function createArticleService({
     return quantity;
   }
 
+  /** Eins der vermissten Geräte ist wieder da. */
+  async function found(actor: Actor, id: string): Promise<void> {
+    await withLocked(actor, id, async (_, { missing }) => {
+      if (missing === 0) throw gone();
+      return { missing: missing - 1 };
+    });
+  }
+
   async function setActive(actor: Actor, id: string, active: boolean): Promise<void> {
     await withLocked(actor, id, async () => ({ active }));
   }
@@ -309,6 +319,7 @@ export function createArticleService({
     update,
     setPrice,
     changeStock,
+    found,
     setActive,
     setPhoto,
     remove,
@@ -348,6 +359,7 @@ function checkArticle(input: ArticleInput, kind: ArticleKind) {
       kind === 'quantity' && input.minStock
         ? wholeNumber('minStock', input.minStock, { min: 1 })
         : null,
+    countedOnly: kind === 'device' && input.countedOnly === '1',
   };
 }
 

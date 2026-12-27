@@ -511,6 +511,147 @@ describe('Laden', () => {
   });
 });
 
+describe('Geräte, die beim Verleih nur gezählt werden', () => {
+  async function cables() {
+    const base = await company();
+    const { chef, devicesOf, plan, book, confirm } = base;
+    const hdmi = await devicesOf('HDMI 5 m', {
+      count: '10',
+      firstTag: 'ABC-K-0001',
+      countedOnly: '1',
+    });
+    const order = await plan('Gala', '2027-01-04', '2027-01-06');
+    await book(order, hdmi, 5);
+    await confirm(order);
+    const put = (amount: string, isConfirmed = false) =>
+      stock.loading.loadQuantity(chef, order, hdmi, { amount, isConfirmed });
+    const back = (amount: string) => stock.loading.takeBackQuantity(chef, order, hdmi, amount);
+    return { ...base, hdmi, order, put, back };
+  }
+
+  it('gehen nach Stückzahl raus und kommen so zurück', async () => {
+    const { order, hdmi, put, back, line, free } = await cables();
+    expect(await put('4')).toEqual({ done: '4 Stück HDMI 5 m geladen' });
+    expect((await put('2')).question).toContain('wären es 6');
+    await put('1');
+    expect(await line<ArticleLine>(order, hdmi)).toMatchObject({
+      countedOnly: true,
+      booked: 5,
+      loaded: 5,
+      pieces: [{ deviceId: null, quantity: 5 }],
+    });
+    expect(await free(hdmi)).toEqual([5]);
+    expect((await back('3')).done).toBe('3 Stück HDMI 5 m zurück');
+    expect(await free(hdmi)).toEqual([8]);
+    await expect(back('3')).rejects.toThrow('nur 2');
+  });
+
+  it('fragen auch bei getippter Nummer nur nach der Stückzahl', async () => {
+    const { chef, order, hdmi, put, devicesIn } = await cables();
+    const type = (text: string) => stock.loading.load(chef, order, text);
+    const amount = { articleId: hdmi, name: 'HDMI 5 m', suggested: 5 };
+    expect(await type('ABC-K-0003')).toEqual({ amount });
+    const { code } = (await stock.articles.get(chef, hdmi))!;
+    expect(await type(code)).toEqual({ amount });
+    await stock.repairs.report(
+      chef,
+      { type: 'device', id: (await devicesIn(hdmi))[3]!.id },
+      broken,
+    );
+    await expect(type('ABC-K-0004')).rejects.toThrow('defekt');
+    await put('5');
+    expect(await stock.loading.takeBack(chef, order, 'ABC-K-0003')).toEqual({ amount });
+  });
+
+  it('zählen defekte Stücke nicht als frei', async () => {
+    const { chef, hdmi, order, put, free, devicesIn } = await cables();
+    await put('5');
+    await stock.loading.takeBackQuantity(chef, order, hdmi, '5');
+    const [first] = await devicesIn(hdmi);
+    await stock.repairs.report(chef, { type: 'device', id: first!.id }, broken);
+    expect(await free(hdmi, '2027-01-07')).toEqual([9]);
+  });
+
+  it('merken sich Verlorenes, bis die Nummer feststeht oder es wieder da ist', async () => {
+    const { chef, hdmi, order, put, back, free, line, devicesIn } = await cables();
+    await put('5');
+    await back('2');
+    const [piece] = (await line<ArticleLine>(order, hdmi)).pieces;
+    await stock.loading.settlePiece(chef, order, piece!.id, 'lost');
+    expect((await stock.orders.get(chef, order))!.progress.open).toBe(0);
+    expect(await stock.articles.get(chef, hdmi)).toMatchObject({ stock: 10, missing: 3 });
+    expect(await free(hdmi)).toEqual([7]);
+
+    await stock.articles.found(chef, hdmi);
+    expect(await free(hdmi)).toEqual([8]);
+
+    // Wer ein einsatzbereites Kabel ausmustert, hat herausgefunden, welches fehlt.
+    const [first, second] = await devicesIn(hdmi);
+    await stock.devices.retire(chef, first!.id);
+    expect(await stock.articles.get(chef, hdmi)).toMatchObject({ stock: 9, missing: 1 });
+    expect(await free(hdmi)).toEqual([8]);
+
+    // Ein defektes liegt vor einem, das ist nicht das vermisste.
+    await stock.repairs.report(chef, { type: 'device', id: second!.id }, broken);
+    await stock.devices.retire(chef, second!.id);
+    expect(await stock.articles.get(chef, hdmi)).toMatchObject({ stock: 8, missing: 1 });
+    expect(await free(hdmi)).toEqual([7]);
+
+    await stock.articles.found(chef, hdmi);
+    await expect(stock.articles.found(chef, hdmi)).rejects.toThrow();
+    expect(await free(hdmi)).toEqual([8]);
+  });
+
+  it('nennen vor dem Laden die Nummern, deren Prüfung abläuft', async () => {
+    const { chef, hdmi, put, devicesIn } = await cables();
+    const devices = await devicesIn(hdmi);
+    const check = (id: string, dueOn: string) =>
+      stock.deadlines.create(
+        chef,
+        { type: 'device', id },
+        { kind: 'electrical', dueOn, interval: '12', remindDays: '30' },
+      );
+    await check(devices[1]!.id, '2027-01-03');
+    await check(devices[2]!.id, '2027-01-05');
+    await check(devices[3]!.id, '2027-01-06');
+    const { question } = await put('5');
+    expect(question).toBe(
+      'HDMI 5 m: Bei 2 Stück ist die Prüfung fällig oder läuft vor der Rückkehr ab. Lass diese hier: ABC-K-0002, ABC-K-0003.',
+    );
+    expect((await put('5', true)).done).toBeTruthy();
+  });
+
+  it('lassen sich umstellen, während etwas unterwegs ist', async () => {
+    const { chef, categoryId, devicesOf, plan, book, confirm, line, free } = await company();
+    const id = await devicesOf('XLR 10 m', { count: '4' });
+    const order = await plan('Gala', '2027-01-04', '2027-01-06');
+    await book(order, id, 3);
+    await confirm(order);
+    await stock.loading.load(chef, order, '1');
+    const count = (countedOnly?: string) =>
+      stock.articles.update(chef, id, { name: 'XLR 10 m', categoryId, countedOnly });
+
+    await count('1');
+    await stock.loading.loadQuantity(chef, order, id, { amount: '2' });
+    expect(await line<ArticleLine>(order, id)).toMatchObject({ loaded: 3 });
+    expect(await free(id)).toEqual([1]);
+    // Das vorher gescannte Gerät kommt unter seiner Nummer zurück, die anderen nach Anzahl.
+    expect((await stock.loading.takeBack(chef, order, '1')).done).toContain('Nr. 1 zurück');
+    expect((await stock.loading.takeBack(chef, order, '2')).amount).toMatchObject({ suggested: 2 });
+
+    await count();
+    await stock.loading.takeBackQuantity(chef, order, id, '2');
+    expect(await line(order, id)).toMatchObject({ loaded: 3, returned: 3, countedOnly: false });
+    expect(await free(id)).toEqual([4]);
+  });
+
+  it('gibt es nur bei Einzelgeräten', async () => {
+    const { chef, quantityOf } = await company();
+    const id = await quantityOf('Schäkel', 5, { countedOnly: '1' });
+    expect((await stock.articles.get(chef, id))!.countedOnly).toBe(false);
+  });
+});
+
 describe('Cases in Aufträgen', () => {
   it('werden aufgelöst statt gelöscht, und der Name wird wieder frei', async () => {
     const { chef, plan, book, line } = await company();

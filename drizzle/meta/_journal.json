@@ -141,6 +141,13 @@
       "when": 1798405454818,
       "tag": "0019_personnel_access",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798407363775,
+      "tag": "0020_counted_devices",
+      "breakpoints": true
     }
   ]
 }

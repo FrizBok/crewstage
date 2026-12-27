@@ -1,4 +1,4 @@
-import { and, asc, eq, max, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, max, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { explainViolations } from '../../db/errors.ts';
 import { articles, cases, type deviceCondition, devices } from '../../db/schema.ts';
@@ -131,7 +131,12 @@ export function createDeviceService({
       const [row] = await tx
         .select({
           device: devices,
-          article: { id: articles.id, name: articles.name, locationId: articles.locationId },
+          article: {
+            id: articles.id,
+            name: articles.name,
+            locationId: articles.locationId,
+            missing: articles.missing,
+          },
           case: { id: cases.id, name: cases.name, locationId: cases.locationId },
         })
         .from(devices)
@@ -145,7 +150,7 @@ export function createDeviceService({
       return {
         ...device,
         purchaseValueCents: can(actor.roles, 'purchase:manage') ? device.purchaseValueCents : null,
-        article: { id: row.article.id, name: row.article.name },
+        article: { id: row.article.id, name: row.article.name, missing: row.article.missing },
         case: row.case && { id: row.case.id, name: row.case.name },
         /** Wo das Gerät wirklich liegt, auch wenn das am Case oder am Material steht. */
         place: (place && paths.get(place)) ?? null,
@@ -188,14 +193,24 @@ export function createDeviceService({
     );
   }
 
-  /** Es verlässt sein Case, und seine offenen Werkstattaufträge sind damit abgeschlossen. */
+  /**
+   * Es verlässt sein Case, und seine offenen Werkstattaufträge sind damit abgeschlossen. Wird von dem
+   * Material eins vermisst, ist es dieses: Ein defektes läge ja vor einem.
+   */
   async function retire(actor: Actor, id: string): Promise<void> {
-    await change(
-      actor,
-      id,
-      async () => ({ condition: 'retired', caseId: null }),
-      (tx) => closeForGood(tx, 'device', id, today()),
-    );
+    if (!isId(id)) throw gone();
+    await withTenant(tenantOf(actor), async (tx) => {
+      const here = eq(devices.id, id);
+      const [device] = await tx.select().from(devices).where(here).for('update');
+      if (!device) throw gone();
+      await tx.update(devices).set({ condition: 'retired', caseId: null }).where(here);
+      await closeForGood(tx, 'device', id, today());
+      if (device.condition !== 'ok') return;
+      await tx
+        .update(articles)
+        .set({ missing: sql`${articles.missing} - 1` })
+        .where(and(eq(articles.id, device.articleId), gt(articles.missing, 0)));
+    });
   }
 
   /** Nimmt ein ausgemustertes Gerät wieder auf. Defektes gibt nur die Werkstatt frei. */
@@ -213,7 +228,6 @@ export function createDeviceService({
     actor: Actor,
     id: string,
     valuesFor: (tx: TenantTransaction) => Promise<PgUpdateSetSource<typeof devices>>,
-    andThen?: (tx: TenantTransaction) => Promise<void>,
   ): Promise<void> {
     await withTenant(tenantOf(actor), async (tx) => {
       const { rowCount } = await tx
@@ -221,7 +235,6 @@ export function createDeviceService({
         .set(await valuesFor(tx))
         .where(eq(devices.id, id));
       if (!rowCount) throw gone();
-      await andThen?.(tx);
     });
   }
 

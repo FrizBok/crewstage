@@ -77,6 +77,8 @@ const columns: Record<string, string> = {
   case_id: 'Case',
   quantity: 'Stückzahl',
   min_stock: 'Mindestbestand',
+  counted_only: 'Beim Verleih nur zählen',
+  missing: 'Vermisst',
   daily_price_cents: 'Miete pro Tag',
   pricing: 'Mehrere Tage',
   photo_file_id: 'Foto',
@@ -341,6 +343,7 @@ function show(table: string, column: string, value: unknown): string {
     return value.map((one) => Number(one).toLocaleString('de-DE')).join(' · ');
   if (/^(width|height|margin)$/.test(column)) return `${Number(value).toLocaleString('de-DE')} mm`;
   if (column === 'dpi') return `${value} dpi`;
+  if (column === 'counted_only') return value ? 'ja' : 'nein';
   if (column === 'extra_day_factor') return Number(value).toLocaleString('de-DE');
   if (column === 'active' && table === 'cases') return value ? 'im Lager' : 'aufgelöst';
   if (column === 'active' && table !== 'users') return value ? 'im Bestand' : 'ausgelistet';

@@ -58,6 +58,7 @@ export async function createArticle(_: CreateState, data: FormData): Promise<Cre
         categoryId: created.categoryId,
         locationId: created.locationId ?? '',
         pricing: created.pricing,
+        ...(created.countedOnly && { countedOnly: '1' }),
       },
     };
   });
@@ -116,6 +117,13 @@ export async function setArticleActive(
 ): Promise<FormState> {
   return run('stock:manage', data, async (user) => {
     await articles.setActive(user, id, active);
+    return {};
+  });
+}
+
+export async function foundMissing(id: string, _: FormState, data: FormData): Promise<FormState> {
+  return run('stock:manage', data, async (user) => {
+    await articles.found(user, id);
     return {};
   });
 }

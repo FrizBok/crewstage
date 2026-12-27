@@ -1,6 +1,6 @@
 import type { Target } from '../../../../server/deadlines/deadlines.ts';
 import type { DeadlineTarget } from '../../../../server/deadlines/kinds.ts';
-import type { DeadlineGroup } from '../../../../server/deadlines/rows.ts';
+import type { DeadlineGroup, DeadlineRow } from '../../../../server/deadlines/rows.ts';
 import { can } from '../../../../server/permissions.ts';
 import type { Actor } from '../../../../server/stock/shared.ts';
 
@@ -22,6 +22,19 @@ export const groupHref = ({ items, type, targetId, articleId }: DeadlineGroup) =
   items.length > 1
     ? targetHref({ type: 'article', id: articleId! })
     : targetHref({ type, id: targetId });
+
+/** Von wo aus jemand etwas abhakt: aus der Fristenliste, vom Material oder vom Teil selbst. */
+export type CheckOrigin = 'liste' | 'material' | null;
+
+export const originHref = (
+  from: CheckOrigin,
+  { type, targetId, articleId }: Pick<DeadlineRow, 'type' | 'targetId' | 'articleId'>,
+) =>
+  from === 'liste'
+    ? '/fristen'
+    : from === 'material' && articleId
+      ? targetHref({ type: 'article', id: articleId })
+      : targetHref({ type, id: targetId });
 
 /** So steht das Ziel in der Adresse von „Frist anlegen“. */
 export const targetParams = {

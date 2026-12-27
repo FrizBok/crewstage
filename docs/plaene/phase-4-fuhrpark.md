@@ -24,7 +24,7 @@
 4. **Eine Frist ist fällig,** sobald ihr Vorlauf beginnt, und überfällig ab dem Tag nach dem Fälligkeitstag. Beides steht auf „Heute“ und unter „Fristen“.
 5. **Erledigt:** Mit Wiederholung rückt die Frist weiter, gerechnet ab dem Tag der Prüfung. Bei Haupt- und Sicherheitsprüfung gilt der letzte Tag des Monats, wie auf der Plakette. Ohne Wiederholung ist sie abgeschlossen.
 6. **Nicht bestanden:** Die Frist bleibt offen, Gerät oder Fahrzeug gilt als defekt.
-7. **Viele gleiche Geräte** bekommen eine Frist in einem Schritt und lassen sich zusammen abhaken. Jedes Gerät behält seine eigene Frist und seinen eigenen Nachweis. Kommen Geräte dazu, zeigt das Material, wie vielen die Frist noch fehlt.
+7. **Viele gleiche Geräte** bekommen eine Frist in einem Schritt und lassen sich zusammen abhaken. Jedes Gerät behält seine eigene Frist und seinen eigenen Nachweis. Kommen Geräte dazu, zeigt das Material, wie vielen die Frist noch fehlt. Beim Abhaken stehen offene Geräte vor den schon geprüften, und die Zahl am Ende der Nummer reicht zum Anhaken.
 8. **Ausgemustertes** hat keine offenen Fristen mehr in der Liste.
 9. **Laden mit abgelaufener Prüfung** geht erst nach einer Rückfrage.
 10. **Nachweise bleiben.** Was eine dokumentierte Prüfung, Einträge oder Aufträge hat, wird ausgemustert statt gelöscht. Eine versehentliche Erledigung lässt sich zurücknehmen, solange keine neuere darauf folgt.
