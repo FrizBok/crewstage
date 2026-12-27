@@ -20,6 +20,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { DocumentContent, Layout, TemplateTexts } from '../server/documents/model.ts';
 import type { Block } from '../server/stock/label-model.ts';
 
 /*
@@ -62,6 +63,17 @@ export const companies = pgTable(
     /** Anfang der Geräte-IDs, siehe src/server/stock/tags.ts */
     shortCode: text().notNull().default(''),
     taxation: taxation().notNull().default('standard'),
+    /* Für die Fußzeile der Belege, siehe docs/plaene/phase-7-angebote.md */
+    website: text().notNull().default(''),
+    /** Inhaber oder Geschäftsführung. */
+    owners: text().notNull().default(''),
+    /** Registergericht und Nummer. */
+    registerEntry: text().notNull().default(''),
+    taxNumber: text().notNull().default(''),
+    vatId: text().notNull().default(''),
+    bankName: text().notNull().default(''),
+    iban: text().notNull().default(''),
+    bic: text().notNull().default(''),
     mailSender: mailSender().notNull().default('crewstage'),
     logoFileId: uuid(),
     ...timestamps,
@@ -1255,4 +1267,171 @@ export const systemMail = auth.table(
     updatedAt: timestamps.updatedAt,
   },
   (t) => [check('system_mail_single', sql`${t.id} = 1`)],
+);
+
+/* Angebote und Belege, siehe docs/plaene/phase-7-angebote.md */
+
+export const serviceUnit = pgEnum('service_unit', ['hour', 'day', 'flat', 'kilometre', 'piece']);
+
+/** Preisliste für alles, was kein Material ist: Personal, Transport und so weiter. */
+export const services = pgTable(
+  'services',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    /** Steht auf dem Beleg unter dem Namen. */
+    description: text().notNull().default(''),
+    unit: serviceUnit().notNull(),
+    /** Je Einheit, ohne Umsatzsteuer, siehe companies.taxation. */
+    priceCents: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('services_name_unique').on(t.companyId, sql`lower(${t.name})`),
+    check('services_price', sql`${t.priceCents} >= 0`),
+  ],
+);
+
+/** Aussehen und Texte der Belege. Fehlt eine eigene, gilt die Vorlage aus documents/model.ts. */
+export const documentTemplates = pgTable(
+  'document_templates',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    layout: jsonb().$type<Layout>().notNull(),
+    texts: jsonb().$type<TemplateTexts>().notNull(),
+    /** So viele Tage gilt ein neues Angebot. */
+    validDays: integer().notNull(),
+    isDefault: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    unique('document_templates_company_id_id_unique').on(t.companyId, t.id),
+    uniqueIndex('document_templates_name_unique').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('document_templates_default_unique')
+      .on(t.companyId)
+      .where(sql`${t.isDefault}`),
+  ],
+);
+
+export const documentKind = pgEnum('document_kind', ['quote', 'confirmation', 'delivery']);
+
+/** Eigene Nummern je Belegart. Fehlt die Zeile, gilt das Muster aus documents/numbers.ts. */
+export const numberRanges = pgTable(
+  'number_ranges',
+  {
+    id: id(),
+    companyId: companyId(),
+    kind: documentKind().notNull(),
+    pattern: text().notNull(),
+    /** Die nächste Nummer ist mindestens diese. Steht das Jahr im Muster, gilt sie nur in startYear. */
+    startNumber: integer().notNull(),
+    startYear: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('number_ranges_kind_unique').on(t.companyId, t.kind),
+    check('number_ranges_start', sql`${t.startNumber} > 0`),
+  ],
+);
+
+/** Angenommen und abgelehnt gibt es nur bei Angeboten. replaced: Es gibt eine neuere fertige Version. */
+export const documentStatus = pgEnum('document_status', [
+  'draft',
+  'issued',
+  'accepted',
+  'declined',
+  'replaced',
+]);
+
+/** Angebot, Auftragsbestätigung oder Lieferschein. Nach dem Entwurf ändert sich nur noch der Stand. */
+export const documents = pgTable(
+  'documents',
+  {
+    id: id(),
+    companyId: companyId(),
+    orderId: uuid().notNull(),
+    kind: documentKind().notNull(),
+    status: documentStatus().notNull().default('draft'),
+    number: text().notNull(),
+    /** Laufende Nummer und Jahr, aus denen number entstanden ist. */
+    sequence: integer().notNull(),
+    sequenceYear: integer().notNull(),
+    /** Alle Versionen haben dieselbe Nummer. */
+    version: integer().notNull().default(1),
+    /** Das angenommene Angebot, aus dem eine Auftragsbestätigung entstanden ist. */
+    quoteId: uuid(),
+    /** Leer heißt: die Standardvorlage. */
+    templateId: uuid(),
+    /** Ansprechpartner auf dem Beleg. */
+    userId: uuid().notNull(),
+    content: jsonb().$type<DocumentContent>().notNull(),
+    /** Nur bei Angeboten. */
+    validUntil: date(),
+    /** Im Entwurf leer: Dann gilt die Einstellung der Firma. Sonst steht fest, womit gerechnet ist. */
+    taxation: taxation(),
+    issuedOn: date(),
+    pdfFileId: uuid(),
+    /** Die Seiten für den Bildschirm, genau so angeordnet wie im PDF. */
+    pagesFileId: uuid(),
+    sentAt: timestamp({ withTimezone: true }),
+    sentTo: text().notNull().default(''),
+    decidedOn: date(),
+    /** Zählt jedes Speichern, damit zwei Leute sich nicht gegenseitig überschreiben. */
+    revision: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    unique('documents_company_id_id_unique').on(t.companyId, t.id),
+    unique('documents_number_unique').on(t.companyId, t.kind, t.number, t.version),
+    index().on(t.companyId, t.orderId),
+    foreignKey({
+      name: 'documents_order_fk',
+      columns: [t.companyId, t.orderId],
+      foreignColumns: [orders.companyId, orders.id],
+    }),
+    foreignKey({
+      name: 'documents_quote_fk',
+      columns: [t.companyId, t.quoteId],
+      foreignColumns: [t.companyId, t.id],
+    }),
+    foreignKey({
+      name: 'documents_template_fk',
+      columns: [t.companyId, t.templateId],
+      foreignColumns: [documentTemplates.companyId, documentTemplates.id],
+    }),
+    foreignKey({
+      name: 'documents_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    foreignKey({
+      name: 'documents_pdf_fk',
+      columns: [t.companyId, t.pdfFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    foreignKey({
+      name: 'documents_pages_fk',
+      columns: [t.companyId, t.pagesFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    check(
+      'documents_finished',
+      sql`(${t.status} = 'draft') = (${t.issuedOn} is null)
+        and (${t.status} = 'draft') = (${t.pdfFileId} is null)
+        and (${t.status} = 'draft') = (${t.pagesFileId} is null)
+        and (${t.status} = 'draft' or ${t.taxation} is not null)`,
+    ),
+    check(
+      'documents_quote_only',
+      sql`${t.kind} = 'quote'
+        or (${t.status} not in ('accepted', 'declined') and ${t.validUntil} is null)`,
+    ),
+    check(
+      'documents_decided',
+      sql`(${t.status} in ('accepted', 'declined')) = (${t.decidedOn} is not null)`,
+    ),
+  ],
 );

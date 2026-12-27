@@ -17,8 +17,8 @@ export interface MailContent {
   subject: string;
   text: string;
   html?: string;
-  /** Bilder, auf die das HTML mit cid: verweist. */
-  attachments?: { filename: string; content: Buffer; cid: string }[];
+  /** Mit cid: ein Bild, auf das das HTML verweist. Ohne: ein gewöhnlicher Anhang. */
+  attachments?: { filename: string; content: Buffer; cid?: string; contentType?: string }[];
 }
 
 export interface Mail extends MailContent {

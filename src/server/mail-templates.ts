@@ -35,7 +35,39 @@ interface Templates {
     gesendet_am: string;
     betreiber_angaben: string;
   };
+  angebot: CustomerValues & Amount & { angebot_gueltig_bis: string; zeitraum: string };
+  auftragsbestaetigung: CustomerValues & Amount & { zeitraum: string };
+  lieferschein: CustomerValues & { uebergabe: string; rueckgabe: string };
 }
+
+/** Mails einer Firma an ihre Kunden. Leere Angaben lassen ihren Abschnitt weg. */
+interface CustomerValues {
+  auftrag_name: string;
+  anrede: string;
+  beleg_nummer: string;
+  ort: string;
+  absender_name: string;
+  firma_name: string;
+  /** #rrggbb, steht ohne Anführungszeichen im Stil. */
+  firma_farbe: string;
+  /** Mit Zeilenumbrüchen, im HTML werden daraus Zeilen. */
+  firma_angaben: string;
+  firma_angaben_text: string;
+  /** Bild mit der Kennung firma-logo im Anhang, oder leer. */
+  firma_logo: string;
+  firma_logo_breite: string;
+  firma_logo_hoehe: string;
+  ueber_crewstage: string;
+  firma_antwort_adresse: string;
+}
+interface Amount {
+  /** „Gesamtbetrag inkl. MwSt.“, bei Kleinunternehmern nur „Gesamtbetrag“. */
+  betrag_bezeichnung: string;
+  gesamtbetrag: string;
+}
+
+export type CustomerMail = 'angebot' | 'auftragsbestaetigung' | 'lieferschein';
+const customerMails: string[] = ['angebot', 'auftragsbestaetigung', 'lieferschein'];
 
 const directory = path.join(process.cwd(), 'emails');
 const read = (file: string) => readFile(path.join(directory, file), 'utf8');
@@ -44,11 +76,10 @@ export async function renderMail<Name extends keyof Templates>(
   name: Name,
   values: Templates[Name],
 ): Promise<MailContent> {
-  const [html, text, subjects, logo] = await Promise.all([
+  const [html, text, subjects] = await Promise.all([
     read(`${name}.html`),
     read(`${name}.txt`),
     read('betreff.json'),
-    readFile(path.join(directory, 'crewstage-logo.png')),
   ]);
   const subjectTemplate = (JSON.parse(subjects) as Record<Name, string>)[name];
   // Zeilenumbrüche könnten zusätzliche Kopfzeilen in die Mail schmuggeln.
@@ -56,17 +87,38 @@ export async function renderMail<Name extends keyof Templates>(
   return {
     subject,
     text: fill(text, values, (value) => value),
-    html: fill(html, { ...values, betreff: subject }, escapeHtml),
-    attachments: [{ filename: 'crewstage-logo.png', content: logo, cid: 'crewstage-logo' }],
+    html: fill(html, { ...values, betreff: subject }, (value) =>
+      escapeHtml(value).replaceAll('\n', '<br>'),
+    ),
+    // Kunden sehen das Logo der Firma, nicht das von CrewStage.
+    attachments: customerMails.includes(name)
+      ? []
+      : [
+          {
+            filename: 'crewstage-logo.png',
+            content: await readFile(path.join(directory, 'crewstage-logo.png')),
+            cid: 'crewstage-logo',
+          },
+        ],
   };
 }
 
 function fill(template: string, values: object, encode: (value: string) => string): string {
-  return template.replace(/{{(.*?)}}/g, (_, name: string) => {
+  const valueOf = (name: string) => {
     const value = (values as Record<string, unknown>)[name];
     if (typeof value !== 'string') throw new Error(`E-Mail-Vorlage: Wert für ${name} fehlt`);
-    return encode(value);
-  });
+    return value;
+  };
+  return (
+    template
+      // Abschnitte: # nur mit Wert, ^ nur ohne. Steht die Marke allein in einer Zeile, fällt die Zeile weg.
+      .replace(
+        /{{([#^])(\w+)}}\n?([^]*?){{\/\2}}(?:\n|$)?/g,
+        (_, sign: string, name: string, inner: string) =>
+          (sign === '#') === (valueOf(name) !== '') ? inner : '',
+      )
+      .replace(/{{(\w+)}}/g, (_, name: string) => encode(valueOf(name)))
+  );
 }
 
 const entities: Record<string, string> = {

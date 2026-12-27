@@ -2,5 +2,8 @@
   "einladung": "{{firma_name}} lädt dich zu CrewStage ein",
   "firma": "{{firma_name}} startet mit CrewStage",
   "passwort": "Neues Passwort für CrewStage festlegen",
-  "test-mail": "Test-Mail von CrewStage"
+  "test-mail": "Test-Mail von CrewStage",
+  "angebot": "Angebot {{beleg_nummer}}: {{auftrag_name}}",
+  "auftragsbestaetigung": "Auftragsbestätigung {{beleg_nummer}}: {{auftrag_name}}",
+  "lieferschein": "Lieferschein {{beleg_nummer}}: {{auftrag_name}}"
 }

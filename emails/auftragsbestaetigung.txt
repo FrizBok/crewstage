@@ -1,0 +1,21 @@
+{{anrede}}
+
+vielen Dank für Ihren Auftrag. Die Auftragsbestätigung für {{auftrag_name}} finden Sie als PDF im Anhang.
+
+Auftragsbestätigung: {{beleg_nummer}}
+Zeitraum: {{zeitraum}}
+{{#ort}}
+Ort: {{ort}}
+{{/ort}}
+{{betrag_bezeichnung}}: {{gesamtbetrag}}
+
+Stimmt etwas nicht? Antworten Sie einfach auf diese E-Mail.
+
+Freundliche Grüße
+{{absender_name}}
+
+--
+{{firma_angaben_text}}
+{{#ueber_crewstage}}
+Gesendet mit CrewStage im Auftrag von {{firma_name}}. Ihre Antwort geht direkt an {{firma_antwort_adresse}}.
+{{/ueber_crewstage}}

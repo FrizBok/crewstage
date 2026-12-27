@@ -4,6 +4,12 @@ import { createAuth } from './auth.ts';
 import { createCompaniesService } from './companies.ts';
 import { createCompanyService } from './company.ts';
 import { createDeadlineService } from './deadlines/deadlines.ts';
+import { createDocumentService } from './documents/documents.ts';
+import { createLogoLoader } from './documents/logo.ts';
+import { createDocumentMailService } from './documents/mail.ts';
+import { createNumberService } from './documents/numbers.ts';
+import { createServiceService } from './documents/services.ts';
+import { createTemplateService } from './documents/templates.ts';
 import { createFileService } from './files.ts';
 import { createEntryService } from './fleet/entries.ts';
 import { createVehicleService } from './fleet/vehicles.ts';
@@ -74,3 +80,17 @@ export const repairEntries = createRepairEntryService({ withTenant, today, files
 export const people = createPeopleService({ withTenant, today, files });
 export const absences = createAbsenceService({ withTenant, today });
 export const hours = createHoursService({ withTenant, now: () => new Date() });
+
+/** Auch die Vorschau der Vorlagen zeigt es. */
+export const loadLogo = createLogoLoader({ withTenant, files });
+export const services = createServiceService({ withTenant });
+export const templates = createTemplateService({ withTenant });
+export const numbers = createNumberService({ withTenant, today });
+export const documents = createDocumentService({ withTenant, today, files, loadLogo });
+export const documentMail = createDocumentMailService({
+  documents,
+  orders,
+  company,
+  mail,
+  loadLogo,
+});

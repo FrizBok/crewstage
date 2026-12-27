@@ -1,0 +1,21 @@
+{{anrede}}
+
+den Lieferschein finden Sie als PDF im Anhang.
+
+Lieferschein: {{beleg_nummer}}
+Übergabe: {{uebergabe}}
+Rückgabe: {{rueckgabe}}
+{{#ort}}
+Ort: {{ort}}
+{{/ort}}
+
+Fehlt etwas oder ist etwas beschädigt? Antworten Sie bitte gleich auf diese E-Mail.
+
+Freundliche Grüße
+{{absender_name}}
+
+--
+{{firma_angaben_text}}
+{{#ueber_crewstage}}
+Gesendet mit CrewStage im Auftrag von {{firma_name}}. Ihre Antwort geht direkt an {{firma_antwort_adresse}}.
+{{/ueber_crewstage}}

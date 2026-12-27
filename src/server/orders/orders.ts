@@ -304,6 +304,10 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
           'form',
           'Dazu gibt es Werkstattaufträge. Sag den Auftrag ab, statt ihn zu löschen.',
         ],
+        documents_order_fk: [
+          'form',
+          'Dazu gibt es Belege. Lösch zuerst die Entwürfe oder sag den Auftrag ab.',
+        ],
         time_entries_order_fk: [
           'form',
           'Dafür sind schon Stunden eingetragen. Sag den Auftrag ab, statt ihn zu löschen.',

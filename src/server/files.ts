@@ -102,7 +102,39 @@ export function createFileService({ withTenant, directory }: Options) {
     });
   }
 
-  return { open, replaceImage, replaceDocument, setLogo };
+  /**
+   * Für Dateien, die CrewStage selbst erzeugt: store legt sie an und gibt die Kennung zurück. Scheitert
+   * run, bleibt nichts auf der Platte liegen.
+   */
+  async function withGenerated<T>(
+    tenant: TenantContext,
+    run: (
+      tx: TenantTransaction,
+      store: (file: Upload & { mimeType: string }) => Promise<string>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const { companyId } = tenant;
+    const written: string[] = [];
+    try {
+      return await withTenant(tenant, (tx) =>
+        run(tx, async ({ name, mimeType, content }) => {
+          const id = randomUUID();
+          await mkdir(path.join(directory, companyId), { recursive: true });
+          written.push(id);
+          await writeFile(pathOf(companyId, id), content, { flag: 'wx' });
+          await tx
+            .insert(files)
+            .values({ id, companyId, name: name.slice(0, 200), mimeType, size: content.length });
+          return id;
+        }),
+      );
+    } catch (error) {
+      for (const id of written) await rm(pathOf(companyId, id), { force: true });
+      throw error;
+    }
+  }
+
+  return { open, replaceImage, replaceDocument, setLogo, withGenerated };
 }
 
 /*
