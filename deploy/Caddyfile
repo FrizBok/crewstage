@@ -3,9 +3,6 @@
 	request_body {
 		max_size 20MB
 	}
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		-Server
-	}
+	header -Server
 	reverse_proxy app:3000
 }

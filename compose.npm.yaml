@@ -1,0 +1,16 @@
+# Hinter Nginx Proxy Manager oder einem anderen Proxy, der in Docker läuft. Einschalten in der .env:
+#   COMPOSE_FILE=compose.yaml:compose.npm.yaml
+#   PROXY_NETWORK=<Docker-Netz des Proxys>
+# Der eigene Webserver bleibt aus, die Ports 80 und 443 bleiben frei. Ziel im Proxy: http, crewstage, 3000
+services:
+  app:
+    networks:
+      proxy:
+        aliases: [crewstage]
+  web:
+    profiles: [caddy]
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?fehlt, siehe .env.example}

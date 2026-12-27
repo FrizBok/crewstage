@@ -9,7 +9,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
     volumes:
       - db:/var/lib/postgresql
-    networks: [internal]
+    networks:
+      internal:
+        # Eigener Name, weil im Netz eines gemeinsamen Proxys oft noch andere Container "db" heißen.
+        aliases: [crewstage-db]
     healthcheck:
       # Über TCP, weil der vorläufige Server der Ersteinrichtung nur auf dem Socket antwortet.
       test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'crewstage']
@@ -23,13 +26,13 @@ services:
       target: migrate
     restart: 'no'
     environment:
-      DB_HOST: db
+      DB_HOST: crewstage-db
       DB_PORT: 5432
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?fehlt, siehe .env.example}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt, siehe .env.example}
       DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?fehlt, siehe .env.example}
-      # Nur für den Einladungslink, den der Befehl zum Anlegen einer Firma ausgibt.
+      # Nur für den Einladungslink, den der Befehl zum Anlegen des Betreibers ausgibt.
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       HTTP_PORT: ${HTTP_PORT:-8080}
     networks: [internal]
@@ -43,7 +46,7 @@ services:
       target: app
     restart: unless-stopped
     environment:
-      DB_HOST: db
+      DB_HOST: crewstage-db
       DB_PORT: 5432
       # Bewusst nur diese beiden Passwörter: Die Anwendung darf keine Tabellen ändern.
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt, siehe .env.example}
@@ -71,7 +74,7 @@ services:
       target: backup
     restart: unless-stopped
     environment:
-      PGHOST: db
+      PGHOST: crewstage-db
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
       RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
