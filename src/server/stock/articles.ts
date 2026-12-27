@@ -85,6 +85,7 @@ export function createArticleService({
           kind: articles.kind,
           minStock: articles.minStock,
           dailyPriceCents: articles.dailyPriceCents,
+          pricing: articles.pricing,
           stock,
           defective,
           isLow: sql<boolean>`coalesce(${isLow}, false)`,

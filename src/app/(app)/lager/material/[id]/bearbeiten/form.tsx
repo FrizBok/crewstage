@@ -19,7 +19,7 @@ export function EditArticleForm({
 }) {
   const [state, action] = useActionState(updateArticle.bind(null, id), {});
   return (
-    <form className="app-form" action={action} noValidate>
+    <form className="app-form app-form--wide" action={action} noValidate>
       <FormError state={state} />
       <ArticleFields {...fields} state={state} />
       <div className="app-actions">

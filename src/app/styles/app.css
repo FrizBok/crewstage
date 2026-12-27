@@ -130,7 +130,8 @@ dialog.cs-dialog::backdrop {
   border-top: 1px solid var(--line);
 }
 /* Ein Textknopf ohne Fläche soll mit der Überschrift darüber fluchten, nicht erst sein Text dahinter. */
-.app-section > .cs-button--quiet {
+.app-section > .cs-button--quiet,
+.app-section > .app-actions > .cs-button--quiet:first-child {
   margin-inline-start: -18px;
 }
 .app-form {
@@ -375,6 +376,9 @@ li + li > .cs-row:first-child {
   padding-left: var(--space-4);
   border-left: 2px solid var(--line);
 }
+.app-prices {
+  max-width: 640px;
+}
 .app-scale {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
@@ -417,6 +421,83 @@ li + li > .cs-row:first-child {
   height: 20px;
   margin: 0;
   accent-color: var(--accent-ink);
+}
+/*
+ * Großer Bildschirm: Haupt- und Seitenspalte. Darunter steht alles in derselben Reihenfolge
+ * untereinander.
+ */
+.app-split,
+.app-split__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.app-split__column + .app-split__column {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.app-wide,
+.app-roomy {
+  display: none;
+}
+@media (min-width: 1400px) {
+  .app-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: start;
+    gap: var(--space-8);
+  }
+  /* Formular oder Einstellung links, das Ergebnis rechts */
+  .app-split--lead {
+    grid-template-columns: 420px minmax(0, 1fr);
+  }
+  .app-split > * + :is(.app-split__column, .app-section) {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .app-wide {
+    display: revert;
+  }
+  .app-narrow {
+    display: none !important;
+  }
+  .app-form--wide {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-4) var(--space-6);
+    max-width: 960px;
+  }
+  .app-form--wide > :is([role='alert'], fieldset, .app-actions),
+  .app-form--wide > :has([type='file'], textarea) {
+    grid-column: 1 / -1;
+  }
+  /* Zeilen einer Liste in so vielen Spalten, wie hineinpassen */
+  .app-row-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    column-gap: var(--space-8);
+  }
+  .app-row-grid > li,
+  .app-row-grid > .cs-row:first-child {
+    border-top: 1px solid var(--line);
+  }
+  .app-row-grid > li > .cs-row:first-child {
+    border-top: 0;
+  }
+}
+/* Erst hier passen neben die Seitenspalte noch zusätzliche Tabellenspalten. */
+@media (min-width: 1700px) {
+  .app-roomy {
+    display: revert;
+  }
+  .app-compact {
+    display: none !important;
+  }
+  .app-stock tbody th {
+    width: 32%;
+  }
 }
 /* Ein Feld mit dem Knopf daneben; Hilfetext und Fehler stehen unter beiden. */
 .app-form--inline {
@@ -539,6 +620,8 @@ li + li > .cs-row:first-child {
   .app-shell,
   .app-shell .cs-shell__main,
   .app-main,
+  .app-split,
+  .app-split__column,
   .app-sheets {
     display: block;
     max-width: none;

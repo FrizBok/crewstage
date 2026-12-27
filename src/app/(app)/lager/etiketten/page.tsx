@@ -51,71 +51,73 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <StockHeader role={user.role} />
-      <section className="app-section app-noprint">
-        <div className="cs-bar app-full">
-          <h2 className="cs-title-2">
-            {selection ? 'Etiketten' : 'Noch nicht gedruckt'}
-            {list.length > 0 && `: ${list.length}`}
-          </h2>
-          {selection && (
-            <Link className="cs-button cs-button--quiet" href="/lager/etiketten">
-              Alle noch nicht gedruckten
-            </Link>
-          )}
-        </div>
-        {list.length === 0 ? (
-          <p className="cs-muted">
-            {selection
-              ? 'Dazu gibt es nichts zu drucken.'
-              : 'Alle Geräte und Cases haben ihr Etikett. Ein einzelnes druckst du auf der Seite des Geräts nach.'}
-          </p>
-        ) : (
-          <>
-            {!isFinalAddress && (
-              <div className="cs-notice cs-notice--warning">
-                <p className="cs-notice__text">
-                  CrewStage läuft hier noch ohne eigene Adresse. Mit der normalen Handykamera führen
-                  diese Etiketten deshalb ins Leere, nur „Scannen“ in CrewStage erkennt sie. Druck
-                  den ganzen Bestand erst, wenn die Domain steht.
-                </p>
-              </div>
+      <div className="app-split app-split--lead">
+        <section className="app-section app-noprint">
+          <div className="cs-bar app-full">
+            <h2 className="cs-title-2">
+              {selection ? 'Etiketten' : 'Noch nicht gedruckt'}
+              {list.length > 0 && `: ${list.length}`}
+            </h2>
+            {selection && (
+              <Link className="cs-button cs-button--quiet" href="/lager/etiketten">
+                Alle noch nicht gedruckten
+              </Link>
             )}
-            {list.length === maxLabels && (
-              <p className="cs-small cs-muted">
-                Mehr als {maxLabels} auf einmal geht nicht. Die übrigen folgen, sobald du diese als
-                gedruckt abhakst.
-              </p>
-            )}
-            <PrintPanel
-              ids={list.filter((label) => label.type !== 'article').map((label) => label.id)}
-              format={format}
-              first={first}
-            />
-          </>
-        )}
-      </section>
-      {list.length > 0 && (
-        <div className="app-sheets" data-theme="light">
-          <style>{`@page { size: ${page.width}mm ${page.height}mm; margin: 0 }`}</style>
-          {pages.map((slotsOnPage, i) => (
-            <div
-              className={`app-sheet app-sheet--${format}`}
-              key={i}
-              style={{ width: `${page.width}mm`, height: `${page.height}mm` }}
-            >
-              {slotsOnPage.map((label, slot) => (
-                <div
-                  className="app-label"
-                  key={slot}
-                  style={{ width: `${size.width}mm`, height: `${size.height}mm` }}
-                >
-                  {label && <LabelContent label={label} companyName={companyName} />}
+          </div>
+          {list.length === 0 ? (
+            <p className="cs-muted">
+              {selection
+                ? 'Dazu gibt es nichts zu drucken.'
+                : 'Alle Geräte und Cases haben ihr Etikett. Ein einzelnes druckst du auf der Seite des Geräts nach.'}
+            </p>
+          ) : (
+            <>
+              {!isFinalAddress && (
+                <div className="cs-notice cs-notice--warning">
+                  <p className="cs-notice__text">
+                    CrewStage läuft hier noch ohne eigene Adresse. Mit der normalen Handykamera
+                    führen diese Etiketten deshalb ins Leere, nur „Scannen“ in CrewStage erkennt
+                    sie. Druck den ganzen Bestand erst, wenn die Domain steht.
+                  </p>
                 </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
+              )}
+              {list.length === maxLabels && (
+                <p className="cs-small cs-muted">
+                  Mehr als {maxLabels} auf einmal geht nicht. Die übrigen folgen, sobald du diese
+                  als gedruckt abhakst.
+                </p>
+              )}
+              <PrintPanel
+                ids={list.filter((label) => label.type !== 'article').map((label) => label.id)}
+                format={format}
+                first={first}
+              />
+            </>
+          )}
+        </section>
+        {list.length > 0 && (
+          <div className="app-sheets" data-theme="light">
+            <style>{`@page { size: ${page.width}mm ${page.height}mm; margin: 0 }`}</style>
+            {pages.map((slotsOnPage, i) => (
+              <div
+                className={`app-sheet app-sheet--${format}`}
+                key={i}
+                style={{ width: `${page.width}mm`, height: `${page.height}mm` }}
+              >
+                {slotsOnPage.map((label, slot) => (
+                  <div
+                    className="app-label"
+                    key={slot}
+                    style={{ width: `${size.width}mm`, height: `${size.height}mm` }}
+                  >
+                    {label && <LabelContent label={label} companyName={companyName} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </>
   );
 }

@@ -39,7 +39,7 @@ export function NewArticleForm({
     <>
       {created && <Created {...created} />}
       <form
-        className="app-form"
+        className="app-form app-form--wide"
         noValidate
         action={(data) => {
           if (photo.current) data.set('photo', photo.current);
