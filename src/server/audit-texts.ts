@@ -27,6 +27,8 @@ const named: Record<string, string> = {
   orders: 'den Auftrag',
   bookings: 'die Buchung',
   issued_items: 'die Ausgabe',
+  label_templates: 'die Etiketten-Vorlage',
+  label_sizes: 'die Etikettengröße',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -82,6 +84,11 @@ const columns: Record<string, string> = {
   returned: 'Zurück',
   lost: 'Verloren',
   in_case_id: 'Im Case',
+  width: 'Breite',
+  height: 'Höhe',
+  margin: 'Rand',
+  dpi: 'Auflösung',
+  blocks: 'Bausteine',
 };
 
 /** Auch von der Oberfläche benutzt: So heißen Art und Stand eines Auftrags überall. */
@@ -124,6 +131,10 @@ export function auditChanges(entry: AuditEntry): string[] {
     const label = (column === 'active' && activeLabels[entry.table]) || (columns[column] ?? column);
     // Hier stehen nur Kennungen oder Prüfwerte, die niemandem etwas sagen.
     if (column === 'password_encrypted' || column.endsWith('_file_id')) return `${label} geändert`;
+    if (column === 'blocks') return `${label} geändert`;
+    if (column === 'is_default') {
+      return entry.newValues[column] ? 'Ist jetzt der Standard' : 'Ist nicht mehr der Standard';
+    }
     if (column === 'label_printed') {
       return entry.newValues[column] ? `${label} gedruckt` : `${label} muss neu gedruckt werden`;
     }
@@ -164,6 +175,8 @@ function show(table: string, column: string, value: unknown): string {
   if (column === 'roles') return roleNames(value as Role[]);
   if (Array.isArray(value))
     return value.map((one) => Number(one).toLocaleString('de-DE')).join(' · ');
+  if (/^(width|height|margin)$/.test(column)) return `${Number(value).toLocaleString('de-DE')} mm`;
+  if (column === 'dpi') return `${value} dpi`;
   if (column === 'extra_day_factor') return Number(value).toLocaleString('de-DE');
   if (column === 'active' && table === 'cases') return value ? 'im Lager' : 'aufgelöst';
   if (column === 'active' && table !== 'users') return value ? 'im Bestand' : 'ausgelistet';

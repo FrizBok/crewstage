@@ -1,0 +1,506 @@
+/* Editor für Etiketten. Die Breite richtet sich nach dem Platz neben dem Menü, nicht nach dem Fenster. */
+.label-editor {
+  container-type: inline-size;
+}
+.label-editor__areas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.label-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4) 0;
+}
+.label-panel[data-open='false'] {
+  display: none;
+}
+
+/* Vorschau: am Handy bleibt sie beim Blättern oben stehen */
+.label-stage {
+  --label-tallest: 24dvh;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-2) var(--space-4) 10px;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+.label-stage__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.label-stage__bar h2 {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label-stage__bar .cs-button--icon:disabled {
+  background: none;
+  opacity: 0.4;
+}
+.label-stage__message:empty {
+  display: none;
+}
+.label-paper {
+  position: relative;
+  justify-self: center;
+  width: min(100%, var(--label-tallest) * var(--label-width) / var(--label-height));
+  aspect-ratio: var(--label-width) / var(--label-height);
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow:
+    0 1px 3px #0a0f1d40,
+    0 8px 24px #0a0f1d1f;
+}
+.label-paper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+/* Das Papier ist immer weiß, deshalb hier feste Farben statt der vom hellen oder dunklen Design. */
+.label-box {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  outline: 1.5px solid transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+}
+.label-box:hover {
+  outline-color: #00707a88;
+}
+.label-box:focus-visible {
+  outline: 3px solid #00707a;
+}
+.label-box[aria-pressed='true'] {
+  outline: 2px solid #00707a;
+  background: #2adce62e;
+}
+.label-margin {
+  position: absolute;
+  border: 1px dashed #00707a;
+  pointer-events: none;
+}
+.label-size {
+  display: none;
+  text-align: center;
+}
+.label-issues {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.label-issues:empty {
+  display: none;
+}
+/* Am Handy nur das Wichtigste, sonst bleibt unter der Vorschau kein Platz für die Einstellungen. */
+.label-issues .cs-notice:nth-child(n + 2) {
+  display: none;
+}
+.label-issues .cs-notice {
+  gap: 6px 12px;
+  padding: 8px 12px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.label-issues .cs-notice__text {
+  flex-basis: 200px;
+}
+.label-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+}
+.label-samples > span {
+  display: none;
+}
+.label-samples .cs-filter {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.label-samples button {
+  flex: none;
+  padding: 0 12px;
+}
+.label-tabs {
+  padding-top: 10px;
+}
+
+/* Bausteine */
+.label-place h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--space-1);
+  font-size: 15px;
+  font-weight: 600;
+}
+.label-place > p {
+  padding: 6px 0 2px;
+}
+.label-plan {
+  flex: none;
+  width: 27px;
+  height: 18px;
+}
+.label-plan rect {
+  fill: none;
+  stroke: var(--line-strong);
+}
+.label-plan [data-on] {
+  fill: var(--accent-ink);
+  stroke: var(--accent-ink);
+}
+.label-block {
+  /* Unter der Vorschau hervor, die am Handy oben stehen bleibt */
+  scroll-margin-top: calc(24dvh + 190px);
+  border-top: 1px solid var(--line);
+}
+.label-block[data-open='true'] {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.label-block__row {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+}
+.label-block__name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.label-block__name > .cs-icon {
+  flex: none;
+  color: var(--ink-muted);
+}
+.label-block[data-open='true'] .label-block__name > .cs-icon {
+  color: var(--accent-ink);
+}
+.label-block__name > span {
+  min-width: 0;
+}
+.label-block__name > span > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label-block__row .cs-button {
+  flex: none;
+  color: var(--ink-muted);
+}
+.label-block__row .cs-button:disabled {
+  background: none;
+  opacity: 0.35;
+}
+.label-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 6px 0 var(--space-4);
+}
+.label-add {
+  padding-top: var(--space-2);
+}
+.label-add ul,
+.label-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.label-add ul {
+  margin-top: 10px;
+}
+.label-add .cs-button {
+  padding: 0 14px 0 10px;
+}
+
+/* Regler und Auswahl */
+.label-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.label-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 18px;
+}
+.label-amount__label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.label-amount {
+  display: grid;
+  grid-template-columns: var(--control) minmax(0, 1fr) var(--control);
+  align-items: center;
+  gap: var(--space-2);
+}
+.label-amount input {
+  width: 100%;
+  height: var(--control);
+  margin: 0;
+  background: none;
+  accent-color: var(--accent-ink);
+}
+.label-choice {
+  display: flex;
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+}
+.label-choice button {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 2px var(--space-1);
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.label-choice[data-tall] button {
+  min-height: 54px;
+}
+.label-choice[data-tall] button > span {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.label-choice button:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.label-choice button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.label-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control);
+  font-weight: 500;
+  cursor: pointer;
+}
+.label-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent-ink);
+}
+
+/* Etikett und Vorlagen */
+.label-sizes .cs-button {
+  padding: 0 14px;
+}
+.label-sizes .cs-button[aria-pressed='true'],
+.label-own__pick[aria-pressed='true'],
+.label-template[aria-pressed='true'] {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.label-sizes .cs-button[aria-pressed='true'] {
+  color: var(--accent-ink);
+}
+.label-own,
+.label-templates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.label-own li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.label-own__pick {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 9px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.label-new-size {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.label-new-size .cs-input {
+  background: var(--ground);
+}
+.label-new-size__sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.label-template {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.label-template:not([aria-pressed='true']):hover,
+.label-own__pick:not([aria-pressed='true']):hover {
+  background: var(--surface-hover);
+}
+.label-template > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.label-template > span > span {
+  display: block;
+}
+.label-thumbnail {
+  flex: none;
+  --thumbnail: min(84px, 84px * var(--label-width) / var(--label-height));
+  width: var(--thumbnail);
+  /* Hochkante Etiketten sind schmaler, der Text daneben soll trotzdem fluchten. */
+  margin-inline: calc((84px - var(--thumbnail)) / 2);
+  aspect-ratio: var(--label-width) / var(--label-height);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #ffffff;
+}
+
+/* Vorschau neben den Einstellungen */
+@container (min-width: 800px) {
+  .label-editor__areas {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+    /* Die Einstellungen brauchen die ganze Höhe, die Vorschau steht daneben. */
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+  .label-stage {
+    --label-tallest: 56dvh;
+    grid-row: 1 / -1;
+    align-content: start;
+    gap: 14px;
+    top: var(--space-4);
+    min-height: calc(100dvh - 2 * var(--space-4));
+    margin: 0;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    border: 0;
+    border-radius: var(--radius-lg);
+  }
+  .label-paper {
+    margin-top: 6dvh;
+    max-width: 860px;
+  }
+  .label-paper canvas {
+    /* Jeder Druckpunkt soll zu sehen sein. */
+    image-rendering: pixelated;
+  }
+  .label-size,
+  .label-samples > span {
+    display: block;
+  }
+  .label-issues .cs-notice:nth-child(2) {
+    display: flex;
+  }
+  .label-issues {
+    justify-self: center;
+    width: min(100%, 620px);
+  }
+  .label-tabs {
+    padding-top: 0;
+  }
+  .label-block {
+    scroll-margin-top: var(--space-6);
+  }
+}
+/* Genug Platz: alles gleichzeitig */
+@container (min-width: 1200px) {
+  .label-editor__areas {
+    grid-template-columns: 300px minmax(0, 1fr) 380px;
+  }
+  .label-stage {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+  .label-tabs {
+    display: none;
+  }
+  .label-panel,
+  .label-panel[data-open='false'] {
+    display: grid;
+    padding-top: 0;
+  }
+  .label-panel--templates {
+    grid-area: 1 / 1;
+    padding-bottom: var(--space-6);
+  }
+  .label-panel--label {
+    grid-area: 2 / 1;
+  }
+  .label-panel--blocks {
+    grid-area: 1 / 3 / -1 / 4;
+  }
+}

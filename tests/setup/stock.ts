@@ -14,6 +14,7 @@ import { createOrderService } from '../../src/server/orders/orders.ts';
 import { createArticleService } from '../../src/server/stock/articles.ts';
 import { createCaseService } from '../../src/server/stock/cases.ts';
 import { createDeviceService } from '../../src/server/stock/devices.ts';
+import { createLabelTemplateService } from '../../src/server/stock/label-templates.ts';
 import { createLabelService } from '../../src/server/stock/labels.ts';
 import { createLookupService } from '../../src/server/stock/lookup.ts';
 import { createCategoryService, createLocationService } from '../../src/server/stock/places.ts';
@@ -38,6 +39,7 @@ export async function stockServices(app: Pool, today: () => string = () => '2027
     categories: createCategoryService({ withTenant }),
     scale: createScaleService({ withTenant }),
     labels: createLabelService({ withTenant }),
+    labelTemplates: createLabelTemplateService({ withTenant }),
     lookup: createLookupService({ withTenant }),
     customers: createCustomerService({ withTenant }),
     orders: createOrderService({ withTenant, today }),

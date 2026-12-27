@@ -166,6 +166,8 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
         from case_items i join articles a on a.id = i.article_id join cases c on c.id = i.case_id
       union all select id, name from customers
       union all select id, name from orders
+      union all select id, name from label_templates
+      union all select id, name from label_sizes
       union all select b.id, coalesce(a.name, c.name) || ' für ' || o.name
         from bookings b join orders o on o.id = b.order_id
         left join articles a on a.id = b.article_id left join cases c on c.id = b.case_id

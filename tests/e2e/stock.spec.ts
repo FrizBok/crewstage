@@ -172,11 +172,12 @@ test('Etiketten haben die richtige Größe, und die Kamera liest sie', async ({ 
   await expect(chef.locator('canvas[data-ready]')).toHaveCount(4);
   expect(await pdfPages()).toEqual(Array(4).fill([50, 30]));
 
-  await chef.getByLabel('Etiketten').selectOption('62 × 29 mm');
-  await expect(chef.locator('.app-label')).toHaveCount(4);
-  expect(await pdfPages()).toEqual(Array(4).fill([62, 29]));
+  await chef.getByLabel('Vorlage').selectOption('Case, hochkant, 50 × 80 mm');
+  await expect(chef).toHaveURL(/vorlage=case/);
+  await expect(chef.locator('canvas[data-ready]')).toHaveCount(4);
+  await expect.poll(pdfPages).toEqual(Array(4).fill([50, 80]));
 
-  await chef.getByLabel('Etiketten').selectOption('A4-Bogen, 24 Stück zu 70 × 37 mm');
+  await chef.getByLabel('Vorlage').selectOption('A4-Bogen, 24 Stück zu 70 × 37 mm');
   await chef.getByLabel('Erstes freies Etikett').fill('22');
   await chef.getByLabel('Erstes freies Etikett').blur();
   await expect(chef).toHaveURL(/ab=22/);
@@ -298,9 +299,10 @@ test('keine Seite im Lager lässt sich am Handy seitlich verschieben', async ({ 
   await context.addCookies(await chef.context().cookies());
   const page = await context.newPage();
   for (const path of ['/lager', '/lager/neu', '/lager/cases', '/lager/cases/neu', '/lager/orte']
-    .concat(['/lager/gewerke', '/lager/staffel', '/lager/etiketten?format=bogen', '/scannen'])
+    .concat(['/lager/gewerke', '/lager/staffel', '/lager/etiketten?vorlage=bogen', '/scannen'])
     .concat([article!, `${article}/bearbeiten`, `${article}/geraete`, device!, packed!, '/mehr'])
-    .concat([`/lager/etiketten?format=bogen&geraete=${article!.split('/').at(-1)}`])) {
+    .concat(['/lager/etiketten/vorlagen'])
+    .concat([`/lager/etiketten?vorlage=bogen&geraete=${article!.split('/').at(-1)}`])) {
     await page.goto(path);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -334,7 +336,9 @@ test('am großen Bildschirm steht die Übersicht in zwei Spalten, und nichts rag
 
   for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ['', '/neu', '/cases', '/orte', '/gewerke', '/staffel', '/etiketten']) {
+    for (const path of ['', '/neu', '/cases', '/orte', '/gewerke', '/staffel', '/etiketten'].concat(
+      ['/etiketten/vorlagen'],
+    )) {
       await page.goto(`/lager${path}`);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -379,3 +383,77 @@ test('Geräte bekommen IDs mit den Kürzeln der Firma, und Etiketten gibt es als
   const png = await readFile(await file.path());
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([400, 240]);
 });
+
+test('Etiketten lassen sich aus Bausteinen selbst gestalten', async () => {
+  await chef.goto('/lager/etiketten');
+  await chef.getByRole('link', { name: 'Vorlagen bearbeiten' }).click();
+  const preview = chef.getByRole('region', { name: 'Vorschau' });
+  const save = chef.getByRole('button', { name: 'Speichern' });
+  await expect(preview.locator('canvas[data-ready]')).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  // Ohne QR-Code warnt die Vorschau, „Rückgängig“ holt ihn zurück.
+  await preview.getByRole('button', { name: 'QR-Code bearbeiten' }).click();
+  await chef.getByRole('button', { name: 'Entfernen' }).click();
+  await expect(preview.getByText('Ohne QR-Code lässt sich')).toBeVisible();
+  await preview.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(preview.getByRole('button', { name: 'QR-Code bearbeiten' })).toBeVisible();
+
+  await chef.getByRole('button', { name: 'Freier Text' }).click();
+  await chef.getByLabel('Text', { exact: true }).fill('Nur mit Fehlerstromschutz');
+  await showArea('Etikett');
+  await chef.getByRole('button', { name: 'Eigene Größe anlegen' }).click();
+  await chef.getByLabel('Name', { exact: true }).fill('Kabelrolle');
+  await chef.getByLabel('Breite in mm').fill('5');
+  await chef.getByLabel('Höhe in mm').fill('45,5');
+  await chef.getByRole('button', { name: 'Größe anlegen' }).click();
+  await expect(chef.getByText('Trag ein Maß von 10 bis 150 mm ein.')).toBeVisible();
+  await chef.getByLabel('Breite in mm').fill('60');
+  await chef.getByRole('button', { name: 'Größe anlegen' }).click();
+  await expect(chef.getByRole('button', { name: /Kabelrolle/ }).first()).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await chef.getByLabel('Name der Vorlage').fill('Stromverteiler');
+
+  // Wer jetzt geht, wird gefragt.
+  await chef.getByRole('link', { name: 'Etiketten' }).first().click();
+  await expect(chef.getByRole('heading', { name: 'Ohne Speichern verlassen?' })).toBeVisible();
+  await chef.getByRole('button', { name: 'Hier bleiben' }).click();
+  await save.click();
+  await expect(chef.getByText('Gespeichert', { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  await chef.getByRole('link', { name: 'Etiketten' }).first().click();
+  await chef
+    .getByRole('combobox', { name: 'Vorlage' })
+    .selectOption('Stromverteiler, 60 × 45,5 mm');
+  await chef.goto('/lager');
+  await chef.getByRole('link', { name: 'Robe Spiider' }).filter({ visible: true }).first().click();
+  await chef.getByRole('link', { name: 'Etiketten drucken' }).click();
+  // Die geänderte Vorlage war der Standard und gilt deshalb ohne Auswahl.
+  await expect(chef.locator('canvas[data-ready]').first()).toBeVisible();
+  const labels = await chef.locator('canvas').count();
+  // Auf ganze Millimeter gerundet, jedes Etikett auf genau einer Seite.
+  expect(await pdfPages()).toEqual(Array(labels).fill([60, 46]));
+  await chef.getByRole('link', { name: 'Vorlagen bearbeiten' }).click();
+  await expect(chef.getByRole('button', { name: /Freier Text Nur mit/ })).toBeVisible();
+
+  // Auch mit langem Namen und Warnungen bleibt am Handy alles im Bild.
+  await chef.setViewportSize({ width: 320, height: 640 });
+  await showArea('Etikett');
+  await chef.getByRole('button', { name: '40 × 20', exact: true }).click();
+  await chef.getByLabel('Name der Vorlage').fill('Stromverteiler mit Fehlerstromschutz');
+  await expect(preview.getByText('Passt nicht mehr aufs Etikett.').first()).toBeVisible();
+  const { width, height } = (await preview.boundingBox())!;
+  expect(width).toBe(320);
+  // Unter der Vorschau muss Platz für die Einstellungen bleiben.
+  expect(height).toBeLessThan(400);
+  await expect(save).toBeInViewport({ ratio: 1 });
+});
+
+/** Auf kleineren Bildschirmen liegen Bausteine, Etikett und Vorlagen hinter Reitern. */
+async function showArea(name: string) {
+  const tab = chef.getByRole('group', { name: 'Bereiche' }).getByRole('button', { name });
+  if (await tab.isVisible()) await tab.click();
+}

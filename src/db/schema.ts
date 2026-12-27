@@ -19,6 +19,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { Block } from '../server/stock/label-model.ts';
 
 /*
  * Firmentrennung, Protokoll und Rechte stehen nicht hier, sondern in den Migrationen
@@ -381,6 +382,46 @@ export const priceScales = pgTable('price_scales', {
   extraDayFactor: numeric({ precision: 6, scale: 2, mode: 'number' }).notNull(),
   ...timestamps,
 });
+
+const millimetres = () => numeric({ precision: 4, scale: 1, mode: 'number' }).notNull();
+
+/** Selbst gestaltete Etiketten. Fehlen sie, gelten die Vorlagen aus stock/label-model.ts. */
+export const labelTemplates = pgTable(
+  'label_templates',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    width: millimetres(),
+    height: millimetres(),
+    margin: millimetres(),
+    /** Auflösung des Druckers in Punkten je Zoll. */
+    dpi: integer().notNull(),
+    blocks: jsonb().$type<Block[]>().notNull(),
+    isDefault: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.companyId),
+    uniqueIndex('label_templates_default_unique')
+      .on(t.companyId)
+      .where(sql`${t.isDefault}`),
+  ],
+);
+
+/** Eigene Etikettengrößen zum Auswählen in den Vorlagen. */
+export const labelSizes = pgTable(
+  'label_sizes',
+  {
+    id: id(),
+    companyId: companyId(),
+    name: text().notNull(),
+    width: millimetres(),
+    height: millimetres(),
+    ...timestamps,
+  },
+  (t) => [index().on(t.companyId)],
+);
 
 /* Aufträge, siehe docs/plaene/phase-3-auftraege.md */
 
