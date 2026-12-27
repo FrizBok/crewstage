@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { can } from '../../../../../../server/permissions.ts';
-import { articles, locations } from '../../../../../../server/runtime.ts';
+import { articles, devices, locations } from '../../../../../../server/runtime.ts';
 import { requirePermission } from '../../../../../../server/session.ts';
 import { today } from '../../../../../../server/today.ts';
 import { BackLink, locationOptions } from '../../../_teile/details.tsx';
@@ -12,7 +12,11 @@ export const metadata: Metadata = { title: 'Geräte anlegen' };
 export default async function NewDevicesPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission('stock:manage');
   const { id } = await params;
-  const [article, locationList] = await Promise.all([articles.get(user, id), locations.list(user)]);
+  const [article, nextTag, locationList] = await Promise.all([
+    articles.get(user, id),
+    devices.nextTag(user, id),
+    locations.list(user),
+  ]);
   if (article?.kind !== 'device') notFound();
   return (
     <>
@@ -22,6 +26,7 @@ export default async function NewDevicesPage({ params }: { params: Promise<{ id:
       </div>
       <NewDevicesForm
         id={id}
+        nextTag={nextTag}
         locations={locationOptions(locationList)}
         showValue={can(user.roles, 'purchase:manage')}
         today={today()}

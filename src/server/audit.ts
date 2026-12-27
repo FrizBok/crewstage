@@ -1,5 +1,6 @@
 import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
 import { auditLog } from '../db/schema.ts';
+import { deviceNumberSql } from './stock/tags.ts';
 import type { createWithTenant, TenantContext, TenantTransaction } from '../db/tenant.ts';
 
 export const auditPageSize = 50;
@@ -159,7 +160,7 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
       union all select id, name from locations
       union all select id, name from articles
       union all select id, name from cases
-      union all select d.id, a.name || ', Nr. ' || d.inventory_number
+      union all select d.id, a.name || ', ' || ${deviceNumberSql}
         from devices d join articles a on a.id = d.article_id
       union all select i.id, a.name || ' in ' || c.name
         from case_items i join articles a on a.id = i.article_id join cases c on c.id = i.case_id
@@ -168,7 +169,7 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
       union all select b.id, coalesce(a.name, c.name) || ' für ' || o.name
         from bookings b join orders o on o.id = b.order_id
         left join articles a on a.id = b.article_id left join cases c on c.id = b.case_id
-      union all select i.id, coalesce(a.name || coalesce(', Nr. ' || d.inventory_number, ''), c.name)
+      union all select i.id, coalesce(a.name || coalesce(', ' || ${deviceNumberSql}, ''), c.name)
           || ' auf ' || o.name
         from issued_items i join orders o on o.id = i.order_id
         left join articles a on a.id = i.article_id left join devices d on d.id = i.device_id

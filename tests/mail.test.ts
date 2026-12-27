@@ -104,6 +104,8 @@ describe('E-Mail-Versand', () => {
       postalCode: '',
       city: '',
       email: 'Info@example.com',
+      phone: '',
+      shortCode: '',
     });
     expect(await service.company.send(tenant, mail)).toBe(true);
     expect(received.at(-1)).toContain('From: Buehne und Ton <post@example.org>');

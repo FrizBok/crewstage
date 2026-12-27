@@ -10,11 +10,13 @@ import { addDevices } from '../../../actions.ts';
 
 export function NewDevicesForm({
   id,
+  nextTag,
   locations,
   showValue,
   today,
 }: {
   id: string;
+  nextTag: string | null;
   locations: Option[];
   showValue: boolean;
   today: string;
@@ -31,7 +33,7 @@ export function NewDevicesForm({
         defaultValue="1"
         state={state}
       />
-      <DeviceFields showValue={showValue} today={today} state={state} />
+      <DeviceFields nextTag={nextTag} showValue={showValue} today={today} state={state} />
       <LocationField emptyLabel="Wie das Material" locations={locations} state={state} />
       <div className="app-actions">
         <SubmitButton>Geräte anlegen</SubmitButton>

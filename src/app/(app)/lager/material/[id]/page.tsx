@@ -8,6 +8,7 @@ import { articles, audit, bookings, priceScale } from '../../../../../server/run
 import { requirePermission, tenantOf } from '../../../../../server/session.ts';
 import { euroInput, formatEuro } from '../../../../../server/stock/amounts.ts';
 import { rentalPriceCents } from '../../../../../server/stock/pricing.ts';
+import { deviceNumber } from '../../../../../server/stock/tags.ts';
 import { today } from '../../../../../server/today.ts';
 import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, History } from '../../_teile/details.tsx';
@@ -183,7 +184,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
                   <li key={device.id}>
                     <Link className="cs-row app-row-link" href={`/lager/geraete/${device.id}`}>
                       <div className="cs-row__text">
-                        <div className="cs-strong">Nr. {device.inventoryNumber}</div>
+                        <div className="cs-strong">{deviceNumber(device)}</div>
                         <div className="cs-small cs-muted app-changes">
                           {[device.serialNumber, device.case ?? device.location]
                             .filter(Boolean)

@@ -12,7 +12,7 @@ export interface Found {
 
 /**
  * Findet ein Teil anhand dessen, was gescannt oder getippt wurde: QR-Code, Kennung vom Etikett,
- * Inventarnummer oder Seriennummer.
+ * Geräte-ID, Inventarnummer oder Seriennummer.
  */
 export async function lookUp(tx: TenantTransaction, text: string): Promise<Found | null> {
   const wanted = text.trim();
@@ -32,6 +32,12 @@ export async function lookUp(tx: TenantTransaction, text: string): Promise<Found
       if (row) return { type, id: row.id };
     }
   }
+
+  const [byTag] = await tx
+    .select({ id: devices.id })
+    .from(devices)
+    .where(and(ne(devices.tag, ''), eq(sql`lower(${devices.tag})`, wanted.toLowerCase())));
+  if (byTag) return { type: 'device', id: byTag.id };
 
   const number = /^(?:nr\.?\s*)?(\d{1,9})$/i.exec(wanted)?.[1];
   if (number) {

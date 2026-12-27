@@ -2,11 +2,15 @@ import encodeQR from 'qr';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { baseUrl } from '../../../../server/base-url.ts';
-import { company, labels } from '../../../../server/runtime.ts';
+import { company, devices, labels } from '../../../../server/runtime.ts';
+import { can } from '../../../../server/permissions.ts';
 import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { type Label, type LabelSelection, maxLabels } from '../../../../server/stock/labels.ts';
+import { ActionButton } from '../../../../components/confirm.tsx';
 import { StockHeader } from '../_teile/header.tsx';
-import { formats, type FormatName } from './formats.ts';
+import { assignTags } from '../actions.ts';
+import { formatOf, type FormatName, isFormatName } from './formats.ts';
+import { LabelPictures } from './pictures.tsx';
 import { PrintPanel } from './print-panel.tsx';
 
 export const metadata: Metadata = { title: 'Etiketten' };
@@ -34,14 +38,22 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   const user = await requirePermission('stock:manage');
   const params = await searchParams;
   const selection = selectionFrom(params);
-  const format: FormatName = params.format === 'bogen' ? 'bogen' : 'rolle';
-  const { perPage, page, label: size } = formats[format];
+  const format: FormatName = isFormatName(params.format) ? params.format : 'klein';
+  const { perPage, page, label: size, dpi } = formatOf(format);
   const first = Math.min(Math.max(Math.trunc(Number(params.ab)) || 1, 1), perPage);
 
-  const [list, { name: companyName }] = await Promise.all([
+  const [list, untagged, { name: companyName, phone, logoFileId }] = await Promise.all([
     labels.list(user, selection),
+    devices.untagged(user),
     company.get(tenantOf(user)),
   ]);
+  const pictures = dpi
+    ? {
+        labels: list.map((label) => ({ ...label, url: urlOf(label) })),
+        sender: { name: companyName, phone, logoUrl: logoFileId && `/api/logo/${logoFileId}` },
+        dpi,
+      }
+    : null;
   // Auf einem angebrochenen Bogen bleiben die ersten Plätze leer.
   const slots: (Label | null)[] = [...Array<null>(first - 1).fill(null), ...list];
   const pages = Array.from({ length: Math.ceil(slots.length / perPage) }, (_, i) =>
@@ -87,17 +99,24 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                   als gedruckt abhakst.
                 </p>
               )}
+              {list.some((label) => label.type === 'device' && !label.tag) && (
+                <TagNotice {...untagged} canEditCompany={can(user.roles, 'company:update')} />
+              )}
               <PrintPanel
                 ids={list.filter((label) => label.type !== 'article').map((label) => label.id)}
                 format={format}
                 first={first}
+                pictures={pictures}
               />
             </>
           )}
         </section>
         {list.length > 0 && (
+          <style>{`@page { size: ${page.width}mm ${page.height}mm; margin: 0 }`}</style>
+        )}
+        {pictures && list.length > 0 && <LabelPictures {...pictures} />}
+        {!pictures && list.length > 0 && (
           <div className="app-sheets" data-theme="light">
-            <style>{`@page { size: ${page.width}mm ${page.height}mm; margin: 0 }`}</style>
             {pages.map((slotsOnPage, i) => (
               <div
                 className={`app-sheet app-sheet--${format}`}
@@ -122,11 +141,51 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   );
 }
 
+const urlOf = (label: Label) => `${baseUrl()}/e/${label.code}`;
+
+/** Geräte ohne ID bekommen hier eine, bevor ihr Etikett entsteht. */
+function TagNotice({
+  all,
+  ready,
+  canEditCompany,
+}: {
+  all: number;
+  ready: number;
+  canEditCompany: boolean;
+}) {
+  if (all === 0) return null;
+  const who = all === 1 ? '1 Gerät hat' : `${all} Geräte haben`;
+  return (
+    <div className="cs-notice">
+      <p className="cs-notice__text">
+        {who} noch keine Geräte-ID.{' '}
+        {ready === 0 && (
+          <>
+            CrewStage vergibt IDs wie ABC-TON-0001, sobald das{' '}
+            <Link className="app-link" href="/lager/gewerke">
+              Gewerk
+            </Link>{' '}
+            und{' '}
+            {canEditCompany ? (
+              <Link className="app-link" href="/einstellungen/firma">
+                eure Firma
+              </Link>
+            ) : (
+              'eure Firma'
+            )}{' '}
+            ein Kürzel haben.
+          </>
+        )}
+      </p>
+      {ready > 0 && <ActionButton action={assignTags}>IDs vergeben</ActionButton>}
+    </div>
+  );
+}
+
 function LabelContent({ label, companyName }: { label: Label; companyName: string }) {
-  const url = `${baseUrl()}/e/${label.code}`;
   return (
     <>
-      <QrCode text={url} />
+      <QrCode text={urlOf(label)} />
       <div className="app-label__text">
         <strong>{label.title}</strong>
         <span className="app-label__detail">{label.detail}</span>

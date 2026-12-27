@@ -31,7 +31,7 @@ export function ScanPanel({ orderId, mode }: { orderId: string; mode: ScanMode }
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          hint="Inventarnummer, Seriennummer oder die Kennung unter dem QR-Code."
+          hint="Geräte-ID, Inventarnummer, Seriennummer oder die Kennung unter dem QR-Code."
           // Der Fehler steht schon groß darüber.
           state={state.errors?.text ? {} : state}
         />

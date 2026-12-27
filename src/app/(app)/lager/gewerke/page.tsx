@@ -22,10 +22,13 @@ export default async function CategoriesPage() {
         <section className="app-section">
           <h2 className="cs-title-2">Gewerke</h2>
           <ul className="app-full app-row-grid">
-            {(await categories.list(user)).map(({ id, name, articles }) => (
+            {(await categories.list(user)).map(({ id, name, shortCode, articles }) => (
               <li key={id}>
                 <Link className="cs-row app-row-link" href={`/lager/gewerke/${id}`}>
-                  <span className="cs-row__text cs-strong">{name}</span>
+                  <span className="cs-row__text">
+                    <span className="cs-strong">{name}</span>
+                    {shortCode && <span className="cs-muted"> {shortCode}</span>}
+                  </span>
                   <span className="cs-small cs-muted">{articles} Artikel</span>
                   <ChevronRight className="cs-icon" aria-hidden />
                 </Link>

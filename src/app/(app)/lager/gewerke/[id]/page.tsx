@@ -4,7 +4,7 @@ import { ConfirmButton } from '../../../../../components/confirm.tsx';
 import { categories } from '../../../../../server/runtime.ts';
 import { requirePermission } from '../../../../../server/session.ts';
 import { BackLink } from '../../_teile/details.tsx';
-import { removeCategory, renameCategory } from '../../actions.ts';
+import { removeCategory, updateCategory } from '../../actions.ts';
 import { CategoryForm } from '../form.tsx';
 
 export const metadata: Metadata = { title: 'Gewerk bearbeiten' };
@@ -20,7 +20,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
         <BackLink href="/lager/gewerke">Gewerke</BackLink>
         <h1 className="cs-title-1">{one.name}</h1>
       </div>
-      <CategoryForm action={renameCategory.bind(null, id)} submit="Speichern" name={one.name} />
+      <CategoryForm action={updateCategory.bind(null, id)} submit="Speichern" category={one} />
       <section className="app-section">
         <ConfirmButton
           label="Gewerk löschen"

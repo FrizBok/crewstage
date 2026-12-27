@@ -10,7 +10,10 @@ import { removeLogo, saveCompany, saveLogo } from './actions.ts';
 export function CompanyForm({
   company,
 }: {
-  company: Record<'name' | 'street' | 'postalCode' | 'city' | 'email', string>;
+  company: Record<
+    'name' | 'street' | 'postalCode' | 'city' | 'email' | 'phone' | 'shortCode',
+    string
+  >;
 }) {
   const [state, action] = useActionState(saveCompany, {});
   return (
@@ -53,6 +56,27 @@ export function CompanyForm({
         autoComplete="off"
         defaultValue={company.email}
         hint="Hierhin antworten Kunden, wenn CrewStage für euch etwas verschickt."
+        state={state}
+      />
+      <TextField
+        name="phone"
+        label="Telefon"
+        type="tel"
+        autoComplete="off"
+        defaultValue={company.phone}
+        hint="Steht auf euren Etiketten, falls jemand etwas findet."
+        state={state}
+      />
+      <TextField
+        name="shortCode"
+        label="Kürzel für Geräte-IDs"
+        placeholder="ABC"
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={5}
+        defaultValue={company.shortCode}
+        hint="Damit beginnen eure Geräte-IDs, zum Beispiel ABC-TON-0001."
         state={state}
       />
       <div className="app-actions">

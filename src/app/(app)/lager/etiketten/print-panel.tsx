@@ -1,21 +1,25 @@
 'use client';
 
-import { Check, Printer } from 'lucide-react';
+import { Check, ImageDown, Printer } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { SelectField, TextField } from '../../../../components/fields.tsx';
 import { markPrinted } from './actions.ts';
 import { type FormatName, formats } from './formats.ts';
+import { drawLabel, loadParts, type PictureLabel, type Sender } from './picture.ts';
 
 export function PrintPanel({
   ids,
   format,
   first,
+  pictures,
 }: {
   /** Was nach dem Drucken als erledigt gilt. */
   ids: string[];
   format: FormatName;
   first: number;
+  /** Nur bei Formaten, die CrewStage selbst Punkt für Punkt zeichnet. */
+  pictures: { labels: PictureLabel[]; sender: Sender; dpi: number } | null;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -64,10 +68,27 @@ export function PrintPanel({
           <Printer className="cs-icon" aria-hidden />
           Drucken
         </button>
-        <span className="cs-small cs-muted">
-          Stell im Druckfenster „Tatsächliche Größe“ oder 100 % ein, ohne Ränder.
-        </span>
+        {pictures && (
+          <button
+            type="button"
+            className="cs-button cs-button--secondary"
+            disabled={isPending}
+            onClick={() =>
+              startTransition(async () => {
+                if (await handOver(await filesOf(pictures))) setWasPrinted(true);
+              })
+            }
+          >
+            <ImageDown className="cs-icon" aria-hidden />
+            Als Bild
+          </button>
+        )}
       </div>
+      <p className="cs-small cs-muted">
+        Stell im Druckfenster „Tatsächliche Größe“ oder 100 % ein, ohne Ränder.
+        {pictures &&
+          ' Druckst du über die App des Druckers, nimm „Als Bild“ und füg das Bild dort auf einem Etikett von 50 × 30 mm ein.'}
+      </p>
       {wasPrinted && ids.length > 0 && (
         <div className="cs-notice" role="status">
           <p className="cs-notice__text cs-strong">Sind die Etiketten richtig herausgekommen?</p>
@@ -89,4 +110,43 @@ export function PrintPanel({
       )}
     </>
   );
+}
+
+async function filesOf({
+  labels,
+  sender,
+  dpi,
+}: {
+  labels: PictureLabel[];
+  sender: Sender;
+  dpi: number;
+}): Promise<File[]> {
+  const logo = await loadParts(sender);
+  return Promise.all(
+    labels.map(async (label) => {
+      const canvas = document.createElement('canvas');
+      drawLabel(canvas, label, sender, logo, dpi);
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+      const name = `${label.tag || label.code} ${label.title}`.replace(/[^\p{L}\p{N}._-]+/gu, ' ');
+      return new File([blob!], `${name.trim()}.png`, { type: 'image/png' });
+    }),
+  );
+}
+
+/** Am Handy das Teilen-Menü, dort lassen sich Bilder auch sichern. Am PC lädt der Browser sie herunter. */
+async function handOver(files: File[]): Promise<boolean> {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+    return navigator.share({ files }).then(
+      () => true,
+      () => false,
+    );
+  }
+  for (const file of files) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+  return true;
 }

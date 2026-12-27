@@ -445,6 +445,98 @@ describe('Etiketten', () => {
   });
 });
 
+describe('Geräte-IDs', () => {
+  const tagsOf = async (actor: Actor, id: string) =>
+    (await stock.articles.get(actor, id))!.devices.map((device) => device.tag);
+
+  it('übernimmt vorhandene und zählt von der höchsten weiter', async () => {
+    const { chef, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    await useShortCodes('abc', 'Ton');
+    const first = await devicesOf('Shure SM58', { count: '3', tags: 'abc-ton-0011\nAlt 7' });
+    expect(await tagsOf(chef, first)).toEqual(['abc-ton-0011', 'Alt 7', 'ABC-TON-0012']);
+    expect(await stock.devices.nextTag(chef, first)).toBe('ABC-TON-0013');
+    // Die Nummern laufen je Gewerk, nicht je Material.
+    expect(await tagsOf(chef, await devicesOf('Yamaha DM7'))).toEqual(['ABC-TON-0013']);
+  });
+
+  it('vergibt ohne Kürzel keine und holt es auf Wunsch nach', async () => {
+    const { chef, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    const id = await devicesOf('Shure SM58', { count: '3' });
+    const [, second, retired] = (await stock.articles.get(chef, id))!.devices;
+    await stock.devices.setCondition(chef, retired!.id, 'retired');
+    await stock.labels.markPrinted(chef, [second!.id]);
+    expect(await tagsOf(chef, id)).toEqual(['', '', '']);
+    expect(await stock.devices.nextTag(chef, id)).toBeNull();
+    expect(await stock.devices.untagged(chef)).toEqual({ all: 2, ready: 0 });
+    expect(await stock.devices.assignTags(chef)).toBe(0);
+
+    await useShortCodes('ABC', 'TON');
+    expect(await stock.devices.untagged(chef)).toEqual({ all: 2, ready: 2 });
+    expect(await stock.devices.assignTags(chef)).toBe(2);
+    expect(await tagsOf(chef, id)).toEqual(['ABC-TON-0001', 'ABC-TON-0002', '']);
+    // Auf dem alten Etikett fehlt die ID, es kommt also noch einmal dran.
+    expect((await stock.labels.list(chef, null)).map((label) => label.detail)).toEqual([
+      'ABC-TON-0001',
+      'ABC-TON-0002',
+    ]);
+  });
+
+  it('vergibt auch gleichzeitig keine doppelt', async () => {
+    const { chef, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    await useShortCodes('ABC', 'TON');
+    const id = await devicesOf('Shure SM58');
+    await Promise.all(Array.from({ length: 5 }, () => stock.devices.add(chef, id, { count: '4' })));
+    expect(new Set(await tagsOf(chef, id)).size).toBe(21);
+  });
+
+  it('weist doppelte, zu lange und unpassende Angaben am richtigen Feld ab', async () => {
+    const { chef, categoryId, devicesOf } = await stockCompany(owner, stock);
+    const id = await devicesOf('Shure SM58', { tags: 'A-1' });
+    const other = await devicesOf('Yamaha DM7');
+    const device = (await stock.articles.get(chef, other))!.devices[0]!;
+    for (const tags of ['B-1\nb-1', 'a-1', 'x'.repeat(21)]) {
+      await expect(stock.devices.add(chef, id, { tags })).rejects.toMatchObject({ field: 'tags' });
+    }
+    await expect(stock.devices.update(chef, device.id, { tag: 'a-1' })).rejects.toMatchObject({
+      field: 'tag',
+    });
+    for (const shortCode of ['ZULANG', 'A-B', '.*']) {
+      await expect(
+        stock.categories.update(chef, categoryId, { name: 'Ton', shortCode }),
+      ).rejects.toMatchObject({ field: 'shortCode' });
+    }
+  });
+
+  it('gilt beim Suchen, Scannen, Einpacken und im Verlauf', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    const id = await devicesOf('Shure SM58', { tags: 'ABC-TON-0001' });
+    const device = (await stock.articles.get(chef, id))!.devices[0]!;
+    expect(await names(chef, { search: 'ton-0001' })).toEqual(['Shure SM58']);
+    expect(await stock.lookup.find(chef, ' abc-ton-0001 ')).toEqual({
+      type: 'device',
+      id: device.id,
+    });
+    const caseId = await stock.cases.create(chef, { name: 'Funkcase' });
+    expect(await stock.cases.addDevice(chef, caseId, 'ABC-TON-0001')).toBe(
+      'Shure SM58, ABC-TON-0001',
+    );
+    await stock.labels.markPrinted(chef, [device.id]);
+    await stock.devices.update(chef, device.id, { tag: 'ABC-TON-0009' });
+    expect((await stock.devices.get(chef, device.id))!.labelPrinted).toBe(false);
+    const [entry] = await stock.audit.history(
+      { companyId: chef.companyId, userId: chef.id },
+      'devices',
+      device.id,
+      [],
+    );
+    expect(auditTitle(entry!)).toContain('das Gerät Shure SM58, ABC-TON-0009 geändert');
+    expect(auditChanges(entry!).sort()).toEqual([
+      'Etikett muss neu gedruckt werden',
+      'Geräte-ID: ABC-TON-0001 → ABC-TON-0009',
+    ]);
+  });
+});
+
 describe('Firmentrennung', () => {
   it('lässt eine andere Firma nichts sehen, finden, ändern oder benutzen', async () => {
     const a = await stockCompany(owner, stock);

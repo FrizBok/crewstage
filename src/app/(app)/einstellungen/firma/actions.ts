@@ -15,6 +15,8 @@ export async function saveCompany(_: FormState, data: FormData): Promise<FormSta
       postalCode: data.get('postalCode'),
       city: data.get('city'),
       email: data.get('email'),
+      phone: data.get('phone'),
+      shortCode: data.get('shortCode'),
     });
     refresh();
     return { done: 'Gespeichert' };

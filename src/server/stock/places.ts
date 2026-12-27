@@ -3,6 +3,7 @@ import { explainViolations } from '../../db/errors.ts';
 import { articles, categories, locations } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError, requiredText } from '../input.ts';
+import { shortCodeOf } from './tags.ts';
 import { type Actor, byName, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 
 export interface Location {
@@ -120,26 +121,35 @@ export function createLocationService({ withTenant }: StockOptions) {
   return { list, create, update, remove };
 }
 
+type CategoryInput = Record<'name' | 'shortCode', unknown>;
+
 export function createCategoryService({ withTenant }: StockOptions) {
   const violations = {
     categories_name_unique: ['name', 'Dieses Gewerk gibt es schon.'],
     articles_category_fk: ['form', 'Dazu gehört noch Material. Ordne es zuerst um.'],
   } as const;
-  const checkedName = (name: unknown) =>
-    requiredText('name', name, 'Trag den Namen des Gewerks ein.', 40);
+  const checked = (input: CategoryInput) => ({
+    name: requiredText('name', input.name, 'Trag den Namen des Gewerks ein.', 40),
+    shortCode: shortCodeOf('shortCode', input.shortCode),
+  });
 
   const list = (actor: Actor) =>
     withTenant(tenantOf(actor), (tx) =>
       tx
-        .select({ id: categories.id, name: categories.name, articles: count(articles.id) })
+        .select({
+          id: categories.id,
+          name: categories.name,
+          shortCode: categories.shortCode,
+          articles: count(articles.id),
+        })
         .from(categories)
         .leftJoin(articles, eq(articles.categoryId, categories.id))
         .groupBy(categories.id)
         .orderBy(asc(categories.position), asc(categories.name)),
     );
 
-  async function create(actor: Actor, name: unknown) {
-    const values = { companyId: actor.companyId, name: checkedName(name) };
+  async function create(actor: Actor, input: CategoryInput) {
+    const values = { companyId: actor.companyId, ...checked(input) };
     await explainViolations(violations, () =>
       withTenant(tenantOf(actor), (tx) =>
         tx.insert(categories).values({
@@ -150,8 +160,8 @@ export function createCategoryService({ withTenant }: StockOptions) {
     );
   }
 
-  async function rename(actor: Actor, id: string, name: unknown) {
-    const values = { name: checkedName(name) };
+  async function update(actor: Actor, id: string, input: CategoryInput) {
+    const values = checked(input);
     const { rowCount } = await explainViolations(violations, () =>
       withTenant(tenantOf(actor), (tx) =>
         tx.update(categories).set(values).where(eq(categories.id, id)),
@@ -166,5 +176,5 @@ export function createCategoryService({ withTenant }: StockOptions) {
     );
   }
 
-  return { list, create, rename, remove };
+  return { list, create, update, remove };
 }

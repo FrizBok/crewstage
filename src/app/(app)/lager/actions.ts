@@ -137,6 +137,13 @@ export async function addDevices(id: string, _: FormState, data: FormData): Prom
   });
 }
 
+export async function assignTags(_: FormState, data: FormData): Promise<FormState> {
+  return run('stock:manage', data, async (user) => {
+    await devices.assignTags(user);
+    return {};
+  });
+}
+
 export async function updateDevice(id: string, _: FormState, data: FormData): Promise<FormState> {
   return run('stock:manage', data, async (user, input) => {
     await devices.update(user, id, input);
@@ -248,14 +255,14 @@ export async function removeLocation(id: string, _: FormState, data: FormData): 
 
 export async function createCategory(_: FormState, data: FormData): Promise<FormState> {
   return run('stock:manage', data, async (user, input) => {
-    await categories.create(user, input.name);
+    await categories.create(user, { name: input.name, shortCode: input.shortCode });
     return { done: 'Gewerk angelegt' };
   });
 }
 
-export async function renameCategory(id: string, _: FormState, data: FormData): Promise<FormState> {
+export async function updateCategory(id: string, _: FormState, data: FormData): Promise<FormState> {
   return run('stock:manage', data, async (user, input) => {
-    await categories.rename(user, id, input.name);
+    await categories.update(user, id, { name: input.name, shortCode: input.shortCode });
     return saved;
   });
 }
