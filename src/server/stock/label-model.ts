@@ -165,6 +165,12 @@ export interface LabelSetup {
   sizes: LabelSize[];
 }
 
+/**
+ * Was im QR-Code steht. In Großbuchstaben braucht dieselbe Adresse weniger und damit größere Felder,
+ * das macht ihn auf kleinen Etiketten lesbar. Ältere Etiketten tragen sie klein, beides gilt.
+ */
+export const labelAddress = (baseUrl: string, code: string) => `${baseUrl}/e/${code}`.toUpperCase();
+
 export const sideRange = [10, 150] as const;
 export const marginRange = [0, 6] as const;
 export const textLimits = { name: 40, text: 80, caption: 30 };
@@ -223,6 +229,13 @@ export const startTemplates: LabelTemplate[] = [
     ['tag', { size: 9, push: true, captionAt: 'none' }],
     ['company', { place: 'main', size: 6, bold: false, lines: 1, captionAt: 'none' }],
     ['code'],
+  ]),
+  startTemplate('kabel', 'Kabel', { width: 30, height: 15, margin: 1.2 }, [
+    ['tag', { size: 7.5, captionAt: 'none' }],
+    // Drei Zeilen, damit die Länge auch bei langen Namen noch draufpasst.
+    ['title', { size: 7.5, lines: 3, push: true }],
+    // Rechts und unten bleibt wenig Rand, dafür sind die Felder einen halben Millimeter groß.
+    ['code', { size: 12.5 }],
   ]),
   startTemplate('case', 'Case, hochkant', { width: 50, height: 80, margin: 2.5 }, [
     ['logo', { size: 7 }],

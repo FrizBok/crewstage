@@ -18,8 +18,14 @@ export interface Label {
   code: string;
 }
 
-/** Was gedruckt werden soll. Ohne Angabe alles, was noch kein Etikett hat. */
-export type LabelSelection = { type: Label['type'] | 'devicesOf'; id: string } | null;
+/**
+ * Was gedruckt werden soll. Ohne Angabe alles, was noch kein Etikett hat, mit „category“ davon nur
+ * die Geräte eines Gewerks.
+ */
+export type LabelSelection = {
+  type: Label['type'] | 'devicesOf' | 'category';
+  id: string;
+} | null;
 
 /** So viele Etiketten kommen höchstens auf einmal; der Rest folgt im nächsten Durchgang. */
 export const maxLabels = 480;
@@ -27,6 +33,7 @@ export const maxLabels = 480;
 export function createLabelService({ withTenant }: StockOptions) {
   async function list(actor: Actor, selection: LabelSelection): Promise<Label[]> {
     if (selection && !isId(selection.id)) return [];
+    const isOpen = and(eq(devices.labelPrinted, false), ne(devices.condition, 'retired'));
     return withTenant(tenantOf(actor), async (tx) => {
       const deviceLabels = async (where: SQL | undefined): Promise<Label[]> =>
         (
@@ -78,6 +85,8 @@ export function createLabelService({ withTenant }: StockOptions) {
           return deviceLabels(
             and(eq(devices.articleId, selection.id), ne(devices.condition, 'retired')),
           );
+        case 'category':
+          return deviceLabels(and(eq(articles.categoryId, selection.id), isOpen));
         case 'case':
           return caseLabels(eq(cases.id, selection.id));
         case 'article':
@@ -97,9 +106,7 @@ export function createLabelService({ withTenant }: StockOptions) {
         default:
           return [
             ...(await caseLabels(and(eq(cases.labelPrinted, false), cases.active)!)),
-            ...(await deviceLabels(
-              and(eq(devices.labelPrinted, false), ne(devices.condition, 'retired')),
-            )),
+            ...(await deviceLabels(isOpen)),
           ].slice(0, maxLabels);
       }
     });

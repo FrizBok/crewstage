@@ -1,6 +1,8 @@
+import encodeQR from 'qr';
 import { describe, expect, it } from 'vitest';
 import { euroCents, factor, formatEuro, wholeNumber } from '../src/server/stock/amounts.ts';
 import { codeIn, newCode } from '../src/server/stock/codes.ts';
+import { labelAddress } from '../src/server/stock/label-model.ts';
 import { rentalPriceCents, suggestedScale } from '../src/server/stock/pricing.ts';
 
 describe('Beträge und Zahlen aus dem Formular', () => {
@@ -81,9 +83,16 @@ describe('Kennung auf dem Etikett', () => {
       `https://crewstage.example.com/e/${code}`,
       `http://alte-adresse.example:8080/e/${code}/`,
       `HTTPS://CREWSTAGE.EXAMPLE.COM/e/${code.toUpperCase()}`,
+      labelAddress('https://crewstage.example.com', code),
     ]) {
       expect(codeIn(text)).toBe(code);
     }
+  });
+
+  it('ergibt mit einer kurzen Domain einen QR-Code, der aufs Kabeletikett passt', () => {
+    const address = labelAddress('https://buehnen-x.de', newCode());
+    // 25 Felder zu 0,5 mm. Mit kleinen Buchstaben wären es 29 und damit 14,5 mm.
+    expect(encodeQR(address, 'raw', { ecc: 'medium', border: 1 })).toHaveLength(25 + 2);
   });
 
   it.each(['', 'https://example.com/speisekarte', 'WIFI:S:Halle;;', '4012345678901'])(

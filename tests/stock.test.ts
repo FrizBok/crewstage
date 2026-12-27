@@ -454,6 +454,23 @@ describe('Etiketten', () => {
     expect(await stock.labels.list(chef, { type: 'devicesOf', id })).toHaveLength(2);
     expect(await stock.labels.list(chef, { type: 'device', id: 'unsinn' })).toEqual([]);
   });
+
+  it('lässt sich auf ein Gewerk eingrenzen', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    await stock.categories.create(chef, { name: 'Kabel', shortCode: '' });
+    const cables = (await stock.categories.list(chef)).find((one) => one.name === 'Kabel')!.id;
+    await devicesOf('Robe Spiider');
+    await stock.cases.create(chef, { name: 'Lichtcase' });
+    await devicesOf('HDMI-Kabel 5 m', { categoryId: cables, count: '2' });
+    const open = () => stock.labels.list(chef, { type: 'category', id: cables });
+
+    expect((await open()).map((label) => label.title)).toEqual([
+      'HDMI-Kabel 5 m',
+      'HDMI-Kabel 5 m',
+    ]);
+    await stock.labels.markPrinted(chef, [(await open())[0]!.id]);
+    expect(await open()).toHaveLength(1);
+  });
 });
 
 describe('Geräte-IDs', () => {

@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, devices, expect, type Page, test } from '@playwright/test';
+import decodeQR from 'qr/decode.js';
 
 /* Setzt auf first-day.spec.ts auf: Firma, Chef und der Techniker Jo sind schon da. */
 
@@ -33,7 +34,14 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test('ohne Anmeldung ist das Lager zu', async ({ page }) => {
-  for (const path of ['/lager', '/lager/neu', '/scannen', '/e/0123456789', '/mehr']) {
+  for (const path of [
+    '/lager',
+    '/lager/neu',
+    '/scannen',
+    '/e/0123456789',
+    '/E/0123456789',
+    '/mehr',
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL('/anmelden');
   }
@@ -417,6 +425,35 @@ test('viele Kabel entstehen auf einmal, mit fortlaufenden IDs ab einer Startnumm
   await chef.getByLabel('Anzahl Geräte').fill('2');
   await chef.getByRole('button', { name: 'Geräte anlegen' }).click();
   await expect(chef.getByText('2 Geräte angelegt')).toBeVisible();
+});
+
+test('für Kabel gibt es ein kleines Etikett, dessen QR-Code lesbar bleibt', async () => {
+  await chef.goto('/lager/etiketten');
+  await chef.getByLabel('Gewerk').selectOption('Kabel');
+  await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 52' })).toBeVisible();
+  await chef.getByLabel('Vorlage').selectOption({ label: 'Kabel, 30 × 15 mm' });
+  const label = chef.getByRole('img', { name: 'Etikett Schuko 10 m, ABC-K-00120' });
+  // 30 mm bei 203 dpi. Bis dahin steht dort noch die vorige Vorlage.
+  await expect(label).toHaveAttribute('width', '240');
+  // Gelesen wird das gezeichnete Etikett, mit etwas Weiß darum wie auf dem Trägerband.
+  const { size, photo } = await label.evaluate((canvas: HTMLCanvasElement) => {
+    const { width, height } = canvas;
+    const context = new OffscreenCanvas(width + 40, height + 40).getContext('2d')!;
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, width + 40, height + 40);
+    context.drawImage(canvas, 20, 20);
+    const { data } = context.getImageData(0, 0, width + 40, height + 40);
+    return {
+      size: [width, height],
+      photo: { width: width + 40, height: height + 40, data: [...data] },
+    };
+  });
+  expect(size).toEqual([240, 120]);
+  const address = decodeQR({ ...photo, data: Uint8Array.from(photo.data) });
+  expect(address).toMatch(/^HTTP.*\/E\/[0-9A-Z]{10}$/);
+  await chef.goto(address);
+  await expect(chef).toHaveURL(/\/lager\/geraete\//);
+  await expect(chef.getByText('ABC-K-00120').first()).toBeVisible();
 });
 
 test('Etiketten lassen sich aus Bausteinen selbst gestalten', async () => {

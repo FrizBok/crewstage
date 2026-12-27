@@ -22,7 +22,12 @@ beforeAll(async () => {
 });
 afterAll(() => Promise.all([owner.end(), app.end()]));
 
-const [device, small, tall] = startTemplates as [LabelTemplate, LabelTemplate, LabelTemplate];
+const [device, small, cable, tall] = startTemplates as [
+  LabelTemplate,
+  LabelTemplate,
+  LabelTemplate,
+  LabelTemplate,
+];
 const save = (
   actor: Actor,
   changes: Partial<{
@@ -54,7 +59,7 @@ describe('Etiketten-Vorlagen', () => {
 
   it('kommen so zurück, wie sie gespeichert wurden, unter einer eigenen Kennung', async () => {
     const { chef } = await stockCompany(owner, stock);
-    const ids = await save(chef, { templates: [device, small, tall] });
+    const ids = await save(chef, { templates: [device, small, cable, tall] });
     expect(await templatesOf(chef)).toEqual(
       startTemplates.map((one) => ({ ...one, id: ids[one.id] })),
     );

@@ -9,6 +9,8 @@ const config: NextConfig = {
     // Etwas mehr als das größte erlaubte Bild (src/server/files.ts).
     serverActions: { bodySizeLimit: '6mb' },
   },
+  // So steht die Adresse in den QR-Codes, siehe labelAddress in src/server/stock/label-model.ts.
+  rewrites: async () => [{ source: '/E/:code', destination: '/e/:code' }],
   headers: async () => [
     {
       source: '/(.*)',

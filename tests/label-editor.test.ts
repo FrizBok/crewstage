@@ -8,6 +8,7 @@ import {
   relocate,
   startState,
 } from '../src/app/(app)/lager/etiketten/vorlagen/setup-state.ts';
+import { wrap } from '../src/app/(app)/lager/etiketten/picture.ts';
 import { type LabelTemplate, startTemplates } from '../src/server/stock/label-model.ts';
 
 const [device] = startTemplates as [LabelTemplate];
@@ -102,5 +103,17 @@ describe('Bausteine verschieben', () => {
     const moved = relocate(blocks, idOf('code'), 'main');
     expect(names(moved.filter((block) => block.place === 'main')).at(-1)).toBe('code');
     expect(relocate(blocks, idOf('code'), 'side')).toBe(blocks);
+  });
+});
+
+describe('Umbruch', () => {
+  const lines = (text: string, max: number) => wrap(text, max, (one) => one.length);
+
+  it('trennt eine ID am Bindestrich und füllt dabei jede Zeile', () => {
+    expect(lines('ABC-K-00012', 11)).toEqual(['ABC-K-00012']);
+    expect(lines('ABC-K-00012', 8)).toEqual(['ABC-K-', '00012']);
+    expect(lines('Das CEE-Kabel 10 m', 9)).toEqual(['Das', 'CEE-Kabel', '10 m']);
+    expect(wrap('HDMI-Kabel 10 m', 7, (one) => one.length, false)).toEqual(['HDMI-Kabel', '10 m']);
+    expect(lines('Das CEE-Kabel 10 m', 7)).toEqual(['Das', 'CEE-', 'Kabel', '10 m']);
   });
 });

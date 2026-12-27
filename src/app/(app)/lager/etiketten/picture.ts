@@ -149,12 +149,18 @@ export function drawLabel(
     const to = Math.max(smallestText, Math.min(from, block.size * 0.65));
     for (let count = 1; count <= block.lines; count++) {
       // Lieber eine Zeile mehr als sehr kleine Schrift.
-      const floor = count === block.lines ? to : Math.max(to, from * 0.85);
-      for (let points = from; points >= floor - 0.01; points -= 0.5) {
-        setFont(points, block.bold);
-        const lines = wrap(text, max, measure);
-        if (lines.length <= count && lines.every((line) => measure(line) <= max + 0.01)) {
-          return { points, lines, isCut: false };
+      const nearly = Math.max(to, from * 0.85);
+      // Und lieber etwas kleiner als am Bindestrich getrennt.
+      for (const [mayHyphenate, floor] of [
+        [false, nearly],
+        [true, count === block.lines ? to : nearly],
+      ] as const) {
+        for (let points = from; points >= floor - 0.01; points -= 0.5) {
+          setFont(points, block.bold);
+          const lines = wrap(text, max, measure, mayHyphenate);
+          if (lines.length <= count && lines.every((line) => measure(line) <= max + 0.01)) {
+            return { points, lines, isCut: false };
+          }
         }
       }
     }
@@ -487,14 +493,29 @@ function toInk(
   context.putImageData(image, x, y);
 }
 
-function wrap(text: string, max: number, widthOf: (text: string) => number): string[] {
+export function wrap(
+  text: string,
+  max: number,
+  widthOf: (text: string) => number,
+  mayHyphenate = true,
+): string[] {
   const lines: string[] = [];
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const joined = lines.length ? `${lines.at(-1)} ${word}` : word;
     if (lines.length && widthOf(joined) <= max) lines[lines.length - 1] = joined;
-    // Was allein schon zu breit ist, darf am Bindestrich umbrechen.
-    else if (widthOf(word) > max) lines.push(...word.split(/(?<=-)(?=.)/));
+    else if (mayHyphenate && widthOf(word) > max) lines.push(...hyphenated(word, max, widthOf));
     else lines.push(word);
+  }
+  return lines;
+}
+
+/** Was allein schon zu breit ist, darf am Bindestrich umbrechen: „ABC-K-“, „00012“. */
+function hyphenated(word: string, max: number, widthOf: (text: string) => number): string[] {
+  const lines: string[] = [];
+  for (const part of word.split(/(?<=-)(?=.)/)) {
+    const joined = (lines.at(-1) ?? '') + part;
+    if (lines.length && widthOf(joined) <= max) lines[lines.length - 1] = joined;
+    else lines.push(part);
   }
   return lines;
 }
