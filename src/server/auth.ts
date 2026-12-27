@@ -20,7 +20,7 @@ export interface CurrentUser {
   companyId: string;
   name: string;
   email: string;
-  role: Role;
+  roles: Role[];
 }
 
 /** Betreibt CrewStage: legt Firmen an und stellt den zentralen E-Mail-Versand ein. */
@@ -159,7 +159,7 @@ export function createAuth(getPool: () => Pool) {
           companyId: users.companyId,
           name: users.name,
           email: users.email,
-          role: users.role,
+          roles: users.roles,
         },
         expiresAt: sessions.expiresAt,
       })

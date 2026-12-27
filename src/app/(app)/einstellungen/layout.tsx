@@ -7,7 +7,7 @@ import { settingsAreas } from './areas.ts';
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
   const user = await requirePermission('users:read');
   const items = settingsAreas
-    .filter((area) => can(user.role, area.permission))
+    .filter((area) => can(user.roles, area.permission))
     .map(({ href, label }) => ({ href, label }));
   return (
     <>

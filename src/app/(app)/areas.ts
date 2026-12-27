@@ -8,11 +8,11 @@ import { can } from '../../server/permissions.ts';
 export function areasFor({ user, operator }: Session) {
   if (!user) redirect('/betreiber');
   const main: Area[] = ['today'];
-  if (can(user.role, 'stock:read')) main.push('stock');
+  if (can(user.roles, 'stock:read')) main.push('stock');
   const personal: Area[] = ['profile'];
-  if (can(user.role, 'users:read')) personal.unshift('settings');
+  if (can(user.roles, 'users:read')) personal.unshift('settings');
   if (operator) personal.unshift('operator');
   // Am PC steht „Scannen“ im Lager selbst, dort hat kaum jemand eine Kamera zur Hand.
-  const onPhone: Area[] = can(user.role, 'stock:read') ? [...main, 'scan'] : main;
+  const onPhone: Area[] = can(user.roles, 'stock:read') ? [...main, 'scan'] : main;
   return { main, personal, tabs: tabsFor(onPhone, personal) };
 }

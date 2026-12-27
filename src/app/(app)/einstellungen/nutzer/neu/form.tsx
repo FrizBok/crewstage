@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { SelectField, TextField } from '../../../../../components/fields.tsx';
+import { TextField } from '../../../../../components/fields.tsx';
 import { FormError, SubmitButton } from '../../../../../components/form.tsx';
 import { LinkPanel } from '../../../../../components/link-panel.tsx';
-import { roleOptions } from '../../../../../components/roles.ts';
 import { invite } from '../actions.ts';
+import { RolesField } from '../roles-field.tsx';
 
 export function InviteForm() {
   const [state, action] = useActionState(invite, {});
@@ -32,13 +32,7 @@ export function InviteForm() {
         hint="Damit meldet sich die Person an."
         state={state}
       />
-      <SelectField
-        name="role"
-        label="Rolle"
-        defaultValue="techniker"
-        options={roleOptions}
-        state={state}
-      />
+      <RolesField initial={['techniker']} error={state.errors?.roles} />
       <div className="app-actions">
         <SubmitButton>Einladen</SubmitButton>
         <Link className="cs-button cs-button--secondary" href="/einstellungen/nutzer">

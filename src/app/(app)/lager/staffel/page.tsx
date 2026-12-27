@@ -13,7 +13,7 @@ export default async function ScalePage() {
   const { factors, extraDayFactor, isSuggestion } = await priceScale.get(user);
   return (
     <>
-      <StockHeader role={user.role} />
+      <StockHeader roles={user.roles} />
       <section className="app-section">
         <h2 className="cs-title-2">Mietstaffel</h2>
         <p className="app-text">

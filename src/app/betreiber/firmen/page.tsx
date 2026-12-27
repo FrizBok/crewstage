@@ -56,7 +56,7 @@ export default async function CompaniesPage() {
 function Row({ company }: { company: CompanyOverview }) {
   return (
     <Link className="cs-row app-row-link" href={`/betreiber/firmen/${company.id}`}>
-      <div className="cs-row__text">
+      <div className="cs-row__text app-row__columns">
         <div className="cs-strong">{company.name}</div>
         <div className="cs-small cs-muted app-changes">{company.chef.name}</div>
       </div>

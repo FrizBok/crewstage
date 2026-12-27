@@ -90,13 +90,14 @@ export const users = pgTable(
     name: text().notNull(),
     // Über alle Firmen eindeutig, weil ein Zugang zu genau einer Firma gehört.
     email: text().notNull().unique(),
-    role: userRole().notNull(),
+    roles: userRole().array().notNull(),
     active: boolean().notNull().default(true),
     ...timestamps,
   },
   (t) => [
     unique('users_company_id_id_unique').on(t.companyId, t.id),
     check('users_email_lowercase', sql`${t.email} = lower(${t.email})`),
+    check('users_roles_not_empty', sql`cardinality(${t.roles}) > 0`),
   ],
 );
 
