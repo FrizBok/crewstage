@@ -21,6 +21,9 @@ if [ ! -f nas-key ]; then
   exit 0
 fi
 
+# In freigegebenen Ordnern mancher NAS dürfen neue Dateien von allen gelesen werden. Damit nimmt ssh den Schlüssel nicht an.
+chmod 600 nas-key
+
 mkdir -p sicherung
 # Sperren gelten nur auf dem Server. Der Name jeder Datei folgt aus ihrem Inhalt, geändert wird also nie eine.
 rsync -rt --ignore-existing --exclude='/locks/*' \
