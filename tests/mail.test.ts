@@ -15,6 +15,7 @@ import { createMailService, type MailService } from '../src/server/mail.ts';
 import { formatDateTime, renderMail } from '../src/server/mail-templates.ts';
 import { isPrivateAddress } from '../src/server/smtp.ts';
 import { decryptSecret, encryptSecret } from '../src/server/secrets.ts';
+import { companyInput } from './setup/stock.ts';
 import { appPool, authPool, newCompany, ownerPool } from './setup/tenants.ts';
 
 const mailbox = { username: 'postfach', password: 'geheimes Postfach' };
@@ -98,15 +99,10 @@ describe('E-Mail-Versand', () => {
     expect(received.at(-1)).toContain('From: CrewStage <post@example.org>');
     expect(JSON.stringify(await service.system.settings())).not.toContain('assword');
 
-    await createCompanyService({ withTenant: createWithTenant(app) }).update(tenant, {
-      name: 'Buehne und Ton',
-      street: '',
-      postalCode: '',
-      city: '',
-      email: 'Info@example.com',
-      phone: '',
-      shortCode: '',
-    });
+    await createCompanyService({ withTenant: createWithTenant(app) }).update(
+      tenant,
+      companyInput({ name: 'Buehne und Ton', email: 'Info@example.com' }),
+    );
     expect(await service.company.send(tenant, mail)).toBe(true);
     expect(received.at(-1)).toContain('From: Buehne und Ton <post@example.org>');
     expect(received.at(-1)).toContain('Reply-To: info@example.com');

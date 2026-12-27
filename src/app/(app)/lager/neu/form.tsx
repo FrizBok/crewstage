@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { TextField } from '../../../../components/fields.tsx';
 import { FormError, SubmitButton } from '../../../../components/form.tsx';
 import { PhotoField } from '../../../../components/photo-field.tsx';
+import type { Taxation } from '../../../../server/taxation.ts';
 import { ArticleFields, DeviceFields, PriceFields } from '../_teile/article-fields.tsx';
 import type { Option } from '../_teile/location-field.tsx';
 import { createArticle, type CreateState } from '../actions.ts';
@@ -15,12 +16,14 @@ export function NewArticleForm({
   locations,
   showPrices,
   showValue,
+  taxation,
   today,
 }: {
   categories: Option[];
   locations: Option[];
   showPrices: boolean;
   showValue: boolean;
+  taxation: Taxation;
   today: string;
 }) {
   const [state, action] = useActionState(createArticle, {} as CreateState);
@@ -96,7 +99,7 @@ export function NewArticleForm({
           defaultValue={isQuantity ? '' : '1'}
           state={state}
         />
-        {showPrices && <PriceFields state={state} />}
+        {showPrices && <PriceFields taxation={taxation} state={state} />}
         {!isQuantity && <DeviceFields showValue={showValue} today={today} state={state} />}
         <div className="app-actions app-thumb-zone">
           <SubmitButton>Material anlegen</SubmitButton>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { CaseLine, Line } from '../../../../server/orders/lines.ts';
 import type { Shortage } from '../../../../server/orders/demand.ts';
 import { formatEuro } from '../../../../server/stock/amounts.ts';
+import { type Taxation, vatPercent, withVat } from '../../../../server/taxation.ts';
 import { Overbooked } from './status.tsx';
 
 /** „3 × Shure ULXD, 5 × XLR 5 m“ */
@@ -24,15 +25,26 @@ export function LineTable({
   days,
   shortages,
   showPrices,
+  taxation,
 }: {
   lines: Line[];
   days: number;
   shortages: Shortage[];
   showPrices: boolean;
+  taxation: Taxation;
 }) {
   const isShort = (type: string, id: string) =>
     shortages.some((one) => one.type === type && one.id === id);
-  const total = lines.reduce((sum, line) => sum + (line.priceCents ?? 0), 0);
+  const sum = lines.reduce((all, line) => all + (line.priceCents ?? 0), 0);
+  const { vatCents, totalCents } = withVat(sum, taxation);
+  const sums =
+    taxation === 'standard'
+      ? [
+          { label: 'Miete nach Liste, netto', cents: sum },
+          { label: `Umsatzsteuer ${vatPercent[taxation]} %`, cents: vatCents },
+          { label: 'Gesamt, brutto', cents: totalCents },
+        ]
+      : [{ label: 'Miete nach Liste, Endpreis ohne Umsatzsteuer', cents: totalCents }];
   const unpriced = lines.filter((line) => line.booked > 0 && line.priceCents === null).length;
   return (
     <>
@@ -88,12 +100,16 @@ export function LineTable({
         </tbody>
         {showPrices && (
           <tfoot>
-            <tr>
-              <th scope="row">Miete nach Liste, netto</th>
-              <td className="app-desktop" />
-              <td />
-              <td className="cs-num cs-strong">{formatEuro(total)}</td>
-            </tr>
+            {sums.map(({ label, cents }, index) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td className="app-desktop" />
+                <td />
+                <td className={`cs-num ${index === sums.length - 1 ? 'cs-strong' : ''}`}>
+                  {formatEuro(cents)}
+                </td>
+              </tr>
+            ))}
           </tfoot>
         )}
       </table>

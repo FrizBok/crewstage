@@ -7,6 +7,7 @@ import type { EntryKind } from './fleet/entries.ts';
 import type { VehicleKind, VehicleOwnership } from './fleet/vehicles.ts';
 import type { Role } from './permissions.ts';
 import { formatEuro } from './stock/amounts.ts';
+import { type Taxation, taxationLabels } from './taxation.ts';
 
 /* Übersetzt Protokolleinträge in Sätze. Neue Tabellen und Spalten hier ergänzen. */
 
@@ -71,6 +72,7 @@ const columns: Record<string, string> = {
   photo_file_id: 'Foto',
   tag: 'Geräte-ID',
   short_code: 'Kürzel',
+  taxation: 'Besteuerung',
   serial_number: 'Seriennummer',
   condition: 'Zustand',
   purchased_on: 'Kaufdatum',
@@ -238,6 +240,7 @@ function show(table: string, column: string, value: unknown): string {
   }
   if (table === 'vehicles' && column === 'kind') return vehicleKindLabels[value as VehicleKind];
   if (column === 'ownership') return ownershipLabels[value as VehicleOwnership];
+  if (column === 'taxation') return taxationLabels[value as Taxation];
   if (column === 'pricing') return pricingLabels[value as Pricing];
   if (column === 'condition') {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
