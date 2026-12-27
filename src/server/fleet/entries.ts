@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, isNotNull, lt, sql } from 'drizzle-orm';
-import { vehicleEntries, vehicleEntryKind } from '../../db/schema.ts';
+import { repairEntries, repairs, vehicleEntries, vehicleEntryKind } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { calendarDay, formatDay } from '../dates.ts';
 import type { FileService, Upload } from '../files.ts';
@@ -23,7 +23,7 @@ export function createEntryService({
   today,
   files,
 }: FleetOptions & { files: Pick<FileService, 'replaceDocument'> }) {
-  /** Das Neueste zuerst, dazu die Kosten des laufenden Jahres je Art. */
+  /** Das Neueste zuerst, dazu die Kosten des laufenden Jahres je Art, samt Werkstattaufträgen. */
   async function list(actor: Actor, vehicleId: string, limit = entryPageSize) {
     if (!isId(vehicleId)) return { entries: [], hasMore: false, odometerKm: null, year: [] };
     return withTenant(tenantOf(actor), async (tx) => {
@@ -53,11 +53,21 @@ export function createEntryService({
         )
         .groupBy(vehicleEntries.kind)
         .orderBy(desc(sql`sum(${vehicleEntries.amountCents})`));
+      const [workshop] = await tx
+        .select({ amountCents: sql<number>`coalesce(sum(${repairEntries.amountCents}), 0)::int` })
+        .from(repairEntries)
+        .innerJoin(repairs, eq(repairs.id, repairEntries.repairId))
+        .where(
+          and(
+            eq(repairs.vehicleId, vehicleId),
+            sql`extract(year from ${repairEntries.enteredOn}) = ${Number(today().slice(0, 4))}`,
+          ),
+        );
       return {
         entries: rows.slice(0, limit),
         hasMore: rows.length > limit,
         odometerKm: reading!.km,
-        year,
+        year: withRepairs(year, workshop!.amountCents),
       };
     });
   }
@@ -107,6 +117,17 @@ export function createEntryService({
   }
 
   return { list, add, receipt, remove };
+}
+
+type YearCost = { kind: EntryKind; amountCents: number };
+
+function withRepairs(year: YearCost[], amountCents: number): YearCost[] {
+  if (amountCents === 0) return year;
+  const known = year.find((one) => one.kind === 'repair');
+  return [
+    ...year.filter((one) => one !== known),
+    { kind: 'repair' as const, amountCents: amountCents + (known?.amountCents ?? 0) },
+  ].sort((a, b) => b.amountCents - a.amountCents);
 }
 
 /** Ein Kilometerstand liegt nie unter einem früheren und nie über einem späteren. */

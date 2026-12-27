@@ -143,6 +143,7 @@ dialog.cs-dialog::backdrop {
 .app-pack .app-actions > .cs-button--quiet:first-child,
 .app-pack .app-actions > form:first-child > .cs-button--quiet,
 .app-split__column > .cs-button--quiet,
+.app-split__column > .app-actions > .cs-button--quiet:first-child,
 .app-section > form > .cs-button--quiet {
   margin-inline-start: -18px;
 }
@@ -435,7 +436,7 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   flex-direction: column;
   gap: var(--space-3);
 }
-.app-photo > img {
+.app-photo img:not(.app-photo-pick img) {
   display: block;
   width: 280px;
   max-width: 100%;
@@ -905,6 +906,29 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
 .app-devices legend {
   float: left;
   padding: 0;
+}
+
+/* Werkstatt */
+.app-repairs tbody th {
+  width: 28%;
+}
+.app-description {
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.app-repairs tbody td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+/* Stand eines Werkstattauftrags: am Handy zwei mal zwei Knöpfe mit gleicher Breite */
+.app-stages button:disabled {
+  cursor: progress;
+}
+@media (max-width: 760px) {
+  .app-stages {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Etiketten: in Millimetern und immer hell, auf dem Bildschirm wie auf dem Papier */

@@ -207,8 +207,12 @@ test('bei der Rücknahme fällt auf, was fehlt, defekt oder verloren ist', async
   await chef.getByRole('link', { name: 'Zurücknehmen' }).click();
   await scan('AD-1');
   await expect(chef.getByText(/Ayrton Diablo, Nr\. \d+ zurück/)).toBeVisible();
-  await chef.getByRole('button', { name: 'Als defekt markieren' }).click();
-  await expect(chef.getByText('Als defekt markiert')).toBeVisible();
+  await chef.getByRole('button', { name: 'Defekt melden' }).click();
+  await chef.getByRole('button', { name: 'Defekt melden' }).click();
+  await expect(chef.getByText('Schreib kurz, was kaputt')).toBeVisible();
+  await chef.getByLabel(/^Was ist an Ayrton Diablo/).fill('Pan klemmt');
+  await chef.getByRole('button', { name: 'Defekt melden' }).click();
+  await expect(chef.getByText('Defekt gemeldet')).toBeVisible();
   await scan('AD-4');
   await expect(chef.getByText('war auf diesem Auftrag nicht geladen')).toBeVisible();
 
@@ -230,6 +234,7 @@ test('bei der Rücknahme fällt auf, was fehlt, defekt oder verloren ist', async
   await expect(chef.getByText('Von diesem Auftrag ist nichts mehr weg')).toBeVisible();
   await chef.getByRole('link', { name: 'Zum Auftrag' }).click();
   await expect(chef.getByText('Zurück', { exact: true })).toBeVisible();
+  await expect(chef.getByRole('link', { name: /Pan klemmt/ })).toBeVisible();
 
   // Von vier sind eins defekt und eins verloren.
   await chef.goto('/lager/frei?suche=diablo');

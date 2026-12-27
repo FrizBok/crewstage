@@ -13,7 +13,8 @@ import { today } from '../../../../server/today.ts';
 import { DeadlineSection } from '../../fristen/_teile/deadline-section.tsx';
 import { Bookings } from '../../lager/_teile/bookings.tsx';
 import { BackLink, Condition, Facts, History } from '../../lager/_teile/details.tsx';
-import { removeRegistration, removeVehicle, setVehicleCondition } from '../actions.ts';
+import { RepairSection } from '../../werkstatt/_teile/repair-section.tsx';
+import { reinstateVehicle, removeRegistration, removeVehicle, retireVehicle } from '../actions.ts';
 import { Entries, YearCosts } from './entries.tsx';
 import { EntryForm, RegistrationForm } from './forms.tsx';
 
@@ -85,19 +86,15 @@ export default async function VehiclePage({
               ['Notiz', vehicle.note],
             ]}
           />
-          {canManage && (
-            <div className="app-actions">
-              {condition === 'ok' ? (
-                <ActionButton action={setVehicleCondition.bind(null, id, 'defective')}>
-                  Als defekt markieren
-                </ActionButton>
-              ) : (
-                <ActionButton action={setVehicleCondition.bind(null, id, 'ok')}>
-                  {condition === 'retired' ? 'Wieder aufnehmen' : 'Wieder einsatzbereit'}
-                </ActionButton>
-              )}
-            </div>
+          {canManage && condition === 'retired' && (
+            <ActionButton action={reinstateVehicle.bind(null, id)}>Wieder aufnehmen</ActionButton>
           )}
+          <RepairSection
+            user={user}
+            target={{ type: 'vehicle', id }}
+            today={day}
+            canReport={condition !== 'retired'}
+          />
           {condition !== 'retired' && (
             <DeadlineSection user={user} target={{ type: 'vehicle', id }} today={day} />
           )}
@@ -176,7 +173,7 @@ export default async function VehiclePage({
                     label="Ausmustern"
                     question={`${name} ausmustern?`}
                     confirm="Ausmustern"
-                    action={setVehicleCondition.bind(null, id, 'retired')}
+                    action={retireVehicle.bind(null, id)}
                   >
                     Es lässt sich nicht mehr buchen, und seine Fristen verschwinden aus der Liste.
                     Kosten und Verlauf bleiben erhalten, und du kannst es jederzeit wieder

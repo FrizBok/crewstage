@@ -298,6 +298,10 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
           'form',
           'Dafür wurde schon Material geladen. Sag den Auftrag ab, statt ihn zu löschen.',
         ],
+        repairs_order_fk: [
+          'form',
+          'Dazu gibt es Werkstattaufträge. Sag den Auftrag ab, statt ihn zu löschen.',
+        ],
       },
       () => withTenant(tenantOf(actor), (tx) => tx.delete(orders).where(eq(orders.id, id))),
     );

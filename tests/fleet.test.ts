@@ -13,6 +13,7 @@ let today = monday;
 let owner: Pool;
 let app: Pool;
 let stock: Stock;
+const broken = { title: 'Defekt', blocksUse: '1' };
 
 beforeAll(async () => {
   owner = ownerPool();
@@ -83,9 +84,9 @@ describe('Fahrzeuge', () => {
   it('geben Namen und Kennzeichen frei, sobald sie ausgemustert sind', async () => {
     const { chef, vehicle } = await company();
     const old = await vehicle('Sprinter 1', { licensePlate: 'AB-C 1' });
-    await stock.vehicles.setCondition(chef, old, 'retired');
+    await stock.vehicles.retire(chef, old);
     await vehicle('Sprinter 1', { licensePlate: 'AB-C 1' });
-    await expect(stock.vehicles.setCondition(chef, old, 'ok')).rejects.toMatchObject({
+    await expect(stock.vehicles.reinstate(chef, old)).rejects.toMatchObject({
       field: 'form',
     });
     expect(await stock.vehicles.counts(chef)).toEqual({ active: 1, retired: 1 });
@@ -255,11 +256,11 @@ describe('Fahrzeuge auf Aufträgen', () => {
     const van = await vehicle('Sprinter 1');
     const gala = await plan('Gala', '2027-01-07', '2027-01-07');
     await book(gala, van);
-    await stock.vehicles.setCondition(chef, van, 'defective');
+    await stock.repairs.report(chef, { type: 'vehicle', id: van }, broken);
     expect((await stock.orders.get(chef, gala))!.shortages).toMatchObject([
       { type: 'vehicle', capacity: 0, missing: 1 },
     ]);
-    await stock.vehicles.setCondition(chef, van, 'retired');
+    await stock.vehicles.retire(chef, van);
     // Gebucht bleibt es sichtbar, damit jemand Ersatz sucht.
     expect(await stock.orderVehicles.choices(chef, gala)).toMatchObject([{ isBooked: true }]);
     const messe = await plan('Messe', '2027-01-09', '2027-01-09');
@@ -326,7 +327,7 @@ it('eine andere Firma sieht und ändert nichts am Fuhrpark', async () => {
   expect(await stock.orderVehicles.choices(other.chef, theirs)).toEqual([]);
   for (const attempt of [
     () => stock.vehicles.update(other.chef, van, { name: 'Meins', kind: 'van' }),
-    () => stock.vehicles.setCondition(other.chef, van, 'retired'),
+    () => stock.vehicles.retire(other.chef, van),
     () => stock.vehicles.setRegistration(other.chef, van, null),
     () => stock.vehicles.remove(other.chef, van),
     () => stock.entries.add(other.chef, van, { kind: 'fuel', enteredOn: monday, amount: '5' }),

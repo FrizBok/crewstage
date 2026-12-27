@@ -1,7 +1,7 @@
 import { and, asc, eq, max, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { explainViolations } from '../../db/errors.ts';
-import { articles, cases, deviceCondition, devices } from '../../db/schema.ts';
+import { articles, cases, type deviceCondition, devices } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { calendarDay } from '../dates.ts';
 import { InputError, optionalText } from '../input.ts';
@@ -11,6 +11,8 @@ import { newCode } from './codes.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
 import { lockNumbers, tagOf, tagSequence, withoutTag } from './tags.ts';
 import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
+import { closeForGood } from '../workshop/blocking.ts';
+import { today as currentDay } from '../today.ts';
 
 export type DeviceCondition = (typeof deviceCondition.enumValues)[number];
 
@@ -92,7 +94,10 @@ export async function insertDevices(
   );
 }
 
-export function createDeviceService({ withTenant }: StockOptions) {
+export function createDeviceService({
+  withTenant,
+  today = currentDay,
+}: StockOptions & { today?: () => string }) {
   async function add(actor: Actor, articleId: string, input: NewDevicesInput): Promise<number> {
     const values = checkNewDevices(actor, input);
     await explainViolations(deviceViolations, () =>
@@ -172,20 +177,32 @@ export function createDeviceService({ withTenant }: StockOptions) {
     );
   }
 
-  /** Ein ausgemustertes Gerät verlässt sein Case. */
-  async function setCondition(actor: Actor, id: string, value: unknown): Promise<void> {
-    const condition = deviceCondition.enumValues.find((one) => one === value);
-    if (!condition) throw new InputError('condition', 'Wähl einen Zustand.');
-    await change(actor, id, async () => ({
-      condition,
-      ...(condition === 'retired' && { caseId: null }),
-    }));
+  /** Es verlässt sein Case, und seine offenen Werkstattaufträge sind damit abgeschlossen. */
+  async function retire(actor: Actor, id: string): Promise<void> {
+    await change(
+      actor,
+      id,
+      async () => ({ condition: 'retired', caseId: null }),
+      (tx) => closeForGood(tx, 'device', id, today()),
+    );
+  }
+
+  /** Nimmt ein ausgemustertes Gerät wieder auf. Defektes gibt nur die Werkstatt frei. */
+  async function reinstate(actor: Actor, id: string): Promise<void> {
+    if (!isId(id)) throw gone();
+    await withTenant(tenantOf(actor), (tx) =>
+      tx
+        .update(devices)
+        .set({ condition: 'ok' })
+        .where(and(eq(devices.id, id), eq(devices.condition, 'retired'))),
+    );
   }
 
   async function change(
     actor: Actor,
     id: string,
     valuesFor: (tx: TenantTransaction) => Promise<PgUpdateSetSource<typeof devices>>,
+    andThen?: (tx: TenantTransaction) => Promise<void>,
   ): Promise<void> {
     await withTenant(tenantOf(actor), async (tx) => {
       const { rowCount } = await tx
@@ -193,6 +210,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
         .set(await valuesFor(tx))
         .where(eq(devices.id, id));
       if (!rowCount) throw gone();
+      await andThen?.(tx);
     });
   }
 
@@ -203,6 +221,10 @@ export function createDeviceService({ withTenant }: StockOptions) {
         issued_items_device_fk: [
           'form',
           'Das Gerät war schon auf Aufträgen. Muster es aus, statt es zu löschen.',
+        ],
+        repairs_device_fk: [
+          'form',
+          'Für das Gerät gibt es Werkstattaufträge. Muster es aus, statt es zu löschen.',
         ],
         deadline_checks_deadline_fk: [
           'form',
@@ -243,7 +265,7 @@ export function createDeviceService({ withTenant }: StockOptions) {
     });
   }
 
-  return { add, get, update, setCondition, remove, nextTag, untagged, assignTags };
+  return { add, get, update, retire, reinstate, remove, nextTag, untagged, assignTags };
 }
 
 /** Geräte eines Materials oder eines Case, ausgemusterte zuletzt. */

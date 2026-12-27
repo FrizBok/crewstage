@@ -1,18 +1,12 @@
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { explainViolations } from '../../db/errors.ts';
-import {
-  bookings,
-  deviceCondition,
-  orders,
-  vehicleKind,
-  vehicleOwnership,
-  vehicles,
-} from '../../db/schema.ts';
+import { bookings, orders, vehicleKind, vehicleOwnership, vehicles } from '../../db/schema.ts';
 import type { createWithTenant, TenantTransaction } from '../../db/tenant.ts';
 import type { FileService, Upload } from '../files.ts';
 import { InputError, optionalText, requiredText } from '../input.ts';
 import { wholeNumber } from '../stock/amounts.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
+import { closeForGood } from '../workshop/blocking.ts';
 
 export type VehicleKind = (typeof vehicleKind.enumValues)[number];
 export type VehicleOwnership = (typeof vehicleOwnership.enumValues)[number];
@@ -120,12 +114,19 @@ export function createVehicleService({
 
   async function update(actor: Actor, id: string, input: VehicleInput): Promise<void> {
     const values = checked(input);
-    await explainViolations(violations, () => change(actor, id, values));
+    await explainViolations(violations, () => change(actor, id, async () => values));
   }
 
-  async function setCondition(actor: Actor, id: string, value: unknown): Promise<void> {
-    const condition = deviceCondition.enumValues.find((one) => one === value);
-    if (!condition) throw new InputError('form', 'Wähl einen Zustand.');
+  /** Seine offenen Werkstattaufträge sind damit abgeschlossen. */
+  async function retire(actor: Actor, id: string): Promise<void> {
+    await change(actor, id, async (tx) => {
+      await closeForGood(tx, 'vehicle', id, today());
+      return { condition: 'retired' };
+    });
+  }
+
+  /** Nimmt ein ausgemustertes Fahrzeug wieder auf. Defektes gibt nur die Werkstatt frei. */
+  async function reinstate(actor: Actor, id: string): Promise<void> {
     const taken = 'Inzwischen heißt ein anderes Fahrzeug so. Benenn zuerst eins der beiden um.';
     await explainViolations(
       {
@@ -135,13 +136,20 @@ export function createVehicleService({
           'Das Kennzeichen gehört inzwischen einem anderen Fahrzeug.',
         ],
       },
-      () => change(actor, id, { condition }),
+      () =>
+        change(actor, id, async (_, { condition }) => ({
+          condition: condition === 'retired' ? 'ok' : condition,
+        })),
     );
   }
 
-  const change = (actor: Actor, id: string, values: Partial<Vehicle>) =>
+  const change = (
+    actor: Actor,
+    id: string,
+    valuesFor: (tx: TenantTransaction, vehicle: Vehicle) => Promise<Partial<Vehicle>>,
+  ) =>
     withTenant(tenantOf(actor), async (tx) => {
-      await lockVehicle(tx, id);
+      const values = await valuesFor(tx, await lockVehicle(tx, id));
       await tx.update(vehicles).set(values).where(eq(vehicles.id, id));
     });
 
@@ -165,6 +173,7 @@ export function createVehicleService({
       {
         bookings_vehicle_fk: used('Aufträge'),
         vehicle_entries_vehicle_fk: used('Kilometer oder Kosten'),
+        repairs_vehicle_fk: used('Werkstattaufträge'),
         deadline_checks_deadline_fk: used('erledigte Fristen'),
       },
       () =>
@@ -176,7 +185,7 @@ export function createVehicleService({
     );
   }
 
-  return { list, counts, get, create, update, setCondition, setRegistration, remove };
+  return { list, counts, get, create, update, retire, reinstate, setRegistration, remove };
 }
 
 export async function lockVehicle(tx: TenantTransaction, id: string): Promise<Vehicle> {

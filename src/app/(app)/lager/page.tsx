@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Lager' };
 
 const views = {
   knapp: { only: 'low', title: 'Unter Mindestbestand' },
-  defekt: { only: 'defective', title: 'Mit defekten Geräten' },
+  defekt: { only: 'defective', title: 'Mit Defekten' },
   ausgelistet: { only: 'inactive', title: 'Ausgelistet' },
 } as const;
 
@@ -188,7 +188,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             )}
             {!view && (
               <p className="app-more-views cs-small">
-                <Link href="/lager?nur=defekt">Defekte Geräte</Link>
+                <Link href="/lager?nur=defekt">Mit Defekten</Link>
                 <Link href="/lager?nur=ausgelistet">Ausgelistetes Material</Link>
               </p>
             )}
@@ -198,7 +198,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
               <Alerts title={views.knapp.title} href="/lager?nur=knapp" {...low}>
                 {(row) => `${row.stock} von ${row.minStock}`}
               </Alerts>
-              <Alerts title="Defekte Geräte" href="/lager?nur=defekt" {...defective}>
+              <Alerts title="Defekt" href="/lager?nur=defekt" {...defective}>
                 {(row) => `${row.defective} defekt`}
               </Alerts>
             </aside>

@@ -1,6 +1,8 @@
+import { Wrench } from 'lucide-react';
 import Link from 'next/link';
 import type { Shortage } from '../../../../server/orders/demand.ts';
 import type { BookedVehicle } from '../../../../server/orders/vehicles.ts';
+import { reportHref } from '../../werkstatt/_teile/links.ts';
 import { Expiring } from './expiring.tsx';
 import { Overbooked } from './status.tsx';
 
@@ -9,11 +11,13 @@ export function VehicleList({
   vehicles,
   shortages,
   today,
+  orderId,
   canOpen,
 }: {
   vehicles: BookedVehicle[];
   shortages: Shortage[];
   today: string;
+  orderId: string;
   /** Techniker sehen das Fahrzeug, aber nicht seine Seite im Fuhrpark. */
   canOpen: boolean;
 }) {
@@ -46,6 +50,14 @@ export function VehicleList({
             <span className={one.driver ? 'cs-row__value' : 'cs-small cs-muted'}>
               {one.driver?.name ?? 'Noch kein Fahrer'}
             </span>
+            <Link
+              className="cs-button cs-button--quiet"
+              href={reportHref({ type: 'vehicle', id: one.id }, { auftrag: orderId })}
+              aria-label={`Schaden melden: ${one.name}`}
+            >
+              <Wrench className="cs-icon" aria-hidden />
+              <span className="app-wide-text">Schaden melden</span>
+            </Link>
           </li>
         );
       })}

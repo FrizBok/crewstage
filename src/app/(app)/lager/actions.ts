@@ -147,14 +147,20 @@ export async function updateDevice(id: string, _: FormState, data: FormData): Pr
   });
 }
 
-export async function setCondition(
+export async function retireDevice(id: string, _: FormState, data: FormData): Promise<FormState> {
+  return run('stock:manage', data, async (user) => {
+    await devices.retire(user, id);
+    return {};
+  });
+}
+
+export async function reinstateDevice(
   id: string,
-  condition: string,
   _: FormState,
   data: FormData,
 ): Promise<FormState> {
   return run('stock:manage', data, async (user) => {
-    await devices.setCondition(user, id, condition);
+    await devices.reinstate(user, id);
     return {};
   });
 }

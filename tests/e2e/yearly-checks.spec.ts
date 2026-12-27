@@ -199,6 +199,10 @@ test('viele gleiche Geräte sind eine Zeile und werden zusammen abgehakt', async
   await expect(chef).toHaveURL('/fristen');
   await chef.goto(mixer);
   await expect(section(chef, 'Geräte').getByText('Defekt')).toHaveCount(1);
+  await chef.goto('/werkstatt');
+  await expect(
+    chef.getByRole('row').filter({ hasText: 'Elektrische Prüfung nicht bestanden' }),
+  ).toContainText('Nicht einsatzfähig');
 });
 
 test('ein Fahrzeug kommt mit Fahrer auf den Auftrag, doppelt nur nach einer Meldung', async () => {
@@ -235,7 +239,7 @@ test('ein Fahrzeug kommt mit Fahrer auf den Auftrag, doppelt nur nach einer Meld
 test('der Techniker sieht Fahrzeug und gültige Prüfung, aber keinen Fuhrpark', async () => {
   await technician.goto(concert);
   await expect(section(technician, 'Fahrzeuge').getByText('Crafter 1')).toBeVisible();
-  await expect(technician.getByRole('link', { name: 'Crafter 1' })).toHaveCount(0);
+  await expect(technician.getByRole('link', { name: 'Crafter 1', exact: true })).toHaveCount(0);
   await technician.goto(mixer);
   await technician.getByRole('link', { name: /SQ-1/ }).click();
   await expect(technician.getByText('Elektrische Prüfung gültig bis')).toBeVisible();

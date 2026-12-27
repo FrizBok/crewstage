@@ -66,7 +66,7 @@ export function ActionButton({
 }: {
   action: Action;
   children: ReactNode;
-  variant?: 'secondary' | 'quiet';
+  variant?: 'primary' | 'secondary' | 'quiet';
 }) {
   const [state, formAction] = useActionState(action, {});
   return (

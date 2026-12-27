@@ -16,9 +16,11 @@ import { lockArticle, packedQuantity } from '../stock/articles.ts';
 import { dissolveCase } from '../stock/cases.ts';
 import { type Found, lookUp } from '../stock/lookup.ts';
 import { laterDay, formatDay } from '../dates.ts';
+import type { Target } from '../deadlines/deadlines.ts';
 import { expiringBefore } from '../deadlines/rows.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
 import { deviceNumber } from '../stock/tags.ts';
+import { closeForGood } from '../workshop/blocking.ts';
 import { caseContents } from './lines.ts';
 import { lockOrder, type OrderOptions } from './shared.ts';
 
@@ -32,7 +34,7 @@ export interface ScanResult {
   /** Mengen haben ein Etikett am Regal, die Stückzahl muss man eintippen. */
   amount?: { articleId: string; name: string; suggested: number };
   /** Zuletzt zurückgenommenes Gerät, damit man es gleich als defekt markieren kann. */
-  device?: { id: string; name: string };
+  returned?: Target & { name: string };
 }
 
 const violations = {
@@ -196,9 +198,9 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
               : `${name} war auf diesem Auftrag nicht geladen.`,
         );
       }
-      const inside = await settle(tx, item, 'back');
+      const inside = await settle(tx, today(), item, 'back');
       return found.type === 'device'
-        ? { done: `${name} zurück`, device: { id: found.id, name } }
+        ? { done: `${name} zurück`, returned: { type: 'device', id: found.id, name } }
         : { done: inside ? `${name} mit ${pieces(inside)} zurück` : `${name} zurück` };
     });
   }
@@ -213,8 +215,9 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
       const article = await lockArticle(tx, articleId);
       const [item] = await looseItems(tx, orderId, articleId);
       const amount = checkAmount(item, input);
-      await settle(tx, item!, 'back', amount);
-      return { done: `${amount} Stück ${article.name} zurück` };
+      await settle(tx, today(), item!, 'back', amount);
+      const { id, name } = article;
+      return { done: `${amount} Stück ${name} zurück`, returned: { type: 'article', id, name } };
     });
   }
 
@@ -230,7 +233,7 @@ export function createLoadingService({ withTenant, today }: OrderOptions) {
   ): Promise<void> {
     await change(actor, orderId, async (tx) => {
       const item = await pieceOf(tx, orderId, pieceId);
-      if (as !== 'open') return settle(tx, item, as);
+      if (as !== 'open') return settle(tx, today(), item, as);
       await tx.update(issuedItems).set({ returned: 0 }).where(eq(issuedItems.id, pieceId));
       if (item.caseId) {
         await tx.update(issuedItems).set({ returned: 0 }).where(insideOf(orderId, item.caseId));
@@ -536,6 +539,7 @@ function checkAmount(item: IssuedItem | undefined, input: unknown): number {
 /** Hakt den offenen Rest ab, bei einem Case samt Inhalt. Gibt zurück, wie viele Teile drin waren. */
 async function settle(
   tx: TenantTransaction,
+  today: string,
   item: IssuedItem,
   as: 'back' | 'lost',
   amount = openOf(item),
@@ -545,7 +549,7 @@ async function settle(
     .update(issuedItems)
     .set(as === 'back' ? { returned: item.returned + amount } : { lost: item.lost + amount })
     .where(eq(issuedItems.id, item.id));
-  if (as === 'lost' && !item.caseId) await writeOff(tx, item, amount);
+  if (as === 'lost' && !item.caseId) await writeOff(tx, today, item, amount);
   if (!item.caseId) return amount;
 
   const inside = await tx
@@ -553,18 +557,24 @@ async function settle(
     .from(issuedItems)
     .where(and(insideOf(item.orderId, item.caseId), isOpen));
   let count = 0;
-  for (const one of inside) count += await settle(tx, one, as);
+  for (const one of inside) count += await settle(tx, today, one, as);
   if (as === 'lost') await dissolveCase(tx, item.caseId);
   return count;
 }
 
 /** Nimmt Verlorenes aus dem Bestand: ein Gerät wird ausgemustert, eine Menge abgezogen. */
-async function writeOff(tx: TenantTransaction, item: IssuedItem, amount: number): Promise<void> {
+async function writeOff(
+  tx: TenantTransaction,
+  today: string,
+  item: IssuedItem,
+  amount: number,
+): Promise<void> {
   if (item.deviceId) {
     await tx
       .update(devices)
       .set({ condition: 'retired', caseId: null })
       .where(eq(devices.id, item.deviceId));
+    await closeForGood(tx, 'device', item.deviceId, today);
     return;
   }
   const articleId = item.articleId!;

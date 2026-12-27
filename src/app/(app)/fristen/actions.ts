@@ -8,6 +8,7 @@ import { deadlines } from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
 import { uploadFrom } from '../../../server/upload.ts';
+import { reportHref } from '../werkstatt/_teile/links.ts';
 import { targetHref } from './_teile/links.ts';
 
 /* Aktionen bei den Fristen. Jede prüft zuerst das Recht. */
@@ -75,11 +76,20 @@ export async function checkDeadlines(
 ): Promise<FormState> {
   return runThen(data, async (user, input) => {
     const back = await wayBack(user, id, toList);
+    const checked = await deadlines.get(user, id);
     await deadlines.check(
       user,
       { ...input, seen: data.getAll('seen') },
       await uploadFrom(data, 'file'),
     );
+    // Bei Geräten und Fahrzeugen ist der Werkstattauftrag schon da. Bei Mengen fehlt die Stückzahl.
+    if (input.result === 'failed' && checked?.deadline.type === 'article') {
+      const { targetId } = checked.deadline;
+      return reportHref(
+        { type: 'article', id: targetId },
+        { frist: id, ergebnis: 'durchgefallen' },
+      );
+    }
     return back;
   });
 }

@@ -12,6 +12,7 @@ export function areasFor({ user, operator }: Session) {
   if (can(user.roles, 'stock:read')) main.push('stock');
   const further: Area[] = [];
   if (can(user.roles, 'fleet:read')) further.push('fleet');
+  if (can(user.roles, 'repairs:read')) further.push('workshop');
   if (can(user.roles, 'deadlines:read')) further.push('deadlines');
   const personal: Area[] = ['profile'];
   if (can(user.roles, 'users:read')) personal.unshift('settings');

@@ -6,6 +6,8 @@ import { type DeadlineKind, deadlineLabel } from './deadlines/kinds.ts';
 import type { EntryKind } from './fleet/entries.ts';
 import type { VehicleKind, VehicleOwnership } from './fleet/vehicles.ts';
 import type { Role } from './permissions.ts';
+import type { RepairEntryKind } from './workshop/entries.ts';
+import type { RepairStatus } from './workshop/repairs.ts';
 import { formatEuro } from './stock/amounts.ts';
 
 /* Übersetzt Protokolleinträge in Sätze. Neue Tabellen und Spalten hier ergänzen. */
@@ -36,6 +38,8 @@ const named: Record<string, string> = {
   vehicle_entries: 'den Kilometer- oder Kosteneintrag für',
   deadlines: 'die Frist',
   deadline_checks: 'den Nachweis',
+  repairs: 'den Werkstattauftrag',
+  repair_entries: 'Zeit oder Kosten für den Werkstattauftrag',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -110,6 +114,8 @@ const columns: Record<string, string> = {
   interval_months: 'Wiederholung',
   remind_days: 'Erinnerung',
   closed_on: 'Abgeschlossen am',
+  blocks_use: 'Einsatz',
+  workshop: 'Werkstatt',
 };
 
 /** Auch von der Oberfläche benutzt: So heißen Art und Stand eines Auftrags überall. */
@@ -143,6 +149,22 @@ export const entryKindLabels: Record<EntryKind, string> = {
   other: 'Sonstiges',
 };
 
+/** So heißt der Stand eines Werkstattauftrags überall. */
+export const repairStatusLabels: Record<RepairStatus, string> = {
+  reported: 'Gemeldet',
+  in_progress: 'In Arbeit',
+  waiting: 'Wartet auf Teile',
+  done: 'Erledigt',
+  released: 'Freigegeben',
+  scrapped: 'Ausgemustert',
+};
+export const repairEntryKindLabels: Record<RepairEntryKind, string> = {
+  labor: 'Arbeitszeit',
+  part: 'Ersatzteil',
+  service: 'Fremde Werkstatt',
+  other: 'Sonstige Kosten',
+};
+
 export const intervalText = (months: number | null) =>
   months === null
     ? 'Einmalig'
@@ -174,6 +196,10 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
     const target = last.vehicle_id ?? last.device_id ?? last.article_id;
     return `${kind} ${deadlineLabel({ kind: last.kind as DeadlineKind, title: String(last.title) })}, ${target}`;
   }
+  if (table === 'repairs') {
+    return `${kind} ${last.title}, ${last.vehicle_id ?? last.device_id ?? last.article_id}`;
+  }
+  if (table === 'repair_entries') return `${kind} ${last.repair_id}`;
   if (table === 'deadline_checks') return `${kind} ${last.deadline_id}`;
   if (table === 'bookings' || table === 'issued_items') {
     const item =
@@ -220,6 +246,7 @@ export const pricingLabels: Record<Pricing, string> = {
 
 function show(table: string, column: string, value: unknown): string {
   if (column === 'interval_months') return intervalText(value as number | null);
+  if (column === 'workshop' && !value) return 'im eigenen Haus';
   if (value === null || value === '') return column === 'case_id' ? 'keins' : 'leer';
   if (column.endsWith('_cents')) return formatEuro(Number(value));
   if (/_(kg|cm)$/.test(column)) {
@@ -236,6 +263,10 @@ function show(table: string, column: string, value: unknown): string {
   if (table === 'orders' && column === 'status') {
     return orderStatusLabels[value as keyof typeof orderStatusLabels];
   }
+  if (table === 'repairs' && column === 'status') {
+    return repairStatusLabels[value as RepairStatus];
+  }
+  if (column === 'blocks_use') return value ? 'gesperrt' : 'einsatzfähig';
   if (table === 'vehicles' && column === 'kind') return vehicleKindLabels[value as VehicleKind];
   if (column === 'ownership') return ownershipLabels[value as VehicleOwnership];
   if (column === 'pricing') return pricingLabels[value as Pricing];

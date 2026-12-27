@@ -14,6 +14,7 @@ import {
   ScanLine,
   Settings,
   Truck,
+  Wrench,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -23,6 +24,7 @@ const areas = {
   orders: { href: '/auftraege', label: 'Aufträge', Icon: ClipboardList },
   stock: { href: '/lager', label: 'Lager', Icon: Package },
   fleet: { href: '/fuhrpark', label: 'Fuhrpark', Icon: Truck },
+  workshop: { href: '/werkstatt', label: 'Werkstatt', Icon: Wrench },
   deadlines: { href: '/fristen', label: 'Fristen', Icon: CalendarClock },
   scan: { href: '/scannen', label: 'Scannen', Icon: ScanLine },
   /** Am Handy, wenn nicht alles in die Leiste passt. */

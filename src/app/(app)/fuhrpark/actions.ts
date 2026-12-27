@@ -7,7 +7,6 @@ import { InputError } from '../../../server/input.ts';
 import type { Permission } from '../../../server/permissions.ts';
 import { vehicleEntries, vehicles } from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
-import type { DeviceCondition } from '../../../server/stock/devices.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
 import { uploadFrom } from '../../../server/upload.ts';
 
@@ -53,14 +52,20 @@ export async function updateVehicle(id: string, _: FormState, data: FormData): P
   });
 }
 
-export async function setVehicleCondition(
+export async function retireVehicle(id: string, _: FormState, data: FormData): Promise<FormState> {
+  return run('fleet:manage', data, async (user) => {
+    await vehicles.retire(user, id);
+    return {};
+  });
+}
+
+export async function reinstateVehicle(
   id: string,
-  condition: DeviceCondition,
   _: FormState,
   data: FormData,
 ): Promise<FormState> {
   return run('fleet:manage', data, async (user) => {
-    await vehicles.setCondition(user, id, condition);
+    await vehicles.reinstate(user, id);
     return {};
   });
 }

@@ -49,6 +49,7 @@ export default async function CheckPage({
           isChosen: one.id === id || (alle === '1' && one.dueOn === dueOn),
         }))}
         isInspection={deadlineKinds[kind].isInspection}
+        isQuantity={deadline.type === 'article'}
         endsWithMonth={Boolean(deadlineKinds[kind].endsWithMonth)}
         intervalMonths={intervalMonths}
         today={day}

@@ -35,7 +35,9 @@ export interface Supply {
 export async function loadSupply(tx: TenantTransaction, today: string): Promise<Supply> {
   const { rows: items } = await tx.execute<Item & Record<string, unknown>>(sql`
     select 'article' as type, a.id, a.name,
-           case when a.kind = 'quantity' then a.quantity else
+           case when a.kind = 'quantity' then greatest(0, a.quantity - (
+             select coalesce(sum(r.quantity), 0)::int from repairs r
+              where r.article_id = a.id and r.blocks_use and r.closed_on is null)) else
              (select count(*)::int from devices d
                where d.article_id = a.id and d.condition = 'ok') end as capacity
       from articles a

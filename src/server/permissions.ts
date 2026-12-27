@@ -31,6 +31,13 @@ const permissions = {
   /** Die Fristenliste und Prüfberichte sehen. */
   'deadlines:read': ['chef', 'buero', 'lager'],
   'deadlines:manage': ['chef', 'lager'],
+  /** Einen Defekt oder Schaden melden. */
+  'repairs:report': ['chef', 'buero', 'lager', 'techniker'],
+  /** Werkstattaufträge mit Fotos, Zeiten und Kosten sehen. */
+  'repairs:read': ['chef', 'buero', 'lager'],
+  /** Zeiten, Ersatzteile und Rechnungen eintragen. */
+  'repairs:costs': ['chef', 'buero', 'lager'],
+  'repairs:manage': ['chef', 'lager'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof permissions;

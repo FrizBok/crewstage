@@ -24,6 +24,8 @@ import { createLookupService } from '../../src/server/stock/lookup.ts';
 import { createCategoryService, createLocationService } from '../../src/server/stock/places.ts';
 import { createScaleService } from '../../src/server/stock/scale.ts';
 import type { Actor } from '../../src/server/stock/shared.ts';
+import { createRepairEntryService } from '../../src/server/workshop/entries.ts';
+import { createRepairService } from '../../src/server/workshop/repairs.ts';
 import { newCompany } from './tenants.ts';
 
 /** Alle Dienste rund um Lager, Aufträge, Fuhrpark und Fristen. today: der Tag, an dem der Test spielt. */
@@ -37,7 +39,7 @@ export async function stockServices(app: Pool, today: () => string = () => '2027
     company: createCompanyService({ withTenant }),
     audit: createAuditService({ withTenant }),
     articles: createArticleService({ withTenant, files }),
-    devices: createDeviceService({ withTenant }),
+    devices: createDeviceService({ withTenant, today }),
     cases: createCaseService({ withTenant, today }),
     locations: createLocationService({ withTenant }),
     categories: createCategoryService({ withTenant }),
@@ -53,6 +55,8 @@ export async function stockServices(app: Pool, today: () => string = () => '2027
     vehicles: createVehicleService({ withTenant, today, files }),
     entries: createEntryService({ withTenant, today, files }),
     deadlines: createDeadlineService({ withTenant, today, files }),
+    repairs: createRepairService({ withTenant, today, files }),
+    repairEntries: createRepairEntryService({ withTenant, today, files }),
   };
 }
 

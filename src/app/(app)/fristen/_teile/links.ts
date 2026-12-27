@@ -1,3 +1,4 @@
+import type { Target } from '../../../../server/deadlines/deadlines.ts';
 import type { DeadlineTarget } from '../../../../server/deadlines/kinds.ts';
 import type { DeadlineGroup } from '../../../../server/deadlines/rows.ts';
 
@@ -13,3 +14,11 @@ export const groupHref = ({ items, type, targetId, articleId }: DeadlineGroup) =
 
 /** So steht das Ziel in der Adresse von „Frist anlegen“. */
 export const targetParams = { vehicle: 'fahrzeug', device: 'geraet', article: 'material' } as const;
+
+export function targetFrom(query: Record<string, string | string[] | undefined>): Target | null {
+  for (const [type, param] of Object.entries(targetParams)) {
+    const id = query[param];
+    if (typeof id === 'string') return { type: type as DeadlineTarget, id };
+  }
+  return null;
+}
