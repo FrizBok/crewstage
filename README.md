@@ -2,7 +2,7 @@
 
 Verwaltungssoftware für Veranstaltungstechnik: Lager, Fuhrpark, Personal, Stunden, Werkstattaufträge und Angebote.
 
-Stand: Phase 2, Lager. Man kann sich anmelden, Leute einladen, Firmendaten mit Logo pflegen, den E-Mail-Versand einrichten und das Änderungsprotokoll lesen. Im Lager lassen sich Material, Einzelgeräte und Cases erfassen, Etiketten mit QR-Code drucken und am Handy scannen. Aufträge und alles Weitere folgen. Die Pläne stehen in [docs/plaene](docs/plaene).
+Stand: Phase 3, Aufträge und Verfügbarkeit. Man kann sich anmelden, Leute einladen, Firmendaten mit Logo pflegen, den E-Mail-Versand einrichten und das Änderungsprotokoll lesen. Im Lager lassen sich Material, Einzelgeräte und Cases erfassen, Etiketten mit QR-Code drucken und am Handy scannen. Aufträge für Veranstaltungen und Verleih laufen von der Buchung über Packliste und Laden bis zur Rücknahme, und für jeden Tag ist zu sehen, was frei ist. Fuhrpark und alles Weitere folgen. Die Pläne stehen in [docs/plaene](docs/plaene).
 
 ## Starten
 

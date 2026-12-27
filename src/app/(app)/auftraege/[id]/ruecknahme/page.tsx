@@ -115,10 +115,23 @@ function ReturnRow({ orderId, line, canTake }: { orderId: string; line: Line; ca
     : isQuantity
       ? { id: line.pieces[0]!.id, name: line.name, returned: line.returned }
       : null;
+  const count = (
+    <span className="cs-row__value">
+      {isDone && <Check className="cs-icon" aria-label="Erledigt" />}
+      {line.returned} von {line.loaded}
+    </span>
+  );
   return (
     <li className={`cs-row ${isDone ? 'cs-row--done' : ''}`}>
       <div className="cs-row__text app-changes">
-        <div className="cs-strong">{line.name}</div>
+        {isQuantity ? (
+          <div className="cs-strong">{line.name}</div>
+        ) : (
+          <div className="cs-bar">
+            <span className="cs-strong">{line.name}</span>
+            {count}
+          </div>
+        )}
         {line.lost > 0 && <div className="cs-small app-warning">{line.lost} verloren</div>}
         {isCase && open === 0 && !isDone && (
           <div className="cs-small app-warning">Das Case ist da, aber es fehlt etwas daraus</div>
@@ -148,10 +161,7 @@ function ReturnRow({ orderId, line, canTake }: { orderId: string; line: Line; ca
           </div>
         )}
       </div>
-      <span className="cs-row__value">
-        {isDone && <Check className="cs-icon" aria-label="Erledigt" />}
-        {line.returned} von {line.loaded}
-      </span>
+      {isQuantity && count}
       {canTake && open > 0 && line.type === 'case' && (
         <QuickScan orderId={orderId} mode="return" item={{ text: line.code }} />
       )}

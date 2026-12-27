@@ -9,11 +9,13 @@ export function OrderTable({
   orders,
   today,
   overbooked,
+  showCustomer = true,
 }: {
   orders: OrderSummary[];
   today: string;
   /** Kennungen der Aufträge, für die etwas fehlt. */
   overbooked?: Set<string>;
+  showCustomer?: boolean;
 }) {
   return (
     <table className="cs-table app-orders">
@@ -23,9 +25,11 @@ export function OrderTable({
           <th scope="col" className="app-desktop">
             Zeitraum
           </th>
-          <th scope="col" className="app-desktop">
-            Kunde
-          </th>
+          {showCustomer && (
+            <th scope="col" className="app-desktop">
+              Kunde
+            </th>
+          )}
           <th scope="col" className="app-desktop">
             Ort
           </th>
@@ -52,7 +56,7 @@ export function OrderTable({
                 {period}
                 <div className="cs-small cs-muted">ab {formatTime(order.startsAt)}</div>
               </td>
-              <td className="app-desktop">{order.customer ?? '–'}</td>
+              {showCustomer && <td className="app-desktop">{order.customer ?? '–'}</td>}
               <td className="app-desktop">{order.place || '–'}</td>
               <td>
                 <PhaseStatus phase={phaseOf(order, today)} />

@@ -47,18 +47,18 @@ Mietpreise am Auftrag sieht, wer `prices:manage` hat. Techniker sehen nur eigene
 
 ### A Datenbank und Fachlogik (`src/server/orders`)
 
-- [ ] Tabellen, Firmentrennung, Rechte; läuft auf einer Datenbank mit Daten aus Phase 2
-- [ ] `availability.ts`: reine Rechnung mit Tagen und Mengen; `demand.ts`: was wann gebraucht wird
-- [ ] `customers.ts`, `orders.ts`, `bookings.ts`, `loading.ts`
+- [x] Tabellen, Firmentrennung, Rechte; läuft auf einer Datenbank mit Daten aus Phase 2
+- [x] `availability.ts`: reine Rechnung mit Tagen und Mengen; `demand.ts`: was wann gebraucht wird
+- [x] `customers.ts`, `orders.ts`, `bookings.ts`, `loading.ts`
 - **Prüfung:** jede Regel oben hat einen Test gegen echtes PostgreSQL, dazu Firmentrennung und Rollen
 
 ### B Oberfläche
 
-- [ ] Aufträge: Liste mit Suche, anlegen, bearbeiten, Stand ändern; Kunden; Engpässe
-- [ ] Material buchen mit freier Stückzahl im Zeitraum des Auftrags
-- [ ] Lager: frei pro Tag für sieben Tage; am Material seine Buchungen, am Gerät sein Auftrag
-- [ ] Packliste zum Scannen am Handy und zum Drucken; Rücknahme per Scan
-- [ ] „Heute“: was rausgeht, was zurückkommt, was überfällig ist
+- [x] Aufträge: Liste mit Suche, anlegen, bearbeiten, Stand ändern; Kunden; Engpässe
+- [x] Material buchen mit freier Stückzahl im Zeitraum des Auftrags
+- [x] Lager: „Frei pro Tag“ mit 14 Tagen auf einen Blick; am Material seine Buchungen, am Gerät sein Auftrag
+- [x] Packliste zum Scannen am Handy und zum Drucken; Rücknahme per Scan
+- [x] „Heute“: was rausgeht, was zurückkommt, was überfällig ist
 
 ## Worauf bei der Prüfung besonders zu achten ist
 

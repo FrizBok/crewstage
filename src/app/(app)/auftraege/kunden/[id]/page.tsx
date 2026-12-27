@@ -39,7 +39,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               </Link>
             </div>
             {list.length > 0 ? (
-              <OrderTable orders={list} today={today()} />
+              <OrderTable orders={list} today={today()} showCustomer={false} />
             ) : (
               <p className="cs-muted">Noch keine Aufträge.</p>
             )}

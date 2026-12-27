@@ -413,6 +413,21 @@ describe('Laden', () => {
     expect(await line<CaseLine>(order, box)).toMatchObject({ loaded: 0, pieces: [] });
   });
 
+  it('nennt am Gerät den Auftrag, auf dem es unterwegs ist', async () => {
+    const { chef, devicesOf, devicesIn, plan, book, confirm } = await company();
+    const lamp = await devicesOf('Robe Spiider', { count: '1' });
+    const [device] = await devicesIn(lamp);
+    const order = await plan('Gala', monday, monday);
+    await book(order, lamp, 1);
+    await confirm(order);
+    const where = () => stock.bookings.whereabouts(chef, 'device', device!.id);
+    expect(await where()).toBeNull();
+    await stock.loading.load(chef, order, String(device!.inventoryNumber));
+    expect(await where()).toMatchObject({ id: order, name: 'Gala' });
+    await stock.loading.takeBack(chef, order, String(device!.inventoryNumber));
+    expect(await where()).toBeNull();
+  });
+
   it('macht Zurückgegebenes sofort frei und hält Überfälliges fest', async () => {
     const { chef, order, lamp, cable, load, back, free } = await gala();
     await load('1');

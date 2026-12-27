@@ -47,7 +47,7 @@ test.beforeAll(async ({ browser }) => {
   await expect(chef.getByText('Ayrton Diablo angelegt')).toBeVisible();
   await chef.getByRole('radio', { name: /Als Menge/ }).check();
   await chef.getByLabel('Bezeichnung').fill('Schäkel 2 t');
-  await chef.getByLabel('Bestand').fill('20');
+  await chef.getByLabel('Stückzahl', { exact: true }).fill('20');
   await chef.getByRole('button', { name: 'Material anlegen' }).click();
   await expect(chef.getByText('Schäkel 2 t angelegt')).toBeVisible();
 });
@@ -67,7 +67,7 @@ test('ein Auftrag entsteht mit neuem Kunden, und ein falsches Ende fällt auf', 
   // Das Ende zieht mit und liegt nie vor dem Anfang.
   await expect(chef.getByLabel('Rückkehr, Datum')).toHaveValue(inDays(1));
   await chef.getByLabel('Rückkehr, Uhrzeit').fill('06:00');
-  await chef.getByLabel('Kunde').selectOption('Neuer Kunde …');
+  await chef.getByLabel('Kunde', { exact: true }).selectOption('Neuer Kunde …');
   await chef.getByLabel('Name des neuen Kunden').fill('Kurhaus Betriebe');
   await chef.getByRole('button', { name: 'Auftrag anlegen' }).click();
   await expect(chef.getByText('Wähl eine spätere Uhrzeit.')).toBeVisible();
@@ -179,7 +179,7 @@ test('beim Laden zählt jeder Scan, und was nicht gebucht ist, fragt nach', asyn
   await expect(lamps.getByText('3 von 3')).toBeVisible();
   await chef.getByRole('button', { name: 'Trotzdem laden' }).click();
   await expect(lamps.getByText('4 von 4')).toBeVisible();
-  await lamps.getByText(/Nr\..*Nr\./).click();
+  await lamps.locator('summary').click();
   await lamps.getByRole('button', { name: 'Wieder ausladen' }).last().click();
   await expect(lamps.getByText('3 von 3')).toBeVisible();
 
