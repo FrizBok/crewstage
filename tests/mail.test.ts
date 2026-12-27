@@ -12,6 +12,7 @@ import { createWithTenant } from '../src/db/tenant.ts';
 import { createAuditService } from '../src/server/audit.ts';
 import { createCompanyService } from '../src/server/company.ts';
 import { createMailService, type MailService } from '../src/server/mail.ts';
+import { formatDateTime, renderMail } from '../src/server/mail-templates.ts';
 import { isPrivateAddress } from '../src/server/smtp.ts';
 import { decryptSecret, encryptSecret } from '../src/server/secrets.ts';
 import { appPool, authPool, newCompany, ownerPool } from './setup/tenants.ts';
@@ -87,7 +88,12 @@ describe('E-Mail-Versand', () => {
     expect(await service.company.send(tenant, mail)).toBe(false);
     expect(await service.system.send(mail)).toBe(false);
 
-    await service.system.save({ ...input, fromName: 'CrewStage', fromAddress: 'post@example.org' });
+    await service.system.save({
+      ...input,
+      fromName: 'CrewStage',
+      fromAddress: 'post@example.org',
+      imprint: 'Betreiber, Ort',
+    });
     expect(await service.system.send(mail)).toBe(true);
     expect(received.at(-1)).toContain('From: CrewStage <post@example.org>');
     expect(JSON.stringify(await service.system.settings())).not.toContain('assword');
@@ -189,6 +195,48 @@ describe('E-Mail-Versand', () => {
     await expect(service.company.useOwn(tenant, { ...input, ...wrong })).rejects.toMatchObject({
       field,
     });
+  });
+});
+
+describe('Vorlagen', () => {
+  const values = {
+    firma_name: 'Licht & <b>Ton</b>',
+    empfaenger_name: 'Kim',
+    eingeladen_von: 'Mara\r\nBcc: alle@example.com',
+    rolle: 'Lager',
+    link: 'https://crewstage.example.com/passwort/abc',
+    gueltig_bis: formatDateTime(new Date('2027-01-03T16:30:00Z')),
+    betreiber_angaben: 'Betreiber',
+  };
+
+  it('füllt HTML, Text und Betreff und maskiert nur das HTML', async () => {
+    const mail = await renderMail('einladung', values);
+    expect(mail.subject).toBe('Licht & <b>Ton</b> lädt dich zu CrewStage ein');
+    expect(mail.html).toContain('Licht &amp; &lt;b&gt;Ton&lt;/b&gt;');
+    expect(mail.html).not.toContain('<b>Ton');
+    expect(mail.text).toContain('Licht & <b>Ton</b>');
+    expect(mail.text).toContain('Der Link gilt bis 3. Januar 2027 um 17:30 Uhr');
+    for (const part of [mail.html, mail.text, mail.subject]) expect(part).not.toContain('{{');
+  });
+
+  it('lässt keine Zeilenumbrüche in den Betreff', async () => {
+    const { subject } = await renderMail('einladung', {
+      ...values,
+      firma_name: 'A\r\nBcc: x@y.de',
+    });
+    expect(subject).not.toMatch(/[\r\n]/);
+  });
+
+  it('kommt mit Text, HTML und eingebettetem Logo an', async () => {
+    const tenant = await newCompany(owner);
+    await service.company.useOwn(tenant, input);
+    await service.company.send(tenant, {
+      to: mail.to,
+      ...(await renderMail('passwort', values)),
+    });
+    const message = received.at(-1)!;
+    expect(message).toContain('multipart/alternative');
+    expect(message).toContain('Content-ID: <crewstage-logo>');
   });
 });
 

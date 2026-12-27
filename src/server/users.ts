@@ -53,7 +53,7 @@ export function createUserService({ withTenant, auth }: Services) {
         .returning({ id: users.id });
       return created!.id;
     });
-    return { id, name: values.name, ...(await auth.createPasswordLink(id)) };
+    return { id, ...(await auth.createPasswordLink(id)) };
   }
 
   async function update(

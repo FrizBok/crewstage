@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { createCompany } from '../src/db/company.ts';
 import { connectionConfig } from '../src/db/config.ts';
 import { createAuth } from '../src/server/auth.ts';
+import { formatDateTime } from '../src/server/mail-templates.ts';
 import { passwordLinkUrl } from '../src/server/base-url.ts';
 
 const { values } = parseArgs({
@@ -33,9 +34,9 @@ try {
   const auth = createAuth(() => authPool);
   // Nur für den, der CrewStage selbst betreibt, nicht für andere Firmen.
   if (values.betreiber) await auth.makeOperator(userId);
-  const { token, days } = await auth.createPasswordLink(userId);
+  const { token, expiresAt } = await auth.createPasswordLink(userId);
   console.log(
-    `Firma angelegt. Mit diesem Link setzt ${chef.trim()} das Passwort, ${days} Tage gültig:`,
+    `Firma angelegt. Mit diesem Link setzt ${chef.trim()} das Passwort, gültig bis ${formatDateTime(expiresAt)}:`,
   );
   console.log(passwordLinkUrl(token));
 } finally {

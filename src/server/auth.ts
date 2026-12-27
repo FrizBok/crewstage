@@ -31,8 +31,8 @@ export type LoginResult =
 const day = 24 * 60 * 60 * 1000;
 /** So lange bleibt man ohne Nutzung angemeldet. */
 const sessionLifetime = 30 * day;
-export const invitationDays = 7;
-export const resetDays = 1;
+const invitationDays = 7;
+const resetDays = 1;
 
 const attemptWindowMinutes = 15;
 const attemptLimits = { emailAndAddress: 10, email: 100, address: 60 };
@@ -176,19 +176,20 @@ export function createAuth(getPool: () => Pool) {
   }
 
   /** Ein neuer Link macht den vorigen ungültig. */
-  async function createPasswordLink(userId: string): Promise<{ token: string; days: number }> {
+  async function createPasswordLink(userId: string): Promise<{ token: string; expiresAt: Date }> {
     const [existing] = await db()
       .select({ userId: credentials.userId })
       .from(credentials)
       .where(eq(credentials.userId, userId));
     const days = existing ? resetDays : invitationDays;
     const token = newToken();
-    const link = { tokenHash: hashToken(token), expiresAt: new Date(Date.now() + days * day) };
+    const expiresAt = new Date(Date.now() + days * day);
+    const link = { tokenHash: hashToken(token), expiresAt };
     await db()
       .insert(passwordLinks)
       .values({ userId, ...link })
       .onConflictDoUpdate({ target: passwordLinks.userId, set: link });
-    return { token, days };
+    return { token, expiresAt };
   }
 
   async function findPasswordLink(token: string) {

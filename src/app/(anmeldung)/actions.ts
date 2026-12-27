@@ -2,10 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { passwordLinkUrl } from '../../server/base-url.ts';
+import { sendReset } from '../../server/account-mails.ts';
 import { type FormState, handleForm } from '../../server/form.ts';
 import { emailAddress, InputError } from '../../server/input.ts';
-import { resetMail } from '../../server/mail-texts.ts';
 import { checkNewPassword } from '../../server/password.ts';
 import { auth, mail } from '../../server/runtime.ts';
 import {
@@ -54,10 +53,7 @@ export async function requestReset(_: FormState, data: FormData): Promise<FormSt
       const user = await auth.findForReset({ email, address });
       if (!user) return;
       if (!(await mail.system.settings())) return;
-      const { token, days } = await auth.createPasswordLink(user.id);
-      await mail.system.send(
-        resetMail({ to: user.email, name: user.name, link: passwordLinkUrl(token), days }),
-      );
+      await sendReset(user, await auth.createPasswordLink(user.id));
     });
     return { done: email };
   });

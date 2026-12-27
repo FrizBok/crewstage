@@ -13,10 +13,16 @@ export type StoredAccess = Pick<
 export type SmtpAccess = Omit<StoredAccess, 'passwordEncrypted'>;
 export type SmtpInput = Record<keyof SmtpAccess | 'password', unknown>;
 
-export interface Mail {
-  to: string;
+export interface MailContent {
   subject: string;
   text: string;
+  html?: string;
+  /** Bilder, auf die das HTML mit cid: verweist. */
+  attachments?: { filename: string; content: Buffer; cid: string }[];
+}
+
+export interface Mail extends MailContent {
+  to: string;
 }
 
 /** Der Versand hat nicht geklappt; die Meldung sagt, woran es liegt. */

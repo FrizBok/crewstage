@@ -16,10 +16,13 @@ export function SmtpForm({
   access,
   save,
   fromNameHint,
+  imprint,
 }: {
   access: SmtpAccess | null;
   save: (state: FormState, data: FormData) => Promise<FormState>;
   fromNameHint: string;
+  /** Nur für CrewStage selbst; Firmen haben ihre Anschrift in den Firmendaten. */
+  imprint?: string;
 }) {
   const [state, action] = useActionState(save, {});
   return (
@@ -82,6 +85,15 @@ export function SmtpForm({
         hint={fromNameHint}
         state={state}
       />
+      {imprint !== undefined && (
+        <TextField
+          name="imprint"
+          label="Betreiber mit Anschrift"
+          defaultValue={imprint}
+          hint="Steht klein am Ende jeder Mail von CrewStage."
+          state={state}
+        />
+      )}
       <div className="app-actions">
         <SubmitButton>Speichern</SubmitButton>
         <DoneMessage state={state} />

@@ -21,6 +21,7 @@ export default async function SystemMailPage() {
         </p>
         <SmtpForm
           access={access}
+          imprint={access?.imprint ?? ''}
           save={saveSystemMail}
           fromNameHint="Steht im Postfach der Empfänger, zum Beispiel CrewStage."
         />

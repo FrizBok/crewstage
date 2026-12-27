@@ -15,7 +15,7 @@
 5. Rechte werden über `can(rolle, recht)` geprüft, nicht über Vergleiche mit Rollennamen.
 6. `tests/tenant-guard.test.ts` prüft 1 bis 3 am fertigen Schema. Eine vergessene Regel lässt die Tests fehlschlagen.
 
-## Teil A: ohne Oberfläche, jetzt
+## Teil A: ohne Oberfläche
 
 ### A1 Projektgerüst und Docker
 
@@ -42,30 +42,44 @@
 
 - [x] GitHub Actions: Lint, Typen, Tests gegen echtes PostgreSQL, Start des ganzen Docker-Aufbaus
 
-## Teil B: ohne Oberfläche, danach
+## Teil B: Anmeldung, Dateien, E-Mail, Sicherung
 
 ### B1 Anmeldung
 
-- Better Auth mit E-Mail und Passwort, Einladung per Link, optional zweiter Faktor, keine Selbstregistrierung.
-- Beim Anmelden ist die Firma noch unbekannt. Dafür gibt es eine dritte Datenbankrolle `crewstage_auth`, die nur Nutzer, Sitzungen und Zugangsdaten sieht.
+- [x] E-Mail und Passwort, Einladung und neues Passwort per Link, keine Selbstregistrierung
+- [x] Beim Anmelden ist die Firma noch unbekannt. Dafür gibt es eine dritte Datenbankrolle `crewstage_auth` mit eigenem Schema `auth` für Sitzungen, Zugangsdaten und Links.
+- [ ] Optionaler zweiter Faktor
+- **Abweichung vom ersten Entwurf:** eigene, kleine Anmeldung statt Better Auth. Die Bibliothek hätte eigene Nutzertabellen ohne Firmentrennung mitgebracht. Passwörter liegen als scrypt-Hash vor, Sitzungen und Links nur als SHA-256.
 - **Prüfung:** abgelaufene und schon benutzte Einladung; gesperrter Nutzer verliert die laufende Sitzung; der letzte Chef kann weder gesperrt noch herabgestuft werden; zu viele Fehlversuche werden gebremst.
 
 ### B2 Dateien
 
-- Ablage in einem eigenen Docker-Volume hinter einer schmalen Schnittstelle. Ein eigener Speicherdienst wäre bei einem Server nur ein weiteres Teil, das ausfallen kann; über die Schnittstelle lässt er sich später ergänzen.
+- [x] Ablage in einem eigenen Docker-Volume hinter einer schmalen Schnittstelle. Ein eigener Speicherdienst wäre bei einem Server nur ein weiteres Teil, das ausfallen kann; über die Schnittstelle lässt er sich später ergänzen.
 - **Prüfung:** Datei einer fremden Firma nicht abrufbar; zu große und nicht erlaubte Dateiarten werden abgelehnt.
 
 ### B3 Sicherung
 
-- Datenbank und Dateien jede Nacht verschlüsselt an einen zweiten Ort. Die Wiederherstellung wird automatisch geprobt.
+- [x] Datenbank und Dateien jede Nacht verschlüsselt an einen zweiten Ort, jede Sicherung wird zur Probe wiederhergestellt
+- **Prüfung:** sichern, alles zerstören, wiederherstellen, anmelden
 
-## Teil C: nach dem Designsystem
+### B4 E-Mail-Versand
 
-- Anmeldung, Einladung annehmen, Grundgerüst mit Navigation, Nutzerverwaltung, Firmendaten, Änderungsprotokoll ansehen; hell und dunkel, PC und Handy.
+- [x] Zentrales Postfach von CrewStage, das nur der Betreiber ändert. Einladungen und Passwort-Mails laufen immer darüber.
+- [x] Jede Firma wählt, ob ihre eigenen Mails über CrewStage oder über ihr eigenes Postfach gehen. Über CrewStage steht der Firmenname als Absender und die Firmenadresse als Antwortadresse.
+- [x] Test-Mail, Passwörter verschlüsselt und nie wieder angezeigt
+- [x] Vorlagen aus dem Designsystem im Ordner `emails`
+
+## Teil C: Oberfläche nach dem Designsystem
+
+- [x] Anmeldung, Link annehmen, Navigation, Nutzer, Firma mit Logo, E-Mail, Änderungsprotokoll, Profil; hell und dunkel, PC und Handy
+- [x] Farben, Schriften und Abstände an einer Stelle: `src/app/styles`
+- Datum und Uhrzeit überall mit `cs-datetime` und `cs-when`, nie `datetime-local`, sonst werden die Felder auf iOS und Android zu groß.
 
 ## Teil D: mit Zugang zum Server
 
-- Domain und HTTPS, E-Mail-Versand, Sicherungsort, Updates mit einem Befehl und Weg zurück, Überwachung von außen, getrennte Testumgebung.
+- [ ] Domain und HTTPS, Postfach, Sicherungsort, Updates mit einem Befehl und Weg zurück, Überwachung von außen, getrennte Testumgebung
+- [ ] Datums- und Uhrzeitfelder auf einem echten iPhone und einem echten Android-Gerät ansehen
+- [ ] Jede Mail einmal an Outlook, Gmail und Apple Mail schicken, hell und dunkel
 - **Nötig:** Zugang zum Server, Domain, Postfach für den Versand, zweiter Ort für die Sicherung.
 
 ## Worauf bei der Prüfung besonders zu achten ist

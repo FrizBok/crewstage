@@ -189,6 +189,8 @@ export const systemMail = auth.table(
   {
     id: integer().primaryKey().default(1),
     ...smtpAccess,
+    /** Wer CrewStage betreibt, mit Anschrift. Steht am Ende jeder Mail von CrewStage. */
+    imprint: text().notNull().default(''),
     updatedAt: timestamps.updatedAt,
   },
   (t) => [check('system_mail_single', sql`${t.id} = 1`)],

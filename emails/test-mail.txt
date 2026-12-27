@@ -1,0 +1,12 @@
+Der E-Mail-Versand funktioniert.
+
+Diese Test-Mail hat {{ausgeloest_von}} in den Einstellungen von CrewStage ausgelöst. Kommt sie an, ist der Versand richtig eingerichtet.
+
+Absender: {{absender_adresse}}
+Mailserver: {{smtp_server}}
+Gesendet: {{gesendet_am}}
+
+Liegt sie im Spam-Ordner? Dann prüfe beim Anbieter deiner Domain die Einträge SPF, DKIM und DMARC.
+
+--
+{{betreiber_angaben}}

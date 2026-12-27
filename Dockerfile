@@ -20,6 +20,7 @@ COPY drizzle ./drizzle
 COPY scripts ./scripts
 COPY src/db ./src/db
 COPY src/server ./src/server
+COPY src/components/roles.ts ./src/components/roles.ts
 USER node
 CMD ["node", "scripts/migrate.ts"]
 

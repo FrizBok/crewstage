@@ -1,0 +1,12 @@
+Hallo {{empfaenger_name}},
+
+{{eingeladen_von}} von {{firma_name}} hat dir einen Zugang zu CrewStage als {{rolle}} angelegt. Leg jetzt dein Passwort fest, danach kannst du dich anmelden:
+
+{{link}}
+
+Der Link gilt bis {{gueltig_bis}} und funktioniert nur einmal.
+
+Du kennst {{firma_name}} nicht? Dann ignorier diese E-Mail, es passiert nichts.
+
+--
+{{betreiber_angaben}}

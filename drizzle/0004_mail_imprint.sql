@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."system_mail" ADD COLUMN "imprint" text DEFAULT '' NOT NULL;

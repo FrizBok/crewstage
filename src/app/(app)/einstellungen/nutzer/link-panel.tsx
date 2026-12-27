@@ -33,9 +33,7 @@ export function LinkPanel({ link }: { link: NonNullable<LinkState['link']> }) {
       <div className="cs-notice__text">
         <p className="cs-strong">{texts[link.delivery]}</p>
         <p className="cs-small app-link-box">{url}</p>
-        <p className="cs-small cs-muted">
-          Gilt {link.days === 1 ? '24 Stunden' : `${link.days} Tage`} und nur einmal.
-        </p>
+        <p className="cs-small cs-muted">Gilt bis {link.validUntil} und nur einmal.</p>
       </div>
       <button
         type="button"

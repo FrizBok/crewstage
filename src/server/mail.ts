@@ -2,7 +2,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import { companies, mailSender, mailSettings, systemMail } from '../db/schema.ts';
 import type { createWithTenant, TenantContext } from '../db/tenant.ts';
-import { InputError } from './input.ts';
+import { InputError, optionalText } from './input.ts';
 import {
   deliver,
   type Mail,
@@ -41,13 +41,14 @@ export function createMailService({
   const loadSystem = async () => (await systemDb().select().from(systemMail))[0] ?? null;
 
   const system = {
-    async settings(): Promise<SmtpAccess | null> {
+    async settings(): Promise<(SmtpAccess & { imprint: string }) | null> {
       const stored = await loadSystem();
-      return stored && withoutPassword(stored);
+      return stored && { ...withoutPassword(stored), imprint: stored.imprint };
     },
 
-    async save(input: SmtpInput): Promise<void> {
-      const row = sealAccess(input, await loadSystem(), systemContext);
+    async save(input: SmtpInput & { imprint: unknown }): Promise<void> {
+      const access = sealAccess(input, await loadSystem(), systemContext);
+      const row = { ...access, imprint: optionalText('imprint', input.imprint, 300) };
       await systemDb()
         .insert(systemMail)
         .values(row)
