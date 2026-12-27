@@ -137,7 +137,7 @@ function checkInput(input: Record<'name' | 'email' | 'role', unknown>) {
   };
 }
 
-function isTakenEmail(error: unknown): boolean {
+export function isTakenEmail(error: unknown): boolean {
   const cause = error instanceof Error ? error.cause : undefined;
   return (
     typeof cause === 'object' &&

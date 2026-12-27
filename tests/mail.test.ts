@@ -219,6 +219,13 @@ describe('Vorlagen', () => {
     for (const part of [mail.html, mail.text, mail.subject]) expect(part).not.toContain('{{');
   });
 
+  it('nennt dem ersten Chef einer neuen Firma, wer sie angelegt hat', async () => {
+    const mail = await renderMail('firma', values);
+    expect(mail.subject).toBe('Licht & <b>Ton</b> startet mit CrewStage');
+    expect(mail.text).toContain('hat für Licht & <b>Ton</b> einen Zugang');
+    for (const part of [mail.html, mail.text]) expect(part).not.toContain('{{');
+  });
+
   it('lässt keine Zeilenumbrüche in den Betreff', async () => {
     const { subject } = await renderMail('einladung', {
       ...values,

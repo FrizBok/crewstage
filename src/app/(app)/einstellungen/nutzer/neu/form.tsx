@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { SelectField, TextField } from '../../../../../components/fields.tsx';
 import { FormError, SubmitButton } from '../../../../../components/form.tsx';
+import { LinkPanel } from '../../../../../components/link-panel.tsx';
 import { roleOptions } from '../../../../../components/roles.ts';
 import { invite } from '../actions.ts';
-import { LinkPanel } from '../link-panel.tsx';
 
 export function InviteForm() {
   const [state, action] = useActionState(invite, {});

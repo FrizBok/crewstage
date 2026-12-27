@@ -69,6 +69,12 @@
 - [x] Test-Mail, Passwörter verschlüsselt und nie wieder angezeigt
 - [x] Vorlagen aus dem Designsystem im Ordner `emails`
 
+### B5 Firmen anlegen
+
+- [x] Nur der Betreiber legt Firmen an, keine offene Registrierung. Der erste Chef bekommt eine Einladung und richtet alles Weitere selbst ein.
+- [x] In der Datenbank darf das nur die Funktion `app.create_company`, die den Betreiber selbst noch einmal prüft.
+- **Prüfung:** Chefs anderer Firmen sehen die Seite nicht; bei vergebener E-Mail bleibt keine halbe Firma zurück; nach angenommener Einladung kommt der Betreiber nicht mehr an den Zugang.
+
 ## Teil C: Oberfläche nach dem Designsystem
 
 - [x] Anmeldung, Link annehmen, Navigation, Nutzer, Firma mit Logo, E-Mail, Änderungsprotokoll, Profil; hell und dunkel, PC und Handy

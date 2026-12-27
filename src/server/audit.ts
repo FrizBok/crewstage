@@ -8,7 +8,10 @@ export const timeZone = 'Europe/Berlin';
 export interface AuditEntry {
   id: string;
   at: Date;
-  /** null: Verwaltungsbefehl auf dem Server. */
+  /**
+   * null: der Betreiber, per Befehl auf dem Server oder aus seiner eigenen Firma heraus. Nutzer der
+   * eigenen Firma haben immer einen Namen, denn sie werden nie gelöscht.
+   */
   actor: string | null;
   table: string;
   action: 'insert' | 'update' | 'delete';
@@ -54,7 +57,7 @@ export function createAuditService({
       const entries: AuditEntry[] = page.map((row) => ({
         id: row.id,
         at: row.at,
-        actor: row.actorUserId && (names.get(row.actorUserId) ?? 'Unbekannt'),
+        actor: names.get(row.actorUserId ?? '') ?? null,
         table: row.tableName,
         action: row.action,
         subject: row.tableName === 'users' ? (names.get(row.rowId) ?? null) : null,

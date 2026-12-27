@@ -3,10 +3,10 @@
 import { useActionState, useRef } from 'react';
 import { SelectField, TextField } from '../../../../../components/fields.tsx';
 import { DoneMessage, FormError, SubmitButton } from '../../../../../components/form.tsx';
+import { LinkPanel } from '../../../../../components/link-panel.tsx';
 import { roleOptions } from '../../../../../components/roles.ts';
 import type { TeamMember } from '../../../../../server/users.ts';
 import { createLink, setActive, updateUser } from '../actions.ts';
-import { LinkPanel } from '../link-panel.tsx';
 
 export function UserForm({ member, isSelf }: { member: TeamMember; isSelf: boolean }) {
   const [state, action] = useActionState(updateUser.bind(null, member.id), {});

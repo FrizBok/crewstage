@@ -31,7 +31,7 @@ const columns: Record<string, string> = {
 };
 
 export function auditTitle(entry: AuditEntry): string {
-  const actor = entry.actor ?? 'Die Einrichtung auf dem Server';
+  const actor = entry.actor ?? 'Der Betreiber von CrewStage';
   const name = entry.subject ?? entry.newValues.name ?? entry.oldValues.name;
   const thing =
     entry.table === 'users'

@@ -1,7 +1,9 @@
 import { roleLabels } from '../components/roles.ts';
 import type { CurrentUser } from './auth.ts';
 import { passwordLinkUrl } from './base-url.ts';
+import type { FormState } from './form.ts';
 import { formatDateTime, renderMail } from './mail-templates.ts';
+import { MailError } from './smtp.ts';
 import { company, mail } from './runtime.ts';
 import { tenantOf } from './session.ts';
 import type { TeamMember } from './users.ts';
@@ -15,7 +17,32 @@ interface Link {
 
 export const imprint = async () => (await mail.system.settings())?.imprint || 'CrewStage';
 
-/** Beide liefern false, solange der Versand von CrewStage nicht eingerichtet ist. */
+export interface LinkState extends FormState {
+  link?: {
+    token: string;
+    validUntil: string;
+    name: string;
+    delivery: 'mail' | 'manual' | 'failed';
+  };
+}
+
+/** Verschickt einen Link und macht daraus die Anzeige. Weitergeben lässt er sich so immer auch selbst. */
+export async function share(
+  name: string,
+  { token, expiresAt }: Link,
+  send: () => Promise<boolean>,
+): Promise<LinkState['link']> {
+  const shown = { token, validUntil: formatDateTime(expiresAt), name };
+  try {
+    return { ...shown, delivery: (await send()) ? 'mail' : 'manual' };
+  } catch (error) {
+    if (!(error instanceof MailError)) throw error;
+    console.error('Link nicht verschickt:', error.message);
+    return { ...shown, delivery: 'failed' };
+  }
+}
+
+/** Die Mails hier liefern false, solange der Versand von CrewStage nicht eingerichtet ist. */
 export async function sendInvitation(
   chef: CurrentUser,
   member: TeamMember,
@@ -31,6 +58,22 @@ export async function sendInvitation(
     betreiber_angaben: await imprint(),
   });
   return mail.system.send({ to: member.email, ...content });
+}
+
+/** Für den ersten Chef einer neuen Firma. */
+export async function sendCompanyInvitation(
+  operator: CurrentUser,
+  company: Link & { name: string; chef: { name: string; email: string } },
+): Promise<boolean> {
+  const content = await renderMail('firma', {
+    firma_name: company.name,
+    empfaenger_name: company.chef.name,
+    eingeladen_von: operator.name,
+    link: passwordLinkUrl(company.token),
+    gueltig_bis: formatDateTime(company.expiresAt),
+    betreiber_angaben: await imprint(),
+  });
+  return mail.system.send({ to: company.chef.email, ...content });
 }
 
 export async function sendReset(

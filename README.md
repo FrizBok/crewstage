@@ -22,7 +22,7 @@ docker compose run --rm migrate node scripts/create-company.ts \
   --firma "Meine Firma" --chef "Vor- und Nachname" --email chef@example.com --betreiber
 ```
 
-Der Befehl gibt einen Link aus, über den der Chef sein Passwort festlegt. `--betreiber` gibt Zugriff auf den zentralen E-Mail-Versand und gehört nur zu der Person, die CrewStage betreibt. Für weitere Firmen den Zusatz weglassen.
+Der Befehl gibt einen Link aus, über den der Chef sein Passwort festlegt. `--betreiber` gibt Zugriff auf den zentralen E-Mail-Versand und gehört nur zu der Person, die CrewStage betreibt. Weitere Firmen legt der Betreiber in CrewStage unter „Einstellungen“ und „Alle Firmen“ an.
 
 Alle anderen lädt der Chef unter „Einstellungen“ ein. Solange der Betreiber dort unter „CrewStage-Versand“ kein Postfach eingetragen hat, zeigt CrewStage die Links zum Weitergeben an, statt sie zu verschicken.
 

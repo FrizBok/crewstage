@@ -2,7 +2,7 @@
 
 import { Check, Copy, Mail, TriangleAlert } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
-import type { LinkState } from './actions.ts';
+import type { LinkState } from '../server/account-mails.ts';
 
 const never = () => () => {};
 

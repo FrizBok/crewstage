@@ -4,4 +4,6 @@ Zu jeder Mail gehören `<name>.html`, `<name>.txt` und der Betreff in `betreff.j
 
 Die Vorlagen stammen aus dem Designsystem von CrewStage. Die Texte sagen Verhalten zu, das stimmen muss: Links funktionieren nur einmal, und das bisherige Passwort gilt, bis ein neues festgelegt ist.
 
+`firma` lädt den ersten Chef einer neuen Firma ein, `einladung` alle weiteren Leute.
+
 Angebot, Auftragsbestätigung und Lieferschein kommen mit den Belegen in Phase 7 dazu.

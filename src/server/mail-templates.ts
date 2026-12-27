@@ -14,6 +14,14 @@ interface Templates {
     gueltig_bis: string;
     betreiber_angaben: string;
   };
+  firma: {
+    firma_name: string;
+    empfaenger_name: string;
+    eingeladen_von: string;
+    link: string;
+    gueltig_bis: string;
+    betreiber_angaben: string;
+  };
   passwort: {
     empfaenger_name: string;
     link: string;

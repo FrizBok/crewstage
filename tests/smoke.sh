@@ -94,8 +94,8 @@ docker compose start db
 wait_for_health 200
 echo "ok: fängt sich nach einem Ausfall der Datenbank"
 
+companies=$(query 'select count(*) from companies')
 docker compose down --timeout 5
 docker compose up -d --wait
-companies=$(query 'select count(*) from companies')
-[ "$companies" = 1 ] || fail "Daten nach dem Neustart verloren"
+[ "$companies" -gt 0 ] && [ "$(query 'select count(*) from companies')" = "$companies" ] || fail "Daten nach dem Neustart verloren"
 echo "ok: Daten überstehen den Neustart"
