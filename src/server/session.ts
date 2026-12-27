@@ -29,7 +29,7 @@ export async function requireUser(): Promise<CurrentUser> {
 /** Muss am Anfang jeder Seite und jeder Aktion stehen, die nicht allen offensteht. */
 export async function requirePermission(permission: Permission): Promise<CurrentUser> {
   const user = await requireUser();
-  return can(user.role, permission) ? user : notFound();
+  return can(user.roles, permission) ? user : notFound();
 }
 
 /** Für den Bereich /betreiber, der CrewStage als Ganzes betrifft und keiner Firma gehört. */

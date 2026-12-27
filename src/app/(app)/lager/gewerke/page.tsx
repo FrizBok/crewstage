@@ -13,7 +13,7 @@ export default async function CategoriesPage() {
   const user = await requirePermission('stock:manage');
   return (
     <>
-      <StockHeader role={user.role} />
+      <StockHeader roles={user.roles} />
       <section className="app-section">
         <h2 className="cs-title-2">Gewerk anlegen</h2>
         <CategoryForm action={createCategory} submit="Gewerk anlegen" />

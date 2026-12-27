@@ -43,7 +43,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <h3 className="cs-title-2">{day}</h3>
           <ul>
             {dayEntries.map((entry) => (
-              <li className="cs-row" key={entry.id}>
+              <li className="cs-row app-row--log" key={entry.id}>
                 <div className="cs-row__text app-changes">
                   <div>{auditTitle(entry)}</div>
                   {auditChanges(entry).map((change) => (

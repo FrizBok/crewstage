@@ -20,8 +20,8 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
   const device = await devices.get(user, id);
   if (!device) notFound();
 
-  const canManage = can(user.role, 'stock:manage');
-  const showValue = can(user.role, 'purchase:manage');
+  const canManage = can(user.roles, 'stock:manage');
+  const showValue = can(user.roles, 'purchase:manage');
   const [history, locationList] = await Promise.all([
     audit.history(tenantOf(user), 'devices', id, showValue ? [] : ['purchase_value_cents']),
     canManage ? locations.list(user) : [],

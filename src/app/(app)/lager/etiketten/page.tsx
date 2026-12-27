@@ -50,7 +50,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   const isFinalAddress = baseUrl().startsWith('https://');
   return (
     <>
-      <StockHeader role={user.role} />
+      <StockHeader roles={user.roles} />
       <section className="app-section app-noprint">
         <div className="cs-bar app-full">
           <h2 className="cs-title-2">

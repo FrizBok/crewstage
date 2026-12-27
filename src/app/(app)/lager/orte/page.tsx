@@ -15,7 +15,7 @@ export default async function LocationsPage() {
   const list = await locations.list(user);
   return (
     <>
-      <StockHeader role={user.role} />
+      <StockHeader roles={user.roles} />
       <section className="app-section">
         <h2 className="cs-title-2">Lagerort anlegen</h2>
         <LocationForm

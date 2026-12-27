@@ -169,7 +169,7 @@ export function createArticleService({
     if (!kind) throw new InputError('kind', 'Wähl, wie du das Material führen willst.');
     const values = {
       ...checkArticle(input, kind),
-      ...(can(actor.role, 'prices:manage') && checkPrice(input)),
+      ...(can(actor.roles, 'prices:manage') && checkPrice(input)),
       kind,
       quantity: kind === 'quantity' ? wholeNumber('quantity', input.quantity, { min: 0 }) : 0,
     };
@@ -311,7 +311,7 @@ export async function packedQuantity(tx: TenantTransaction, articleId: string): 
 
 /** Preise verlassen den Server nur für Rollen, die sie sehen dürfen. */
 function withoutPrices<T extends { dailyPriceCents: number | null }>(actor: Actor, article: T): T {
-  return can(actor.role, 'prices:manage') ? article : { ...article, dailyPriceCents: null };
+  return can(actor.roles, 'prices:manage') ? article : { ...article, dailyPriceCents: null };
 }
 
 function checkArticle(input: ArticleInput, kind: ArticleKind) {
