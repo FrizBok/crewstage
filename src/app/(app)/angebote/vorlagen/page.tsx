@@ -41,11 +41,11 @@ export default async function TemplatesPage() {
           </li>
         ))}
       </ul>
-      <div className="app-actions">
-        <Link className="cs-button cs-button--quiet app-back" href="/einstellungen/belege">
+      <p>
+        <Link className="app-link" href="/einstellungen/belege">
           Firmenangaben und Nummern für Belege
         </Link>
-      </div>
+      </p>
     </>
   );
 }
