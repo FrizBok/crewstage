@@ -207,17 +207,17 @@ test('Etiketten haben die richtige Größe, und die Kamera liest sie', async ({ 
   await expect(chef.getByText('Alle Geräte und Cases haben ihr Etikett.')).toBeVisible();
 });
 
-/** Kamerabild mit dem Etikett, leicht schräg gehalten. */
+/** Hochkantes Kamerabild mit dem Etikett, leicht schräg am oberen Rand des sichtbaren Quadrats. */
 async function filmLabel(text: string, baseURL: string) {
   const context = await chef.context().browser()!.newContext({ baseURL, deviceScaleFactor: 4 });
   await context.addCookies(await chef.context().cookies());
   const page = await context.newPage();
   await page.goto('/lager/etiketten');
   const label = await page.locator('.app-label', { hasText: text }).screenshot();
-  await page.setViewportSize({ width: 320, height: 180 });
+  await page.setViewportSize({ width: 180, height: 320 });
   await page.setContent(
-    `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#666">
-      <img style="width:125px;rotate:7deg" src="data:image/png;base64,${label.toString('base64')}">`,
+    `<body style="margin:0;background:#666">
+      <img style="position:absolute;top:80px;left:6px;width:125px;rotate:7deg" src="data:image/png;base64,${label.toString('base64')}">`,
   );
   // Nicht in outputPath(): Der Testname hat ein „ß“, und damit findet Chromium die Datei nicht.
   const film = join(test.info().project.outputDir, 'kamera.mjpeg');
