@@ -52,6 +52,8 @@ export interface ArticleLine extends CommonLine {
 }
 export interface CaseLine extends CommonLine {
   type: 'case';
+  /** Kennung vom Etikett, zum Laden ohne Scan. */
+  code: string;
   /** Die Ausgabe des Case selbst, sobald es geladen ist. */
   pieceId: string | null;
   /** Vor dem Laden: was drin ist. */
@@ -171,6 +173,7 @@ export async function loadLines(
     lines.push({
       type: 'case',
       id: one.id,
+      code: one.code,
       name: one.name,
       location: placeOf(one.locationId),
       booked: isBooked ? 1 : 0,

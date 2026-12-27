@@ -8,6 +8,7 @@ import { can } from '../../server/permissions.ts';
 export function areasFor({ user, operator }: Session) {
   if (!user) redirect('/betreiber');
   const main: Area[] = ['today'];
+  if (can(user.role, 'orders:read')) main.push('orders');
   if (can(user.role, 'stock:read')) main.push('stock');
   const personal: Area[] = ['profile'];
   if (can(user.role, 'users:read')) personal.unshift('settings');

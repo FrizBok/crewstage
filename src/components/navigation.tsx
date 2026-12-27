@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronRight,
   CircleUserRound,
+  ClipboardList,
   Ellipsis,
   Mail,
   Package,
@@ -17,6 +18,7 @@ import { usePathname } from 'next/navigation';
 
 const areas = {
   today: { href: '/', label: 'Heute', Icon: CalendarDays },
+  orders: { href: '/auftraege', label: 'Aufträge', Icon: ClipboardList },
   stock: { href: '/lager', label: 'Lager', Icon: Package },
   scan: { href: '/scannen', label: 'Scannen', Icon: ScanLine },
   /** Am Handy, wenn nicht alles in die Leiste passt. */
