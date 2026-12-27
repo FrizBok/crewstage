@@ -25,7 +25,7 @@ export function LabelPictures({ labels, sender, template }: Pictures) {
       sheets.current?.querySelectorAll('canvas').forEach((canvas, i) => {
         const { issues } = drawLabel(canvas, template, dataOf(labels[i]!, sender), logo);
         canvas.dataset.ready = 'true';
-        for (const issue of issues) {
+        for (const issue of issues.filter(({ level }) => level !== 'hint')) {
           const subject = subjectOf(issue, template);
           const text = subject ? `${subject}: ${issue.text}` : issue.text;
           counts.set(text, (counts.get(text) ?? 0) + 1);

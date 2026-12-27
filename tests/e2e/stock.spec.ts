@@ -427,28 +427,27 @@ test('viele Kabel entstehen auf einmal, mit fortlaufenden IDs ab einer Startnumm
   await expect(chef.getByText('2 Geräte angelegt')).toBeVisible();
 });
 
-test('für Kabel gibt es ein kleines Etikett, dessen QR-Code lesbar bleibt', async () => {
+test('für Kabel gibt es ein kleines Etikett ohne QR-Code, auf den anderen ist er lesbar', async () => {
   await chef.goto('/lager/etiketten');
   await chef.getByLabel('Gewerk').selectOption('Kabel');
   await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 52' })).toBeVisible();
-  await chef.getByLabel('Vorlage').selectOption({ label: 'Kabel, 30 × 15 mm' });
   const label = chef.getByRole('img', { name: 'Etikett Schuko 10 m, ABC-K-00120' });
-  // 30 mm bei 203 dpi. Bis dahin steht dort noch die vorige Vorlage.
+  // Breite bei 203 dpi. Bis dahin steht dort noch die vorige Vorlage.
+  await chef.getByLabel('Vorlage').selectOption({ label: 'Kabel, 30 × 15 mm' });
   await expect(label).toHaveAttribute('width', '240');
+  await expect(chef.getByText('Mit dieser Vorlage passt nicht alles.')).toHaveCount(0);
+  await chef.getByLabel('Vorlage').selectOption({ label: 'Klein, nur ID und Code, 40 × 20 mm' });
+  await expect(label).toHaveAttribute('width', '320');
   // Gelesen wird das gezeichnete Etikett, mit etwas Weiß darum wie auf dem Trägerband.
-  const { size, photo } = await label.evaluate((canvas: HTMLCanvasElement) => {
+  const photo = await label.evaluate((canvas: HTMLCanvasElement) => {
     const { width, height } = canvas;
     const context = new OffscreenCanvas(width + 40, height + 40).getContext('2d')!;
     context.fillStyle = 'white';
     context.fillRect(0, 0, width + 40, height + 40);
     context.drawImage(canvas, 20, 20);
     const { data } = context.getImageData(0, 0, width + 40, height + 40);
-    return {
-      size: [width, height],
-      photo: { width: width + 40, height: height + 40, data: [...data] },
-    };
+    return { width: width + 40, height: height + 40, data: [...data] };
   });
-  expect(size).toEqual([240, 120]);
   const address = decodeQR({ ...photo, data: Uint8Array.from(photo.data) });
   expect(address).toMatch(/^HTTP.*\/E\/[0-9A-Z]{10}$/);
   await chef.goto(address);

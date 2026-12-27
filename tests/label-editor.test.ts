@@ -9,7 +9,11 @@ import {
   startState,
 } from '../src/app/(app)/lager/etiketten/vorlagen/setup-state.ts';
 import { wrap } from '../src/app/(app)/lager/etiketten/picture.ts';
-import { type LabelTemplate, startTemplates } from '../src/server/stock/label-model.ts';
+import {
+  type LabelTemplate,
+  splitLength,
+  startTemplates,
+} from '../src/server/stock/label-model.ts';
 
 const [device] = startTemplates as [LabelTemplate];
 const stored = (n: number) => `00000000-0000-7000-8000-00000000000${n}`;
@@ -116,4 +120,25 @@ describe('Umbruch', () => {
     expect(wrap('HDMI-Kabel 10 m', 7, (one) => one.length, false)).toEqual(['HDMI-Kabel', '10 m']);
     expect(lines('Das CEE-Kabel 10 m', 7)).toEqual(['Das', 'CEE-', 'Kabel', '10 m']);
   });
+});
+
+describe('Länge im Namen', () => {
+  it.each([
+    ['HDMI-Kabel 5 m', 'HDMI-Kabel', '5 m'],
+    ['CEE-Kabel 32 A, 25 m', 'CEE-Kabel 32 A', '25 m'],
+    ['CAT6A 60m', 'CAT6A', '60 m'],
+    ['XLR 1,5 m ', 'XLR', '1,5 m'],
+    ['Patchkabel - 50 cm', 'Patchkabel', '50 cm'],
+  ])('trennt „%s“', (name, kind, length) => {
+    expect(splitLength(name)).toEqual({ kind, length });
+  });
+
+  it.each([
+    'Shure SM58',
+    'Gaffa 50 mm',
+    '25 m',
+    'Beamer 4K M',
+    'Kabeltrommel 25 m IP44',
+    'Robe LED100m',
+  ])('lässt „%s“ ganz', (name) => expect(splitLength(name)).toEqual({ kind: name, length: '' }));
 });

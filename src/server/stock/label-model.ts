@@ -86,6 +86,12 @@ export const blockKinds = {
     range: fontRange,
     start: { place: 'main', size: 11, bold: true, lines: 3 },
   },
+  length: {
+    name: 'Länge',
+    shape: 'text',
+    range: fontRange,
+    start: { place: 'main', size: 15, bold: true },
+  },
   description: {
     name: 'Beschreibung',
     shape: 'text',
@@ -133,6 +139,12 @@ export const blockKinds = {
     isRepeatable: true,
     start: { place: 'main', push: true },
   },
+  divider: {
+    name: 'Senkrechter Strich',
+    shape: 'line',
+    range: [0, 0],
+    start: { place: 'side' },
+  },
 } as const satisfies Record<string, BlockKind>;
 
 export type BlockType = keyof typeof blockKinds;
@@ -163,6 +175,16 @@ export interface LabelSize {
 export interface LabelSetup {
   templates: LabelTemplate[];
   sizes: LabelSize[];
+}
+
+/**
+ * Trennt die Länge am Ende einer Bezeichnung ab: „HDMI-Kabel 5 m“ sind „HDMI-Kabel“ und „5 m“. So muss
+ * sie niemand ein zweites Mal eintragen.
+ */
+export function splitLength(name: string): { kind: string; length: string } {
+  const [, kind, amount, unit] =
+    /^(.*[^\s,–-])\s*[,–-]?\s+(\d+(?:[.,]\d+)?)\s?(m|cm)$/.exec(name.trim()) ?? [];
+  return kind ? { kind, length: `${amount} ${unit}` } : { kind: name, length: '' };
 }
 
 /**
@@ -230,12 +252,16 @@ export const startTemplates: LabelTemplate[] = [
     ['company', { place: 'main', size: 6, bold: false, lines: 1, captionAt: 'none' }],
     ['code'],
   ]),
-  startTemplate('kabel', 'Kabel', { width: 30, height: 15, margin: 1.2 }, [
-    ['tag', { size: 7.5, captionAt: 'none' }],
-    // Drei Zeilen, damit die Länge auch bei langen Namen noch draufpasst.
-    ['title', { size: 7.5, lines: 3, push: true }],
-    // Rechts und unten bleibt wenig Rand, dafür sind die Felder einen halben Millimeter groß.
-    ['code', { size: 12.5 }],
+  // Kabel werden gezählt statt gescannt. Gebraucht wird die Nummer zum Ablesen bei der Prüfung.
+  startTemplate('kabel', 'Kabel', { width: 30, height: 15, margin: 1 }, [
+    ['logo', { size: 3 }],
+    ['company', { size: 7, lines: 1, captionAt: 'none' }],
+    ['length'],
+    ['divider'],
+    ['title', { place: 'side', size: 8.5, lines: 1 }],
+    ['tag', { place: 'side', size: 7.5, captionAt: 'none', push: true }],
+    ['line', { place: 'foot' }],
+    ['phone', { place: 'foot', size: 7, bold: true, captionAt: 'none' }],
   ]),
   startTemplate('case', 'Case, hochkant', { width: 50, height: 80, margin: 2.5 }, [
     ['logo', { size: 7 }],

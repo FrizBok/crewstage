@@ -1,6 +1,6 @@
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { kindOf, type LabelTemplate } from '../../../../../server/stock/label-model.ts';
 import { measures } from '../formats.ts';
@@ -10,8 +10,8 @@ import { drawLabel, type Issue, type LabelData, subjectOf } from '../picture.ts'
 export type Parts = { logo: HTMLImageElement | null } | null;
 
 /** Was fehlt oder nicht lesbar ist, zuerst. */
-const bySeverity = (a: Issue, b: Issue) =>
-  Number(b.level === 'danger') - Number(a.level === 'danger');
+const severity = { danger: 0, warning: 1, hint: 2 };
+const bySeverity = (a: Issue, b: Issue) => severity[a.level] - severity[b.level];
 
 const ratio = ({ width, height }: LabelTemplate) =>
   ({ '--label-width': width, '--label-height': height }) as CSSProperties;
@@ -91,10 +91,16 @@ export function Preview({
             const subject = subjectOf(issue, template);
             return (
               <div
-                className={`cs-notice cs-notice--${issue.level}`}
+                className={
+                  issue.level === 'hint' ? 'cs-notice' : `cs-notice cs-notice--${issue.level}`
+                }
                 key={`${issue.id} ${issue.text}`}
               >
-                <TriangleAlert className="cs-icon" aria-hidden />
+                {issue.level === 'hint' ? (
+                  <Info className="cs-icon" aria-hidden />
+                ) : (
+                  <TriangleAlert className="cs-icon" aria-hidden />
+                )}
                 <p className="cs-notice__text">
                   {subject && <strong>{subject}: </strong>}
                   {issue.text}
