@@ -10,6 +10,7 @@ const { values } = parseArgs({
     firma: { type: 'string' },
     chef: { type: 'string' },
     email: { type: 'string' },
+    betreiber: { type: 'boolean', default: false },
   },
 });
 
@@ -29,7 +30,10 @@ try {
     chefName: chef.trim(),
     chefEmail: email,
   });
-  const { token, days } = await createAuth(() => authPool).createPasswordLink(userId);
+  const auth = createAuth(() => authPool);
+  // Nur für den, der CrewStage selbst betreibt, nicht für andere Firmen.
+  if (values.betreiber) await auth.makeOperator(userId);
+  const { token, days } = await auth.createPasswordLink(userId);
   console.log(
     `Firma angelegt. Mit diesem Link setzt ${chef.trim()} das Passwort, ${days} Tage gültig:`,
   );

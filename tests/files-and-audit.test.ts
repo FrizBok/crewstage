@@ -70,7 +70,13 @@ describe('Protokoll ansehen', () => {
   it('nennt Personen beim Namen und blättert lückenlos', async () => {
     const tenant = await newCompany(owner, 'Start');
     for (let i = 0; i < auditPageSize; i++) {
-      await company.update(tenant, { name: `Name ${i}`, street: '', postalCode: '', city: '' });
+      await company.update(tenant, {
+        name: `Name ${i}`,
+        street: '',
+        postalCode: '',
+        city: '',
+        email: '',
+      });
     }
     const first = await audit.list(tenant, {});
     expect(first).toMatchObject({ hasMore: true });

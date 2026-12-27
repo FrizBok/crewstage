@@ -35,6 +35,9 @@ const timestamps = {
 
 export const userRole = pgEnum('user_role', ['chef', 'buero', 'lager', 'techniker']);
 
+/** Wer im Absender steht, wenn die Firma an Kunden schreibt. */
+export const mailSender = pgEnum('mail_sender', ['crewstage', 'own']);
+
 export const companies = pgTable(
   'companies',
   {
@@ -43,6 +46,9 @@ export const companies = pgTable(
     street: text().notNull().default(''),
     postalCode: text().notNull().default(''),
     city: text().notNull().default(''),
+    /** Antworten auf Mails der Firma gehen hierhin. */
+    email: text().notNull().default(''),
+    mailSender: mailSender().notNull().default('crewstage'),
     logoFileId: uuid(),
     ...timestamps,
   },
@@ -93,13 +99,7 @@ export const users = pgTable(
 
 export const mailSecurity = pgEnum('mail_security', ['tls', 'starttls']);
 
-/** SMTP-Zugang der Firma, höchstens einer. Spalten auf _encrypted maskiert das Änderungsprotokoll. */
-export const mailSettings = pgTable('mail_settings', {
-  id: id(),
-  companyId: uuid()
-    .notNull()
-    .unique()
-    .references(() => companies.id),
+const smtpAccess = {
   host: text().notNull(),
   port: integer().notNull(),
   security: mailSecurity().notNull(),
@@ -107,6 +107,16 @@ export const mailSettings = pgTable('mail_settings', {
   passwordEncrypted: text().notNull(),
   fromName: text().notNull(),
   fromAddress: text().notNull(),
+};
+
+/** Eigener SMTP-Zugang einer Firma, höchstens einer. Das Protokoll maskiert Spalten auf _encrypted. */
+export const mailSettings = pgTable('mail_settings', {
+  id: id(),
+  companyId: uuid()
+    .notNull()
+    .unique()
+    .references(() => companies.id),
+  ...smtpAccess,
   ...timestamps,
 });
 
@@ -130,9 +140,9 @@ export const auditLog = pgTable(
 );
 
 /*
- * Schema "auth": alles für die Anmeldung. Nur die Datenbankrolle crewstage_auth kommt heran,
- * die Anwendungsrolle nicht. Hier gibt es keine Firmentrennung, weil die Firma erst nach der
- * Anmeldung feststeht. Zugriff nur über src/server/auth.ts
+ * Schema "auth": alles, was keiner Firma gehört, also die Anmeldung und der Versand von CrewStage
+ * selbst. Nur die Datenbankrolle crewstage_auth kommt heran, die Anwendungsrolle nicht.
+ * Zugriff nur über src/server/auth.ts und src/server/mail.ts
  */
 export const auth = pgSchema('auth');
 
@@ -169,3 +179,17 @@ export const loginAttempts = auth.table('login_attempts', {
   count: integer().notNull(),
   windowStart: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Betreiber von CrewStage. Vergeben wird das nur auf dem Server, siehe scripts/create-company.ts */
+export const operators = auth.table('operators', { userId: userId().primaryKey() });
+
+/** Zentraler SMTP-Zugang von CrewStage. Die feste Kennung lässt nur eine Zeile zu. */
+export const systemMail = auth.table(
+  'system_mail',
+  {
+    id: integer().primaryKey().default(1),
+    ...smtpAccess,
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [check('system_mail_single', sql`${t.id} = 1`)],
+);

@@ -10,9 +10,11 @@ import { SMTPServer } from 'smtp-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWithTenant } from '../src/db/tenant.ts';
 import { createAuditService } from '../src/server/audit.ts';
-import { createMailService, isPrivateAddress, type MailService } from '../src/server/mail.ts';
+import { createCompanyService } from '../src/server/company.ts';
+import { createMailService, type MailService } from '../src/server/mail.ts';
+import { isPrivateAddress } from '../src/server/smtp.ts';
 import { decryptSecret, encryptSecret } from '../src/server/secrets.ts';
-import { appPool, newCompany, ownerPool } from './setup/tenants.ts';
+import { appPool, authPool, newCompany, ownerPool } from './setup/tenants.ts';
 
 const mailbox = { username: 'postfach', password: 'geheimes Postfach' };
 const input = {
@@ -28,6 +30,7 @@ const mail = { to: 'kim@example.com', subject: 'Grüße', text: 'Schöne Grüße
 
 let owner: Pool;
 let app: Pool;
+let systemDb: Pool;
 let service: MailService;
 let server: SMTPServer;
 const received: string[] = [];
@@ -35,7 +38,12 @@ const received: string[] = [];
 beforeAll(async () => {
   owner = ownerPool();
   app = appPool();
-  service = createMailService({ withTenant: createWithTenant(app), allowPrivateHosts: true });
+  systemDb = authPool();
+  service = createMailService({
+    withTenant: createWithTenant(app),
+    getSystemPool: () => systemDb,
+    allowPrivateHosts: true,
+  });
 
   const directory = mkdtempSync(path.join(tmpdir(), 'crewstage-smtp-'));
   const [keyFile, certFile] = ['key.pem', 'cert.pem'].map((name) => path.join(directory, name));
@@ -70,29 +78,53 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(resolve));
-  await Promise.all([owner.end(), app.end()]);
+  await Promise.all([owner.end(), app.end(), systemDb.end()]);
 });
 
 describe('E-Mail-Versand', () => {
-  it('verschickt verschlüsselt über das Postfach der Firma', async () => {
+  it('geht ohne eigenes Postfach über CrewStage, mit Name und Antwortadresse der Firma', async () => {
+    const tenant = await newCompany(owner, 'Bühne & Ton');
+    expect(await service.company.send(tenant, mail)).toBe(false);
+    expect(await service.system.send(mail)).toBe(false);
+
+    await service.system.save({ ...input, fromName: 'CrewStage', fromAddress: 'post@example.org' });
+    expect(await service.system.send(mail)).toBe(true);
+    expect(received.at(-1)).toContain('From: CrewStage <post@example.org>');
+    expect(JSON.stringify(await service.system.settings())).not.toContain('assword');
+
+    await createCompanyService({ withTenant: createWithTenant(app) }).update(tenant, {
+      name: 'Buehne und Ton',
+      street: '',
+      postalCode: '',
+      city: '',
+      email: 'Info@example.com',
+    });
+    expect(await service.company.send(tenant, mail)).toBe(true);
+    expect(received.at(-1)).toContain('From: Buehne und Ton <post@example.org>');
+    expect(received.at(-1)).toContain('Reply-To: info@example.com');
+  });
+
+  it('geht über das eigene Postfach, bis die Firma zurückstellt', async () => {
     const tenant = await newCompany(owner);
-    expect(await service.send(tenant, mail)).toBe(false);
-    await service.save(tenant, input);
-    expect(await service.send(tenant, mail)).toBe(true);
+    await service.company.useOwn(tenant, input);
+    expect(await service.company.send(tenant, mail)).toBe(true);
     expect(received.at(-1)).toContain('From: Testfirma <buero@example.com>');
     expect(received.at(-1)).toContain('To: kim@example.com');
+
+    await service.company.useCrewStage(tenant);
+    expect(await service.company.settings(tenant)).toEqual({ sender: 'crewstage', own: null });
   });
 
   it('erklärt ein falsches Passwort', async () => {
     const tenant = await newCompany(owner);
-    await service.save(tenant, { ...input, password: 'falsch' });
-    await expect(service.send(tenant, mail)).rejects.toThrow('Benutzername oder Passwort');
+    await service.company.useOwn(tenant, { ...input, password: 'falsch' });
+    await expect(service.company.send(tenant, mail)).rejects.toThrow('Benutzername oder Passwort');
   });
 
   it('gibt das Passwort nie wieder heraus, auch nicht über Datenbank oder Protokoll', async () => {
     const tenant = await newCompany(owner);
-    await service.save(tenant, input);
-    expect(JSON.stringify(await service.settings(tenant))).not.toContain('assword');
+    await service.company.useOwn(tenant, input);
+    expect(JSON.stringify(await service.company.settings(tenant))).not.toContain('assword');
 
     const { rows } = await createWithTenant(app)(tenant, (tx) =>
       tx.execute(sql`select password_encrypted from mail_settings`),
@@ -104,37 +136,42 @@ describe('E-Mail-Versand', () => {
       tenant,
       {},
     );
-    expect(entries[0]).toMatchObject({ table: 'mail_settings', action: 'insert' });
+    expect(entries.map((e) => [e.table, e.action])).toContainEqual(['mail_settings', 'insert']);
     expect(JSON.stringify(entries)).not.toContain(encrypted);
   });
 
   it('behält das Passwort nur, solange Server und Benutzername gleich bleiben', async () => {
     const tenant = await newCompany(owner);
-    await service.save(tenant, input);
-    await service.save(tenant, { ...input, password: '', fromName: 'Neuer Name' });
-    expect(await service.settings(tenant)).toMatchObject({ fromName: 'Neuer Name' });
-    expect(await service.send(tenant, mail)).toBe(true);
+    await service.company.useOwn(tenant, input);
+    await service.company.useOwn(tenant, { ...input, password: '', fromName: 'Neuer Name' });
+    expect(await service.company.settings(tenant)).toMatchObject({
+      own: { fromName: 'Neuer Name' },
+    });
+    expect(await service.company.send(tenant, mail)).toBe(true);
 
     for (const change of [{ host: 'mail.example.com' }, { username: 'anderer' }]) {
       await expect(
-        service.save(tenant, { ...input, password: '', ...change }),
+        service.company.useOwn(tenant, { ...input, password: '', ...change }),
       ).rejects.toMatchObject({ field: 'password' });
     }
   });
 
   it('gehört nur der eigenen Firma', async () => {
     const [a, b] = [await newCompany(owner), await newCompany(owner)];
-    await service.save(a, input);
-    expect(await service.settings(b)).toBeNull();
-    await service.remove(b);
-    expect(await service.settings(a)).not.toBeNull();
+    await service.company.useOwn(a, input);
+    expect(await service.company.settings(b)).toEqual({ sender: 'crewstage', own: null });
+    await service.company.useCrewStage(b);
+    expect(await service.company.settings(a)).toMatchObject({ sender: 'own', own: { port: 2525 } });
   });
 
   it('erreicht keine Dienste im internen Netz', async () => {
-    const strict = createMailService({ withTenant: createWithTenant(app) });
+    const strict = createMailService({
+      withTenant: createWithTenant(app),
+      getSystemPool: () => systemDb,
+    });
     const tenant = await newCompany(owner);
-    await strict.save(tenant, input);
-    await expect(strict.send(tenant, mail)).rejects.toThrow('internen Netz');
+    await strict.company.useOwn(tenant, input);
+    await expect(strict.company.send(tenant, mail)).rejects.toThrow('internen Netz');
     for (const address of ['10.1.2.3', '172.18.0.2', '::1', '::ffff:127.0.0.1', 'fd00::1']) {
       expect([address, isPrivateAddress(address)]).toEqual([address, true]);
     }
@@ -149,7 +186,9 @@ describe('E-Mail-Versand', () => {
     [{ fromAddress: 'buero' }, 'fromAddress'],
   ])('weist %j mit Hinweis am Feld ab', async (wrong, field) => {
     const tenant = await newCompany(owner);
-    await expect(service.save(tenant, { ...input, ...wrong })).rejects.toMatchObject({ field });
+    await expect(service.company.useOwn(tenant, { ...input, ...wrong })).rejects.toMatchObject({
+      field,
+    });
   });
 });
 

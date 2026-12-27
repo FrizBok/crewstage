@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import {
   companies,
   credentials,
   loginAttempts,
+  operators,
   passwordLinks,
   sessions,
   users,
@@ -20,6 +21,8 @@ export interface CurrentUser {
   name: string;
   email: string;
   role: Role;
+  /** Betreibt CrewStage und darf den zentralen E-Mail-Versand einstellen. */
+  isOperator: boolean;
 }
 
 export type LoginResult =
@@ -127,10 +130,12 @@ export function createAuth(getPool: () => Pool) {
         name: users.name,
         email: users.email,
         role: users.role,
+        isOperator: isNotNull(operators.userId).mapWith(Boolean),
         expiresAt: sessions.expiresAt,
       })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
+      .leftJoin(operators, eq(operators.userId, users.id))
       .where(
         and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sql`now()`), users.active),
       );
@@ -282,6 +287,10 @@ export function createAuth(getPool: () => Pool) {
     return new Set(rows.map((row) => row.userId));
   }
 
+  async function makeOperator(userId: string): Promise<void> {
+    await db().insert(operators).values({ userId }).onConflictDoNothing();
+  }
+
   return {
     login,
     currentUser,
@@ -294,5 +303,6 @@ export function createAuth(getPool: () => Pool) {
     redeemPasswordLink,
     changePassword,
     withPassword,
+    makeOperator,
   };
 }

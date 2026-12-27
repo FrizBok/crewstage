@@ -18,5 +18,6 @@ sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(secret)/" \
   -e "s/^DB_APP_PASSWORD=.*/DB_APP_PASSWORD=$(secret)/" \
   -e "s/^DB_AUTH_PASSWORD=.*/DB_AUTH_PASSWORD=$(secret)/" \
   -e "s/^SECRET_KEY=.*/SECRET_KEY=$(secret)/" \
+  -e "s/^BACKUP_PASSWORD=.*/BACKUP_PASSWORD=$(secret)/" \
   .env.example >.env
 echo ".env angelegt."

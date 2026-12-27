@@ -23,11 +23,21 @@ COPY src/server ./src/server
 USER node
 CMD ["node", "scripts/migrate.ts"]
 
+FROM restic/restic:0.20.0 AS restic
+
+FROM postgres:18-alpine AS backup
+COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+COPY deploy/backup.sh /usr/local/bin/backup
+HEALTHCHECK --interval=10m --start-period=26h CMD ["backup", "healthy"]
+ENTRYPOINT ["backup"]
+CMD ["nightly"]
+
 FROM base AS app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 RUN mkdir -p /data/files && chown node:node /data/files
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=6s --start-period=20s --retries=3 \

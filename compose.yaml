@@ -62,6 +62,31 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Nächtliche, verschlüsselte Sicherung an einen Ort außerhalb des Servers. Läuft nur mit
+  # COMPOSE_PROFILES=backup in der .env, siehe README.
+  backup:
+    profiles: [backup]
+    build:
+      context: .
+      target: backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY:-}
+      TZ: Europe/Berlin
+    volumes:
+      - files:/data/files
+      - backup_state:/state
+    networks: [internal, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -88,5 +113,6 @@ networks:
 volumes:
   db:
   files:
+  backup_state:
   caddy_data:
   caddy_config:

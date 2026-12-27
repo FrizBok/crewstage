@@ -67,6 +67,7 @@ describe('Einladung', () => {
       name: 'Kim',
       email,
       role: 'lager',
+      isOperator: false,
     });
     expect((await team.list(chef)).map((u) => [u.name, u.status])).toContainEqual([
       'Kim',
@@ -197,6 +198,15 @@ describe('Sitzung', () => {
     const demoted = await auth.currentUser(token);
     expect(demoted?.role).toBe('techniker');
     await expect(team.setActive(user, chef.id, false)).rejects.toThrow('Das darf nur ein Chef.');
+  });
+
+  it('kennt den Betreiber, den nur ein Befehl auf dem Server bestimmt', async () => {
+    const { chef, token } = await signedInChef();
+    expect(chef.isOperator).toBe(false);
+    await auth.makeOperator(chef.id);
+    expect(await auth.currentUser(token)).toMatchObject({ isOperator: true });
+    // Fachdaten anderer Firmen öffnet das nicht.
+    expect((await team.list(chef)).map((u) => u.id)).toEqual([chef.id]);
   });
 
   it('bleibt beim Ändern des Passworts nur auf diesem Gerät bestehen', async () => {

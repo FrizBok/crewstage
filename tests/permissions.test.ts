@@ -4,6 +4,7 @@ import { can, type Permission } from '../src/server/permissions.ts';
 
 it.each<[Permission, string[]]>([
   ['company:update', ['chef']],
+  ['mail:manage', ['chef']],
   ['users:read', ['chef', 'buero']],
   ['users:manage', ['chef']],
   ['audit:read', ['chef']],

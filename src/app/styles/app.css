@@ -1,0 +1,226 @@
+/* Ergänzungen zum Designsystem: Seitengerüst am Handy, Formulare, Anmeldung. */
+html {
+  background: var(--ground);
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+dialog.cs-dialog {
+  border: 0;
+  color: var(--ink);
+}
+dialog.cs-dialog:not([open]) {
+  display: none;
+}
+dialog.cs-dialog::backdrop {
+  background: var(--scrim);
+}
+.app-text a {
+  color: var(--accent-ink);
+}
+.app-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Gerüst: am PC Menü links, am Handy Leiste unten */
+.app-shell {
+  flex-wrap: nowrap;
+  min-height: 100dvh;
+}
+.app-shell .cs-shell__side {
+  position: sticky;
+  top: 0;
+  flex: 0 0 232px;
+  height: 100dvh;
+}
+.app-shell .cs-shell__side > :last-child {
+  margin-top: auto;
+}
+.app-shell .cs-shell__main {
+  flex: 1 1 auto;
+}
+.app-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 960px;
+}
+.app-shell > .cs-tabbar,
+.app-topbar {
+  display: none;
+}
+@media (max-width: 760px) {
+  .app-shell .cs-shell__side {
+    display: none;
+  }
+  .app-shell .cs-shell__main {
+    padding: var(--space-4) var(--space-4) calc(96px + env(safe-area-inset-bottom));
+  }
+  .app-topbar {
+    display: block;
+  }
+  .app-shell > .cs-tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .cs-title-1 {
+    font-size: 28px;
+  }
+}
+
+/* Unterseiten der Einstellungen, gleiche Form wie der Filter */
+.app-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  /* Platz für den Fokusrahmen, den overflow sonst abschneidet */
+  margin: -4px;
+  padding: 4px;
+}
+.app-tabs a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.app-tabs a:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.app-tabs a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* Formulare und Bereiche */
+.app-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.app-section + .app-section {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.app-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 480px;
+}
+.app-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-3);
+}
+.app-pair--wide-first {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.app-text {
+  max-width: 60ch;
+}
+.app-link-box {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.app-logo-preview {
+  display: grid;
+  place-items: center;
+  width: 240px;
+  height: 120px;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  /* Belege sind immer hell, also zeigt die Vorschau das Logo auf Weiß. */
+  background: #ffffff;
+}
+.app-logo-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.app-filter-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.app-filter-dates .cs-field--date {
+  flex: 1 1 148px;
+}
+
+/* Trennlinie auch dann, wenn die Zeile in einem Listenpunkt steckt */
+li + li > .cs-row:first-child {
+  border-top: 1px solid var(--line);
+}
+
+/* Zeilen, die als Ganzes ein Link sind */
+.app-row-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+.app-row-link:hover {
+  background: var(--surface);
+}
+.app-row-link .cs-icon {
+  color: var(--ink-muted);
+}
+.app-row__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.app-changes {
+  overflow-wrap: anywhere;
+}
+
+/* Anmeldung */
+.app-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 12vh var(--space-4) var(--space-8);
+}
+.app-entry__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 360px;
+}
+.app-entry .cs-logo {
+  height: 36px;
+  margin-bottom: var(--space-4);
+}
+.app-entry .cs-button {
+  align-self: stretch;
+}

@@ -5,6 +5,7 @@ export type Role = (typeof userRole.enumValues)[number];
 /** Rechte von Phase 1. Jedes Modul ergänzt hier seine eigenen. */
 const permissions = {
   'company:update': ['chef'],
+  'mail:manage': ['chef'],
   'users:read': ['chef', 'buero'],
   'users:manage': ['chef'],
   'audit:read': ['chef'],

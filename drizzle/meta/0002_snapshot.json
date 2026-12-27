@@ -1,5 +1,5 @@
 {
-  "id": "90f6964d-f7bc-4c53-8b06-e21bc19de118",
+  "id": "b3370b30-6cfc-4183-945e-7effee148ead",
   "prevId": "16da207c-637c-4f6d-b2e8-c1194f21afd8",
   "version": "7",
   "dialect": "postgresql",
@@ -158,6 +158,21 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mail_sender": {
+          "name": "mail_sender",
+          "type": "mail_sender",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'crewstage'"
         },
         "logo_file_id": {
           "name": "logo_file_id",
@@ -461,6 +476,39 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "auth.operators": {
+      "name": "operators",
+      "schema": "auth",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "operators_user_id_users_id_fk": {
+          "name": "operators_user_id_users_id_fk",
+          "tableFrom": "operators",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "auth.password_links": {
       "name": "password_links",
       "schema": "auth",
@@ -582,6 +630,81 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "auth.system_mail": {
+      "name": "system_mail",
+      "schema": "auth",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "port": {
+          "name": "port",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "security": {
+          "name": "security",
+          "type": "mail_security",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_encrypted": {
+          "name": "password_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_name": {
+          "name": "from_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_address": {
+          "name": "from_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "system_mail_single": {
+          "name": "system_mail_single",
+          "value": "\"auth\".\"system_mail\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.users": {
       "name": "users",
       "schema": "",
@@ -691,6 +814,14 @@
       "values": [
         "tls",
         "starttls"
+      ]
+    },
+    "public.mail_sender": {
+      "name": "mail_sender",
+      "schema": "public",
+      "values": [
+        "crewstage",
+        "own"
       ]
     },
     "public.user_role": {
