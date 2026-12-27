@@ -679,6 +679,9 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   border-top: 0;
   font-weight: 400;
 }
+.app-lines tfoot .cs-strong {
+  font-weight: 600;
+}
 .app-lines tfoot tr:first-child :is(td, th) {
   padding-top: 14px;
   border-top: 1px solid var(--line-strong);
