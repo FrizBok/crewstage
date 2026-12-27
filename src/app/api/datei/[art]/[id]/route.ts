@@ -3,6 +3,7 @@ import { can } from '../../../../../server/permissions.ts';
 import {
   deadlines,
   files,
+  people,
   repairEntries,
   repairs,
   vehicleEntries,
@@ -22,6 +23,7 @@ const documents: Record<
   },
   beleg: { permission: 'fleet:costs', find: vehicleEntries.receipt },
   pruefbericht: { permission: 'deadlines:read', find: deadlines.report },
+  qualifikation: { permission: 'staff:manage', find: people.proof },
   werkstattfoto: { permission: 'repairs:read', find: repairs.photo },
   werkstattbeleg: { permission: 'repairs:read', find: repairEntries.receipt },
 };

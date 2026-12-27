@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
-import { articles, deadlines, devices, vehicles } from '../../db/schema.ts';
+import { articles, deadlines, devices, users, vehicles } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { addDays } from '../dates.ts';
 import { byName } from '../stock/shared.ts';
@@ -26,7 +26,7 @@ export interface DeadlineRow {
   state: DeadlineState;
   type: DeadlineTarget;
   targetId: string;
-  /** Fahrzeug oder Material. */
+  /** Fahrzeug, Material oder Person. */
   name: string;
   /** Kennzeichen, Geräte-ID oder Nummer. */
   detail: string;
@@ -34,14 +34,22 @@ export interface DeadlineRow {
   articleId: string | null;
 }
 
-const target = sql<string>`coalesce(${deadlines.vehicleId}, ${deadlines.deviceId}, ${deadlines.articleId})`;
+const target = sql<string>`coalesce(${deadlines.vehicleId}, ${deadlines.deviceId}, ${deadlines.articleId}, ${deadlines.userId})`;
 
-/** Ausgemustertes und Ausgelistetes braucht keine Prüfung mehr. */
+/** Für Ausgemustertes, Ausgelistetes und Gesperrte ruhen die Fristen. */
 const isInUse = or(
   ne(vehicles.condition, 'retired'),
   and(ne(devices.condition, 'retired'), articles.active),
   and(isNull(deadlines.deviceId), articles.active),
+  users.active,
 );
+
+function targetOf(row: typeof deadlines.$inferSelect): Pick<DeadlineRow, 'type' | 'targetId'> {
+  if (row.vehicleId) return { type: 'vehicle', targetId: row.vehicleId };
+  if (row.deviceId) return { type: 'device', targetId: row.deviceId };
+  if (row.articleId) return { type: 'article', targetId: row.articleId };
+  return { type: 'person', targetId: row.userId! };
+}
 
 export async function openDeadlines(
   tx: TenantTransaction,
@@ -54,6 +62,7 @@ export async function openDeadlines(
       vehicle: { name: vehicles.name, licensePlate: vehicles.licensePlate },
       device: { tag: devices.tag, inventoryNumber: devices.inventoryNumber },
       article: { id: articles.id, name: articles.name },
+      person: users.name,
     })
     .from(deadlines)
     .leftJoin(vehicles, eq(vehicles.id, deadlines.vehicleId))
@@ -62,9 +71,10 @@ export async function openDeadlines(
       articles,
       eq(articles.id, sql`coalesce(${deadlines.articleId}, ${devices.articleId})`),
     )
+    .leftJoin(users, eq(users.id, deadlines.userId))
     .where(and(isNull(deadlines.closedOn), isInUse, where));
   return rows
-    .map(({ deadline, vehicle, device, article }): DeadlineRow => {
+    .map(({ deadline, vehicle, device, article, person }): DeadlineRow => {
       const { id, kind, title, note, dueOn, intervalMonths, remindDays } = deadline;
       return {
         id,
@@ -76,9 +86,8 @@ export async function openDeadlines(
         intervalMonths,
         remindDays,
         state: stateOf({ dueOn, remindFrom: addDays(dueOn, -remindDays) }, today),
-        type: deadline.vehicleId ? 'vehicle' : deadline.deviceId ? 'device' : 'article',
-        targetId: (deadline.vehicleId ?? deadline.deviceId ?? deadline.articleId)!,
-        name: vehicle?.name ?? article!.name,
+        ...targetOf(deadline),
+        name: vehicle?.name ?? article?.name ?? person!,
         detail: vehicle ? vehicle.licensePlate : device ? deviceNumber(device) : '',
         articleId: deadline.deviceId && article!.id,
       };
@@ -119,12 +128,13 @@ export function grouped(rows: DeadlineRow[]): DeadlineGroup[] {
 
 export interface Expiring {
   targetId: string;
+  kind: DeadlineKind;
   label: string;
   dueOn: string;
 }
 
 /**
- * Was an Fahrzeugen, Geräten oder Mengen vor einem Tag abläuft, der Tag selbst gilt noch. Mit
+ * Was an Fahrzeugen, Geräten, Mengen oder Personen vor einem Tag abläuft, der Tag selbst gilt noch. Mit
  * onlyInspections nur das, womit etwas nicht mehr benutzt werden soll.
  */
 export async function expiringBefore(
@@ -142,7 +152,8 @@ export async function expiringBefore(
   return rows
     .filter((row) => !onlyInspections || deadlineKinds[row.kind].isInspection)
     .map((row) => ({
-      targetId: (row.vehicleId ?? row.deviceId ?? row.articleId)!,
+      targetId: targetOf(row).targetId,
+      kind: row.kind,
       label: deadlineLabel(row),
       dueOn: row.dueOn,
     }));

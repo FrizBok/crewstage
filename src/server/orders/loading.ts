@@ -16,11 +16,10 @@ import { lockArticle, packedQuantity } from '../stock/articles.ts';
 import { dissolveCase } from '../stock/cases.ts';
 import { type Found, lookUp } from '../stock/lookup.ts';
 import { laterDay, formatDay } from '../dates.ts';
-import type { Target } from '../deadlines/deadlines.ts';
 import { expiringBefore } from '../deadlines/rows.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
 import { deviceNumber } from '../stock/tags.ts';
-import { closeForGood } from '../workshop/blocking.ts';
+import { closeForGood, type RepairTarget } from '../workshop/blocking.ts';
 import { caseContents } from './lines.ts';
 import { lockOrder, type OrderOptions } from './shared.ts';
 
@@ -34,7 +33,7 @@ export interface ScanResult {
   /** Mengen haben ein Etikett am Regal, die Stückzahl muss man eintippen. */
   amount?: { articleId: string; name: string; suggested: number };
   /** Zuletzt zurückgenommenes Gerät, damit man es gleich als defekt markieren kann. */
-  returned?: Target & { name: string };
+  returned?: RepairTarget & { name: string };
 }
 
 const violations = {

@@ -162,6 +162,7 @@ test('er legt eine zweite Firma an, deren Chef nur die eigene sieht', async ({ b
 });
 
 test('ein Techniker sieht keine Einstellungen', async () => {
+  await technician.getByRole('link', { name: 'Mehr', exact: true }).click();
   await expect(technician.getByRole('link', { name: 'Profil' })).toBeVisible();
   await expect(technician.getByRole('link', { name: 'Einstellungen' })).toHaveCount(0);
   for (const page of ['nutzer', 'firma', 'e-mail', 'protokoll']

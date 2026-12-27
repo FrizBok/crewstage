@@ -66,6 +66,14 @@ export const dayOfMonth = (day: string) => `${Number(day.slice(8))}.`;
 export const formatDay = (day: string, reference: string) =>
   day.slice(0, 4) === reference.slice(0, 4) ? dayAndMonth(day) : withYear(day);
 
+/** „Do, 7. Januar“ */
+export const formatShortDay = (day: string, reference: string) =>
+  `${shortWeekday(day)}, ${formatDay(day, reference)}`;
+
+const monthAndYear = format({ month: 'long', year: 'numeric' });
+/** „Januar 2027“ für JJJJ-MM */
+export const formatMonth = (month: string) => monthAndYear(`${month}-01`);
+
 /** „Donnerstag, 7. Januar, 6:30 Uhr“ */
 export const formatMoment = (day: string, time: string, reference: string) =>
   `${weekday(day)}, ${formatDay(day, reference)}, ${formatTime(time)}`;

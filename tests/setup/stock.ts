@@ -26,10 +26,19 @@ import { createScaleService } from '../../src/server/stock/scale.ts';
 import type { Actor } from '../../src/server/stock/shared.ts';
 import { createRepairEntryService } from '../../src/server/workshop/entries.ts';
 import { createRepairService } from '../../src/server/workshop/repairs.ts';
-import { newCompany } from './tenants.ts';
+import { createAbsenceService } from '../../src/server/staff/absences.ts';
+import { createHoursService } from '../../src/server/staff/hours.ts';
+import { createPeopleService } from '../../src/server/staff/people.ts';
+import { instantAt } from '../../src/server/staff/worktime.ts';
+import { createCrewService } from '../../src/server/orders/crew.ts';
+import { newCompany, newMember } from './tenants.ts';
 
-/** Alle Dienste rund um Lager, Aufträge, Fuhrpark und Fristen. today: der Tag, an dem der Test spielt. */
-export async function stockServices(app: Pool, today: () => string = () => '2027-01-04') {
+/** Alle Dienste. today: der Tag, an dem der Test spielt; now: der Zeitpunkt, sonst mittags. */
+export async function stockServices(
+  app: Pool,
+  today: () => string = () => '2027-01-04',
+  now: () => Date = () => instantAt(today(), '12:00'),
+) {
   const directory = await mkdtemp(path.join(tmpdir(), 'crewstage-stock-'));
   const withTenant = createWithTenant(app);
   const files = createFileService({ withTenant, directory });
@@ -57,6 +66,10 @@ export async function stockServices(app: Pool, today: () => string = () => '2027
     deadlines: createDeadlineService({ withTenant, today, files }),
     repairs: createRepairService({ withTenant, today, files }),
     repairEntries: createRepairEntryService({ withTenant, today, files }),
+    crew: createCrewService({ withTenant, today }),
+    people: createPeopleService({ withTenant, today, files }),
+    absences: createAbsenceService({ withTenant, today }),
+    hours: createHoursService({ withTenant, now }),
   };
 }
 
@@ -97,5 +110,6 @@ export async function stockCompany(owner: Pool, stock: Stock) {
     await stock.company.update(tenant, companyInput({ shortCode: company }));
     await stock.categories.update(chef, categoryId, { name: 'Ton', shortCode: category });
   };
-  return { tenant, chef, as, categoryId, devicesOf, quantityOf, useShortCodes };
+  const member = (name: string, ...roles: Role[]) => newMember(owner, companyId, name, roles);
+  return { tenant, chef, as, member, categoryId, devicesOf, quantityOf, useShortCodes };
 }

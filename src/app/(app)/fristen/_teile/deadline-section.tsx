@@ -11,12 +11,12 @@ import { deadlines } from '../../../../server/runtime.ts';
 import type { Actor } from '../../../../server/stock/shared.ts';
 import { undoCheck } from '../actions.ts';
 import { DueDate } from './due-date.tsx';
-import { targetParams } from './links.ts';
+import { canManageDeadline, targetParams } from './links.ts';
 
 const newHref = ({ type, id }: Target, more: Record<string, string> = {}) =>
   `/fristen/neu?${new URLSearchParams({ [targetParams[type]]: id, ...more })}`;
 
-/** Fristen und Nachweise eines Fahrzeugs, eines Geräts oder einer Menge. */
+/** Fristen und Nachweise eines Fahrzeugs, eines Geräts, einer Menge oder einer Person. */
 export async function DeadlineSection({
   user,
   target,
@@ -27,8 +27,10 @@ export async function DeadlineSection({
   today: string;
 }) {
   if (!can(user.roles, 'deadlines:read')) return null;
-  const { open, checks } = await deadlines.ofTarget(user, target);
-  const canManage = can(user.roles, 'deadlines:manage');
+  const { open: all, checks } = await deadlines.ofTarget(user, target);
+  // Die stehen schon mit ihrem Ablaufdatum bei den Qualifikationen.
+  const open = all.filter((row) => row.kind !== 'certificate');
+  const canManage = canManageDeadline(user, target.type);
   return (
     <>
       <Section target={target} canManage={canManage} isEmpty={open.length === 0}>

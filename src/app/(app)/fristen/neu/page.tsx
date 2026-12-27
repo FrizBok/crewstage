@@ -6,7 +6,7 @@ import { requirePermission } from '../../../../server/session.ts';
 import { BackLink } from '../../lager/_teile/details.tsx';
 import { createDeadline } from '../actions.ts';
 import { DeadlineForm } from '../_teile/deadline-form.tsx';
-import { targetFrom, targetHref } from '../_teile/links.ts';
+import { canManageDeadline, targetFrom, targetHref } from '../_teile/links.ts';
 import { PickTarget } from '../_teile/pick-target.tsx';
 
 export const metadata: Metadata = { title: 'Frist anlegen' };
@@ -17,6 +17,7 @@ export default async function NewDeadlinePage({ searchParams }: { searchParams: 
   const user = await requirePermission('deadlines:manage');
   const query = await searchParams;
   const target = targetFrom(query);
+  if (target && !canManageDeadline(user, target.type)) notFound();
   if (!target) {
     return (
       <PickTarget
@@ -24,7 +25,7 @@ export default async function NewDeadlinePage({ searchParams }: { searchParams: 
         search={typeof query.suche === 'string' ? query.suche : ''}
         path="/fristen/neu"
         title="Wofür ist die Frist?"
-        hint="Für ein einzelnes Gerät legst du sie auf der Seite des Geräts an."
+        hint="Für ein einzelnes Gerät oder eine Person legst du sie auf deren Seite an."
         back={{ href: '/fristen', label: 'Fristen' }}
       />
     );

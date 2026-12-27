@@ -1,5 +1,13 @@
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
-import { articles, bookings, cases, issuedItems, orders, vehicles } from '../../db/schema.ts';
+import {
+  articles,
+  bookings,
+  cases,
+  issuedItems,
+  orders,
+  users,
+  vehicles,
+} from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError } from '../input.ts';
 import { wholeNumber } from '../stock/amounts.ts';
@@ -108,14 +116,10 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
           [...supply.items.keys()].map((key) => [key, freeIn(supply, key, order, orderId)]),
         ),
         booked: new Map(
-          booked.map((one) => [
-            one.articleId
-              ? itemKey('article', one.articleId)
-              : one.caseId
-                ? itemKey('case', one.caseId)
-                : itemKey('vehicle', one.vehicleId!),
-            one.quantity,
-          ]),
+          booked.map((one) => {
+            const type = itemTypes.find((candidate) => one[targets[candidate].column])!;
+            return [itemKey(type, one[targets[type].column]!), one.quantity];
+          }),
         ),
       };
     });
@@ -145,7 +149,7 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
       const demands = supply.demands.get(itemKey(type, id)) ?? [];
       const amounts = new Map<string, number>();
       for (const { orderId, amount } of demands) {
-        amounts.set(orderId, Math.max(amount, amounts.get(orderId) ?? 0));
+        if (orderId) amounts.set(orderId, Math.max(amount, amounts.get(orderId) ?? 0));
       }
       if (amounts.size === 0) return [];
       const rows = await tx
@@ -174,11 +178,16 @@ export function createBookingService({ withTenant, today }: OrderOptions) {
     });
   }
 
-  /** Der Auftrag, auf dem ein Gerät oder Case gerade unterwegs ist. */
+  /** Der Auftrag, auf dem ein Gerät oder Case gerade unterwegs ist. Öffnen darf ihn nicht jeder. */
   async function whereabouts(actor: Actor, type: 'device' | 'case', id: string) {
     const [row] = await withTenant(tenantOf(actor), (tx) =>
       tx
-        .select({ id: orders.id, name: orders.name, endsOn: orders.endsOn })
+        .select({
+          id: orders.id,
+          name: orders.name,
+          endsOn: orders.endsOn,
+          canOpen: sql<boolean>`${visibleTo(actor) ?? sql`true`}`,
+        })
         .from(issuedItems)
         .innerJoin(orders, eq(orders.id, issuedItems.orderId))
         .where(
@@ -222,11 +231,14 @@ const targets = {
   article: { column: 'articleId', table: articles },
   case: { column: 'caseId', table: cases },
   vehicle: { column: 'vehicleId', table: vehicles },
+  person: { column: 'userId', table: users },
 } as const;
+const itemTypes = Object.keys(targets) as ItemType[];
 
-/** Ausgelistetes, Aufgelöstes und Ausgemustertes kommt auf keinen neuen Auftrag. */
+/** Ausgelistetes, Aufgelöstes, Ausgemustertes und Gesperrte kommen auf keinen neuen Auftrag. */
 const bookable = {
   article: eq(articles.active, true),
   case: eq(cases.active, true),
   vehicle: ne(vehicles.condition, 'retired'),
+  person: eq(users.active, true),
 };

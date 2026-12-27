@@ -938,6 +938,95 @@ section:not(.app-section) > :is(.cs-bar, .cs-title-2) + ul {
   }
 }
 
+/* Personal und Stunden */
+.app-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.app-clock [role='alert']:empty {
+  display: none;
+}
+.app-clock__text {
+  min-width: 0;
+}
+.app-clock__actions,
+.app-clock__start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.app-clock__start .cs-select {
+  width: 320px;
+  max-width: 100%;
+}
+.app-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.app-month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.app-tick {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent-ink);
+}
+.app-valid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+.app-job {
+  display: flex;
+  gap: var(--space-2);
+}
+.app-job .cs-input {
+  width: 200px;
+  min-width: 0;
+}
+.app-classes {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.app-classes > :is(.cs-field__hint, .cs-field__error) {
+  grid-column: 1 / -1;
+}
+@media (min-width: 761px) {
+  .app-hours tbody th,
+  .app-staff tbody th {
+    width: 24%;
+  }
+}
+@media (max-width: 760px) {
+  .app-clock {
+    padding: var(--space-4);
+  }
+  /* Am Handy volle Breite, gut mit dem Daumen zu treffen */
+  .app-clock > *,
+  .app-clock__start > *,
+  .app-clock__start .cs-select {
+    width: 100%;
+  }
+  .app-clock__actions > :is(form, a) {
+    flex: 1 1 auto;
+  }
+  .app-clock__actions .cs-button {
+    width: 100%;
+  }
+}
+
 /* Etiketten: in Millimetern und immer hell, auf dem Bildschirm wie auf dem Papier */
 .app-print-area {
   display: flex;

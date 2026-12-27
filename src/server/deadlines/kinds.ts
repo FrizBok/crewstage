@@ -2,16 +2,17 @@ import type { deadlineKind } from '../../db/schema.ts';
 
 /*
  * Arten von Fristen. Die Abstände sind Vorschläge für das Formular; was wirklich gilt, hängt von
- * Fahrzeug, Einsatz und Gefährdungsbeurteilung ab. Quellen: docs/plaene/phase-4-fuhrpark.md
+ * Fahrzeug, Einsatz und Gefährdungsbeurteilung ab. Quellen: docs/plaene/phase-4-fuhrpark.md und
+ * phase-6-personal.md
  */
 
 export type DeadlineKind = (typeof deadlineKind.enumValues)[number];
-export type DeadlineTarget = 'vehicle' | 'device' | 'article';
+export type DeadlineTarget = 'vehicle' | 'device' | 'article' | 'person';
 
 export interface KindInfo {
   label: string;
   /** Woran die Frist hängen kann. */
-  on: 'vehicle' | 'stock' | 'both';
+  on: 'vehicle' | 'stock' | 'both' | 'person';
   /** Üblicher Abstand in Monaten. null: einmalig. */
   months: number | null;
   /** Hat ein Ergebnis und einen Prüfer. Abgelaufen heißt dann: nicht mehr benutzen. */
@@ -70,12 +71,22 @@ export const deadlineKinds: Record<DeadlineKind, KindInfo> = {
   },
   maintenance: { label: 'Wartung', on: 'stock', months: 12, isInspection: false },
   other: { label: 'Etwas anderes', on: 'both', months: 12, isInspection: true },
+  license_check: {
+    label: 'Führerscheinkontrolle',
+    on: 'person',
+    months: 6,
+    isInspection: false,
+  },
+  briefing: { label: 'Unterweisung', on: 'person', months: 12, isInspection: false },
+  // Heißt wie die Qualifikation und entsteht nur mit ihr.
+  certificate: { label: 'Qualifikation', on: 'person', months: null, isInspection: false },
 };
 
 export const kindsFor = (target: DeadlineTarget): DeadlineKind[] =>
   (Object.keys(deadlineKinds) as DeadlineKind[]).filter((kind) => {
     const { on } = deadlineKinds[kind];
-    return on === 'both' || (on === 'vehicle') === (target === 'vehicle');
+    if (target === 'person') return on === 'person' && kind !== 'certificate';
+    return on === 'both' || on === (target === 'vehicle' ? 'vehicle' : 'stock');
   });
 
 /** So heißt eine Frist überall. */

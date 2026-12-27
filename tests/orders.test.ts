@@ -530,7 +530,7 @@ describe('Cases in Aufträgen', () => {
 });
 
 describe('Rechte und Firmentrennung', () => {
-  it('Techniker sehen nur fest Gebuchtes und keine Kontaktdaten', async () => {
+  it('Techniker sehen nur eigene Einsätze und keine Kontaktdaten', async () => {
     const { chef, as, plan, confirm, quantityOf, book } = await company();
     const customerId = await stock.customers.create(chef, {
       name: 'Stadthalle',
@@ -547,6 +547,10 @@ describe('Rechte und Firmentrennung', () => {
     expect(await stock.orders.get(technician, gala)).toBeNull();
     expect(await stock.bookings.ofItem(technician, 'article', cable)).toEqual([]);
     await confirm(gala);
+    await confirm(ball);
+    const person = { type: 'person', id: technician.id } as const;
+    await stock.bookings.set(chef, gala, person, { quantity: '1' });
+    expect((await stock.orders.list(technician)).orders.map((one) => one.name)).toEqual(['Gala']);
     expect(await stock.orders.get(technician, gala)).toMatchObject({
       customer: { name: 'Stadthalle', phone: '', email: '' },
       shortages: [],

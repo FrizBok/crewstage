@@ -13,7 +13,9 @@ import {
   Package,
   ScanLine,
   Settings,
+  Timer,
   Truck,
+  Users,
   Wrench,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -26,6 +28,8 @@ const areas = {
   fleet: { href: '/fuhrpark', label: 'Fuhrpark', Icon: Truck },
   workshop: { href: '/werkstatt', label: 'Werkstatt', Icon: Wrench },
   deadlines: { href: '/fristen', label: 'Fristen', Icon: CalendarClock },
+  staff: { href: '/personal', label: 'Personal', Icon: Users },
+  hours: { href: '/stunden', label: 'Stunden', Icon: Timer },
   scan: { href: '/scannen', label: 'Scannen', Icon: ScanLine },
   /** Am Handy, wenn nicht alles in die Leiste passt. */
   more: { href: '/mehr', label: 'Mehr', Icon: Ellipsis },

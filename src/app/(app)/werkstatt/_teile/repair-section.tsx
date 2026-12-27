@@ -1,6 +1,6 @@
 import { Wrench } from 'lucide-react';
 import Link from 'next/link';
-import type { Target } from '../../../../server/deadlines/deadlines.ts';
+import type { RepairTarget } from '../../../../server/workshop/blocking.ts';
 import { can } from '../../../../server/permissions.ts';
 import { repairs } from '../../../../server/runtime.ts';
 import type { Actor } from '../../../../server/stock/shared.ts';
@@ -16,7 +16,7 @@ export async function RepairSection({
   canReport,
 }: {
   user: Actor;
-  target: Target;
+  target: RepairTarget;
   today: string;
   /** Ausgemustertes geht nicht mehr in die Werkstatt. */
   canReport: boolean;

@@ -9,10 +9,14 @@ import { createEntryService } from './fleet/entries.ts';
 import { createVehicleService } from './fleet/vehicles.ts';
 import { createMailService } from './mail.ts';
 import { createBookingService } from './orders/bookings.ts';
+import { createCrewService } from './orders/crew.ts';
 import { createCustomerService } from './orders/customers.ts';
 import { createLoadingService } from './orders/loading.ts';
 import { createOrderService } from './orders/orders.ts';
 import { createOrderVehicleService } from './orders/vehicles.ts';
+import { createAbsenceService } from './staff/absences.ts';
+import { createHoursService } from './staff/hours.ts';
+import { createPeopleService } from './staff/people.ts';
 import { createArticleService } from './stock/articles.ts';
 import { createCaseService } from './stock/cases.ts';
 import { createDeviceService } from './stock/devices.ts';
@@ -58,6 +62,7 @@ export const orders = createOrderService({ withTenant, today });
 export const bookings = createBookingService({ withTenant, today });
 export const loading = createLoadingService({ withTenant, today });
 export const orderVehicles = createOrderVehicleService({ withTenant, today });
+export const crew = createCrewService({ withTenant, today });
 
 export const vehicles = createVehicleService({ withTenant, today, files });
 export const vehicleEntries = createEntryService({ withTenant, today, files });
@@ -65,3 +70,7 @@ export const deadlines = createDeadlineService({ withTenant, today, files });
 
 export const repairs = createRepairService({ withTenant, today, files });
 export const repairEntries = createRepairEntryService({ withTenant, today, files });
+
+export const people = createPeopleService({ withTenant, today, files });
+export const absences = createAbsenceService({ withTenant, today });
+export const hours = createHoursService({ withTenant, now: () => new Date() });

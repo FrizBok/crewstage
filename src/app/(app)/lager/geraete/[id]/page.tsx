@@ -55,10 +55,12 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
             items={[
               [
                 'Unterwegs auf',
-                order && (
+                order?.canOpen ? (
                   <Link className="app-link" href={`/auftraege/${order.id}`}>
                     {order.name}
                   </Link>
+                ) : (
+                  order?.name
                 ),
               ],
               [

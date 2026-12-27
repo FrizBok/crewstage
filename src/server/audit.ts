@@ -114,6 +114,9 @@ const references = [
   'deadline_id',
   'repair_id',
   'reported_by',
+  'decided_by',
+  'approved_by',
+  'qualification_id',
   'user_id',
 ];
 
@@ -164,9 +167,10 @@ const deadlineNameSql = sql`coalesce(nullif(f.title, ''), ${sql.join(
     sql`end`,
   ],
   sql` `,
-)}) || ', ' || coalesce(v.name, a.name || coalesce(', ' || ${deviceNumberSql}, ''))`;
+)}) || ', ' || coalesce(v.name, u.name, a.name || coalesce(', ' || ${deviceNumberSql}, ''))`;
 const deadlineTargetSql = sql`
   left join vehicles v on v.id = f.vehicle_id left join devices d on d.id = f.device_id
+  left join users u on u.id = f.user_id
   left join articles a on a.id = coalesce(f.article_id, d.article_id)`;
 
 /** „Kabel gebrochen, Shure SM58, Nr. 2“, in Abfragen, in denen repairs „r“ heißt. */
@@ -194,10 +198,10 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
       union all select id, name from orders
       union all select id, name from label_templates
       union all select id, name from label_sizes
-      union all select b.id, coalesce(a.name, c.name, v.name) || ' für ' || o.name
+      union all select b.id, coalesce(a.name, c.name, v.name, u.name) || ' für ' || o.name
         from bookings b join orders o on o.id = b.order_id
         left join articles a on a.id = b.article_id left join cases c on c.id = b.case_id
-        left join vehicles v on v.id = b.vehicle_id
+        left join vehicles v on v.id = b.vehicle_id left join users u on u.id = b.user_id
       union all select i.id, coalesce(a.name || coalesce(', ' || ${deviceNumberSql}, ''), c.name)
           || ' auf ' || o.name
         from issued_items i join orders o on o.id = i.order_id
@@ -211,6 +215,13 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
       union all select r.id, ${repairNameSql} from repairs r ${repairTargetSql}
       union all select w.id, ${repairNameSql} from repair_entries w
         join repairs r on r.id = w.repair_id ${repairTargetSql}
+      union all select q.id, q.name || ', ' || u.name
+        from qualifications q join users u on u.id = q.user_id
+      union all select p.id, u.name from (
+        select id, user_id from employees
+        union all select id, user_id from absences
+        union all select id, user_id from time_entries
+      ) as p join users u on u.id = p.user_id
     ) as named where id in ${wanted}`);
   return new Map(rows.map((row) => [row.id, row.name]));
 }

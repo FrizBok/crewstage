@@ -154,6 +154,30 @@ export function DateField({
   );
 }
 
+/** Uhrzeit allein, zum Beispiel Beginn und Ende am selben Tag. */
+export function TimeField({
+  name,
+  label,
+  hint,
+  state,
+  defaultValue,
+}: CommonProps & { defaultValue?: string }) {
+  const { error, aria } = describe({ name, hint, state });
+  return (
+    <Field name={name} label={label} hint={hint} error={error} className="cs-field--time">
+      <span className="cs-datetime">
+        <input
+          className="cs-input"
+          type="time"
+          {...aria}
+          defaultValue={state?.values?.[name] ?? defaultValue}
+        />
+        <Clock className="cs-icon" aria-hidden />
+      </span>
+    </Field>
+  );
+}
+
 /** Zeitpunkt aus Datum und Uhrzeit nebeneinander, auch am schmalen Handy. */
 export function WhenField({
   dateName,

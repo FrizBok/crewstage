@@ -1,12 +1,20 @@
 import { and, asc, eq, inArray, isNull, max, ne, type SQL, sql } from 'drizzle-orm';
 import { articles, devices, repairs, vehicles } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
-import type { Target } from '../deadlines/deadlines.ts';
 
 /*
  * Was ein Werkstattauftrag mit Gerät, Fahrzeug oder Menge macht. Der Zustand „defekt“ folgt immer aus
  * den offenen Aufträgen: Jede Änderung an ihnen endet mit syncCondition().
  */
+
+/** Woran ein Werkstattauftrag hängen kann. */
+export interface RepairTarget {
+  type: 'vehicle' | 'device' | 'article';
+  id: string;
+}
+
+export const isRepairTarget = (target: { type: string; id: string }): target is RepairTarget =>
+  target.type in targetColumns;
 
 export const isOpen = isNull(repairs.closedOn);
 
@@ -21,7 +29,7 @@ const tables = { vehicle: vehicles, device: devices } as const;
 /** Setzt Geräte oder Fahrzeuge auf defekt oder einsatzbereit. Ausgemustertes bleibt es. */
 export async function syncCondition(
   tx: TenantTransaction,
-  type: Target['type'],
+  type: RepairTarget['type'],
   ids: string[],
 ): Promise<void> {
   // Bei Mengen wird gerechnet, siehe blockedQuantity.

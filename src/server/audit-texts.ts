@@ -6,6 +6,8 @@ import { type DeadlineKind, deadlineLabel } from './deadlines/kinds.ts';
 import type { EntryKind } from './fleet/entries.ts';
 import type { VehicleKind, VehicleOwnership } from './fleet/vehicles.ts';
 import type { Role } from './permissions.ts';
+import type { AbsenceKind, AbsenceStatus } from './staff/absences.ts';
+import type { Employment, RateUnit } from './staff/people.ts';
 import type { RepairEntryKind } from './workshop/entries.ts';
 import type { RepairStatus } from './workshop/repairs.ts';
 import { formatEuro } from './stock/amounts.ts';
@@ -41,6 +43,10 @@ const named: Record<string, string> = {
   deadline_checks: 'den Nachweis',
   repairs: 'den Werkstattauftrag',
   repair_entries: 'Zeit oder Kosten für den Werkstattauftrag',
+  employees: 'die Personalangaben von',
+  qualifications: 'die Qualifikation',
+  absences: 'die Abwesenheit von',
+  time_entries: 'den Stundeneintrag von',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -119,6 +125,24 @@ const columns: Record<string, string> = {
   closed_on: 'Abgeschlossen am',
   blocks_use: 'Einsatz',
   workshop: 'Werkstatt',
+  job: 'Aufgabe',
+  employment: 'Beschäftigung',
+  emergency_contact: 'Notfallkontakt',
+  started_on: 'Dabei seit',
+  ended_on: 'Dabei bis',
+  license_classes: 'Führerschein',
+  rate_cents: 'Interner Satz',
+  rate_unit: 'Satz gilt je',
+  decided_by: 'Entschieden von',
+  answer: 'Antwort',
+  started_at: 'Beginn',
+  ended_at: 'Ende',
+  break_minutes: 'Pause',
+  paused_at: 'Pause seit',
+  order_id: 'Auftrag',
+  repair_id: 'Werkstattauftrag',
+  approved_at: 'Freigegeben am',
+  approved_by: 'Freigegeben von',
 };
 
 /** Auch von der Oberfläche benutzt: So heißen Art und Stand eines Auftrags überall. */
@@ -168,6 +192,23 @@ export const repairEntryKindLabels: Record<RepairEntryKind, string> = {
   other: 'Sonstige Kosten',
 };
 
+export const employmentLabels: Record<Employment, string> = {
+  employee: 'Angestellt',
+  temporary: 'Aushilfe',
+  freelance: 'Freie Mitarbeit',
+};
+export const rateUnitLabels: Record<RateUnit, string> = { hour: 'Stunde', day: 'Tag' };
+export const absenceKindLabels: Record<AbsenceKind, string> = {
+  vacation: 'Urlaub',
+  sick: 'Krank',
+  other: 'Anderes',
+};
+export const absenceStatusLabels: Record<AbsenceStatus, string> = {
+  requested: 'Beantragt',
+  approved: 'Genehmigt',
+  rejected: 'Abgelehnt',
+};
+
 export const intervalText = (months: number | null) =>
   months === null
     ? 'Einmalig'
@@ -196,7 +237,7 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
   if (table === 'case_items') return `${kind} ${last.article_id} in ${last.case_id}`;
   if (table === 'vehicle_entries') return `${kind} ${last.vehicle_id}`;
   if (table === 'deadlines') {
-    const target = last.vehicle_id ?? last.device_id ?? last.article_id;
+    const target = last.vehicle_id ?? last.device_id ?? last.article_id ?? last.user_id;
     return `${kind} ${deadlineLabel({ kind: last.kind as DeadlineKind, title: String(last.title) })}, ${target}`;
   }
   if (table === 'repairs') {
@@ -208,9 +249,11 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
     const item =
       last.article_id && last.device_id
         ? last.device_id
-        : (last.article_id ?? last.case_id ?? last.vehicle_id);
+        : (last.article_id ?? last.case_id ?? last.vehicle_id ?? last.user_id);
     return `${kind} ${item} ${table === 'bookings' ? 'für' : 'auf'} ${last.order_id}`;
   }
+  if (table === 'qualifications') return `${kind} ${last.name}, ${last.user_id}`;
+  if (['employees', 'absences', 'time_entries'].includes(table)) return `${kind} ${last.user_id}`;
   return `${kind} ${last.name}`;
 }
 
@@ -247,6 +290,13 @@ export const pricingLabels: Record<Pricing, string> = {
   scale: 'Nach Staffel',
 };
 
+const momentFormat = new Intl.DateTimeFormat('de-DE', {
+  timeZone: 'Europe/Berlin',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+const moment = (value: string) => `${momentFormat.format(new Date(value))} Uhr`;
+
 function show(table: string, column: string, value: unknown): string {
   if (column === 'interval_months') return intervalText(value as number | null);
   if (column === 'workshop' && !value) return 'im eigenen Haus';
@@ -256,7 +306,7 @@ function show(table: string, column: string, value: unknown): string {
     return `${Number(value).toLocaleString('de-DE')} ${column.slice(-2)}`;
   }
   if (column === 'remind_days') return `${value} Tage vorher`;
-  if (/^(purchased|starts|ends|due|closed)_on$/.test(column)) {
+  if (/^(purchased|starts|ends|due|closed|started|ended)_on$/.test(column)) {
     return String(value).split('-').reverse().join('.');
   }
   if (/^(starts|ends)_at$/.test(column)) return formatTime(String(value));
@@ -269,6 +319,14 @@ function show(table: string, column: string, value: unknown): string {
   if (table === 'repairs' && column === 'status') {
     return repairStatusLabels[value as RepairStatus];
   }
+  if (table === 'absences' && column === 'status') {
+    return absenceStatusLabels[value as AbsenceStatus];
+  }
+  if (table === 'absences' && column === 'kind') return absenceKindLabels[value as AbsenceKind];
+  if (column === 'employment') return employmentLabels[value as Employment];
+  if (column === 'rate_unit') return rateUnitLabels[value as RateUnit];
+  if (column === 'break_minutes') return `${value} Minuten`;
+  if (/^(started|ended|paused|approved)_at$/.test(column)) return moment(String(value));
   if (column === 'blocks_use') return value ? 'gesperrt' : 'einsatzfähig';
   if (table === 'vehicles' && column === 'kind') return vehicleKindLabels[value as VehicleKind];
   if (column === 'ownership') return ownershipLabels[value as VehicleOwnership];
@@ -278,6 +336,7 @@ function show(table: string, column: string, value: unknown): string {
     return conditionLabels[value as keyof typeof conditionLabels] ?? String(value);
   }
   if (column === 'roles') return roleNames(value as Role[]);
+  if (column === 'license_classes') return (value as string[]).join(', ') || 'leer';
   if (Array.isArray(value))
     return value.map((one) => Number(one).toLocaleString('de-DE')).join(' · ');
   if (/^(width|height|margin)$/.test(column)) return `${Number(value).toLocaleString('de-DE')} mm`;

@@ -2,12 +2,12 @@ import { ChevronRight, TriangleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { Target } from '../../../../server/deadlines/deadlines.ts';
 import { can } from '../../../../server/permissions.ts';
 import { articles, orders, repairEntries, repairs } from '../../../../server/runtime.ts';
 import { requirePermission } from '../../../../server/session.ts';
 import type { Actor } from '../../../../server/stock/shared.ts';
 import { deviceNumber } from '../../../../server/stock/tags.ts';
+import { isRepairTarget, type RepairTarget } from '../../../../server/workshop/blocking.ts';
 import { targetFrom, targetHref } from '../../fristen/_teile/links.ts';
 import { PickTarget } from '../../fristen/_teile/pick-target.tsx';
 import { BackLink, Condition } from '../../lager/_teile/details.tsx';
@@ -26,7 +26,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const query = await searchParams;
   const canRead = can(user.roles, 'repairs:read');
   const target = targetFrom(query);
-  if (!target) {
+  if (!target || !isRepairTarget(target)) {
     return (
       <PickTarget
         user={user}
@@ -114,7 +114,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 }
 
 /** Die Seite des Teils, soweit die Rolle sie sehen darf. */
-const placeOf = (user: Actor, target: Target) =>
+const placeOf = (user: Actor, target: RepairTarget) =>
   target.type === 'vehicle' && !can(user.roles, 'fleet:read') ? '/auftraege' : targetHref(target);
 
 /** Bei Material mit Einzelgeräten: Welches ist es? */

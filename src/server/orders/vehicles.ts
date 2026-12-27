@@ -1,9 +1,10 @@
 import { and, asc, eq, gte, lte, ne, or, sql } from 'drizzle-orm';
-import { bookings, orders, users, vehicles } from '../../db/schema.ts';
+import { bookings, employees, orders, users, vehicles } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { type Expiring, expiringBefore } from '../deadlines/rows.ts';
 import type { Vehicle } from '../fleet/vehicles.ts';
 import { InputError } from '../input.ts';
+import { coversLicense } from '../staff/worktime.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
 import { findOrder, lockOrder, type OrderOptions, type OrderStatus } from './shared.ts';
 
@@ -11,7 +12,14 @@ type Period = Pick<typeof orders.$inferSelect, 'id' | 'startsOn' | 'endsOn'>;
 
 /** Ein Fahrzeug, das für einen Auftrag gebucht ist. */
 export interface BookedVehicle extends Vehicle {
-  driver: { id: string; name: string } | null;
+  driver: {
+    id: string;
+    name: string;
+    /** Die nötige Führerscheinklasse steht nicht in den Personalangaben. */
+    lacksLicense: boolean;
+    /** Fristen des Fahrers, die vor dem Ende ablaufen, zum Beispiel die Führerscheinkontrolle. */
+    expiring: Expiring[];
+  } | null;
   /** Fristen, die vor dem Ende des Auftrags ablaufen. */
   expiring: Expiring[];
 }
@@ -32,20 +40,31 @@ export interface VehicleChoice extends Vehicle {
 
 export async function loadVehicles(tx: TenantTransaction, order: Period): Promise<BookedVehicle[]> {
   const rows = await tx
-    .select({ vehicle: vehicles, driver: { id: users.id, name: users.name } })
+    .select({
+      vehicle: vehicles,
+      driver: { id: users.id, name: users.name },
+      classes: employees.licenseClasses,
+    })
     .from(bookings)
     .innerJoin(vehicles, eq(vehicles.id, bookings.vehicleId))
     .leftJoin(users, eq(users.id, bookings.driverId))
+    .leftJoin(employees, eq(employees.userId, users.id))
     .where(eq(bookings.orderId, order.id))
     .orderBy(asc(vehicles.kind), asc(sql`lower(${vehicles.name})`));
   const expiring = await expiringBefore(
     tx,
-    rows.map((row) => row.vehicle.id),
+    rows.flatMap((row) => [row.vehicle.id, row.driver?.id ?? []].flat()),
     order.endsOn,
   );
-  return rows.map(({ vehicle, driver }) => ({
+  return rows.map(({ vehicle, driver, classes }) => ({
     ...vehicle,
-    driver,
+    driver: driver && {
+      ...driver,
+      lacksLicense: !coversLicense(classes ?? [], vehicle.licenseClass),
+      expiring: expiring.filter(
+        (one) => one.targetId === driver.id && one.kind === 'license_check',
+      ),
+    },
     expiring: expiring.filter((one) => one.targetId === vehicle.id),
   }));
 }
@@ -111,7 +130,7 @@ export function createOrderVehicleService({ withTenant }: OrderOptions) {
     });
   }
 
-  /** Alle, die fahren können. Qualifikationen kommen mit dem Personal. */
+  /** Alle, die man als Fahrer eintragen kann. Fehlt die Klasse, steht das danach am Fahrzeug. */
   async function drivers(actor: Actor) {
     return withTenant(tenantOf(actor), (tx) =>
       tx

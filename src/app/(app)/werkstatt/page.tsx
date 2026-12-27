@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LogoOutline } from '../../../components/logo.tsx';
 import { UrlFilter } from '../../../components/url-filter.tsx';
-import type { DeadlineGroup } from '../../../server/deadlines/rows.ts';
+import type { DueWork as DueWorkGroup } from '../../../server/deadlines/deadlines.ts';
 import { can } from '../../../server/permissions.ts';
 import { deadlines, repairs } from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
@@ -137,7 +137,7 @@ function DueWork({
   today: day,
   canManage,
 }: {
-  groups: DeadlineGroup[];
+  groups: DueWorkGroup[];
   today: string;
   canManage: boolean;
 }) {

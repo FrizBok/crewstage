@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Shortage } from '../../../../server/orders/demand.ts';
 import type { BookedVehicle } from '../../../../server/orders/vehicles.ts';
 import { reportHref } from '../../werkstatt/_teile/links.ts';
+import { DriverChecks } from './driver-checks.tsx';
 import { Expiring } from './expiring.tsx';
 import { Overbooked } from './status.tsx';
 
@@ -13,6 +14,7 @@ export function VehicleList({
   today,
   orderId,
   canOpen,
+  canPlan,
 }: {
   vehicles: BookedVehicle[];
   shortages: Shortage[];
@@ -20,6 +22,8 @@ export function VehicleList({
   orderId: string;
   /** Techniker sehen das Fahrzeug, aber nicht seine Seite im Fuhrpark. */
   canOpen: boolean;
+  /** Hinweise zum Fahrer sieht nur, wer den Auftrag plant. */
+  canPlan: boolean;
 }) {
   return (
     <ul className="app-pack app-full">
@@ -46,6 +50,7 @@ export function VehicleList({
                 </div>
               )}
               <Expiring items={one.expiring} today={today} />
+              {canPlan && <DriverChecks vehicle={one} today={today} />}
             </div>
             <span className={one.driver ? 'cs-row__value' : 'cs-small cs-muted'}>
               {one.driver?.name ?? 'Noch kein Fahrer'}
