@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../db/tenant.ts';
-import { laterDay } from '../dates.ts';
+import { addDays, laterDay } from '../dates.ts';
 import {
   type Demand,
   demandsOf,
@@ -14,7 +14,7 @@ export interface Item {
   type: ItemType;
   id: string;
   name: string;
-  /** Einsatzbereiter Bestand, bei einem Case 1, bei einem Fahrzeug 1 oder 0. */
+  /** Einsatzbereiter Bestand, bei einem Case 1, bei einem Fahrzeug oder einer Person 1 oder 0. */
   capacity: number;
 }
 
@@ -44,7 +44,9 @@ export async function loadSupply(tx: TenantTransaction, today: string): Promise<
     union all
     select 'case', c.id, c.name, 1 from cases c where c.active
     union all
-    select 'vehicle', v.id, v.name, case when v.condition = 'ok' then 1 else 0 end from vehicles v`);
+    select 'vehicle', v.id, v.name, case when v.condition = 'ok' then 1 else 0 end from vehicles v
+    union all
+    select 'person', u.id, u.name, case when u.active then 1 else 0 end from users u`);
 
   const { rows } = await tx.execute<Omit<OrderItem, 'item'> & { type: ItemType; id: string }>(sql`
     with current_orders as (
@@ -54,18 +56,18 @@ export async function loadSupply(tx: TenantTransaction, today: string): Promise<
            select from issued_items i where i.order_id = o.id and i.returned + i.lost < i.quantity))
     ),
     parts as (
-      select order_id, article_id, case_id, vehicle_id, quantity as booked,
+      select order_id, article_id, case_id, vehicle_id, user_id, quantity as booked,
              0 as out, 0 as broken_out, false as is_settling
         from bookings
       union all
       -- Ein Case nimmt seinen einsatzbereiten Inhalt mit.
-      select b.order_id, d.article_id, null, null, 1, 0, 0, false
+      select b.order_id, d.article_id, null, null, null, 1, 0, 0, false
         from bookings b join devices d on d.case_id = b.case_id and d.condition = 'ok'
       union all
-      select b.order_id, i.article_id, null, null, i.quantity, 0, 0, false
+      select b.order_id, i.article_id, null, null, null, i.quantity, 0, 0, false
         from bookings b join case_items i on i.case_id = b.case_id
       union all
-      select i.order_id, i.article_id, i.case_id, null, 0,
+      select i.order_id, i.article_id, i.case_id, null, null, 0,
              case when coalesce(d.condition, 'ok') = 'ok' then i.quantity - i.returned - i.lost else 0 end,
              case when coalesce(d.condition, 'ok') = 'ok' then 0 else i.quantity - i.returned - i.lost end,
              i.returned + i.lost > 0
@@ -73,20 +75,53 @@ export async function loadSupply(tx: TenantTransaction, today: string): Promise<
     )
     select o.id as "orderId", o.starts_on::text as "startsOn", o.ends_on::text as "endsOn",
            case when p.article_id is not null then 'article'
-                when p.case_id is not null then 'case' else 'vehicle' end as type,
-           coalesce(p.article_id, p.case_id, p.vehicle_id) as id,
+                when p.case_id is not null then 'case'
+                when p.vehicle_id is not null then 'vehicle' else 'person' end as type,
+           coalesce(p.article_id, p.case_id, p.vehicle_id, p.user_id) as id,
            sum(p.booked)::int as booked, sum(p.out)::int as out,
            sum(p.broken_out)::int as "brokenOut", bool_or(p.is_settling) as "isSettling"
       from parts p join current_orders o on o.id = p.order_id
-     group by o.id, o.starts_on, o.ends_on, p.article_id, p.case_id, p.vehicle_id`);
+     group by o.id, o.starts_on, o.ends_on, p.article_id, p.case_id, p.vehicle_id, p.user_id`);
 
   const demands = new Map<string, Demand[]>();
+  const add = (item: string, found: Demand[]) => {
+    if (found.length) demands.set(item, [...(demands.get(item) ?? []), ...found]);
+  };
   for (const { type, id, ...row } of rows) {
     const item = itemKey(type, id);
-    const found = demandsOf({ ...row, item }, today);
-    if (found.length) demands.set(item, [...(demands.get(item) ?? []), ...found]);
+    add(item, demandsOf({ ...row, item }, today));
+  }
+  for (const { userId, startsOn, endsOn } of await loadAbsences(tx, today)) {
+    const item = itemKey('person', userId);
+    add(item, [{ orderId: null, item, amount: 1, from: laterDay(startsOn, today), to: endsOn }]);
   }
   return { today, items: new Map(items.map((one) => [itemKey(one.type, one.id), one])), demands };
+}
+
+interface AbsentDays {
+  userId: string;
+  startsOn: string;
+  endsOn: string;
+}
+
+/**
+ * Genehmigte Abwesenheiten ab heute. Wer im Urlaub krank ist, fehlt trotzdem nur einmal. Gesperrte
+ * bleiben weg, sie zählen ohnehin nicht als frei.
+ */
+async function loadAbsences(tx: TenantTransaction, today: string): Promise<AbsentDays[]> {
+  const { rows } = await tx.execute<AbsentDays & Record<string, unknown>>(sql`
+    select a.user_id as "userId", a.starts_on::text as "startsOn", a.ends_on::text as "endsOn"
+      from absences a join users u on u.id = a.user_id and u.active
+     where a.status = 'approved' and a.ends_on >= ${today}
+     order by a.user_id, a.starts_on`);
+  const merged: AbsentDays[] = [];
+  for (const row of rows) {
+    const last = merged.at(-1);
+    if (last?.userId === row.userId && row.startsOn <= addDays(last.endsOn, 1)) {
+      last.endsOn = laterDay(last.endsOn, row.endsOn);
+    } else merged.push({ ...row });
+  }
+  return merged;
 }
 
 /** Was von einer Sache in einem Zeitraum durchgehend frei ist. Kann negativ sein. */

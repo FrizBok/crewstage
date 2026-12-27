@@ -10,8 +10,10 @@ import { orders, orderVehicles } from '../../../../../server/runtime.ts';
 import { requirePermission } from '../../../../../server/session.ts';
 import { today } from '../../../../../server/today.ts';
 import { BackLink, Condition } from '../../../lager/_teile/details.tsx';
+import { BookOne } from '../../_teile/book-one.tsx';
+import { DriverChecks } from '../../_teile/driver-checks.tsx';
 import { Expiring } from '../../_teile/expiring.tsx';
-import { BookVehicle, DriverForm } from './forms.tsx';
+import { DriverForm } from './forms.tsx';
 
 export const metadata: Metadata = { title: 'Fahrzeug buchen' };
 
@@ -76,10 +78,15 @@ export default async function BookVehiclePage({ params }: { params: Promise<{ id
                 </div>
                 <Availability choice={one} today={day} />
                 <Expiring items={one.expiring} today={day} />
+                <DriverChecks
+                  vehicle={order.vehicles.find((booked) => booked.id === one.id)}
+                  today={day}
+                />
               </div>
               <div className="app-book__side">
-                <BookVehicle
+                <BookOne
                   orderId={id}
+                  type="vehicle"
                   id={one.id}
                   name={one.name}
                   isBooked={one.isBooked}

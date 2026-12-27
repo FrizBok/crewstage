@@ -21,6 +21,10 @@ it.each<[Permission, string[]]>([
   ['repairs:read', ['chef', 'buero', 'lager']],
   ['repairs:costs', ['chef', 'buero', 'lager']],
   ['repairs:manage', ['chef', 'lager']],
+  ['hours:own', ['chef', 'buero', 'lager', 'techniker']],
+  ['hours:approve', ['chef', 'buero']],
+  ['staff:read', ['chef', 'buero']],
+  ['staff:manage', ['chef']],
 ])('%s dürfen nur %j', (permission, allowed) => {
   expect(userRole.enumValues.filter((role) => can([role], permission))).toEqual(allowed);
 });

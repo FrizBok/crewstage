@@ -11,7 +11,9 @@ import { DeadlineTable } from './_teile/deadline-table.tsx';
 
 export const metadata: Metadata = { title: 'Fristen' };
 
-const only = { fahrzeuge: 'vehicle', material: 'stock' } as const;
+const only = { fahrzeuge: 'vehicle', material: 'stock', personal: 'person' } as const;
+const isArea = (value: unknown): value is keyof typeof only =>
+  typeof value === 'string' && Object.hasOwn(only, value);
 const pageSize = 100;
 
 type Search = Partial<Record<'suche' | 'bereich' | 'anzahl', string | string[]>>;
@@ -20,7 +22,7 @@ export default async function DeadlinesPage({ searchParams }: { searchParams: Pr
   const user = await requirePermission('deadlines:read');
   const query = await searchParams;
   const search = typeof query.suche === 'string' ? query.suche : '';
-  const area = query.bereich === 'fahrzeuge' || query.bereich === 'material' ? query.bereich : null;
+  const area = isArea(query.bereich) ? query.bereich : null;
   const limit = Math.min(Math.max(Number(query.anzahl) || 0, pageSize), 5000);
   const list = await deadlines.list(user, { search, only: area ? only[area] : undefined });
   const canManage = can(user.roles, 'deadlines:manage');
@@ -68,6 +70,7 @@ export default async function DeadlinesPage({ searchParams }: { searchParams: Pr
             { value: '', label: 'Alles' },
             { value: 'fahrzeuge', label: 'Fahrzeuge' },
             { value: 'material', label: 'Material' },
+            ...(can(user.roles, 'staff:read') ? [{ value: 'personal', label: 'Personal' }] : []),
           ],
         }}
       />
@@ -81,7 +84,7 @@ export default async function DeadlinesPage({ searchParams }: { searchParams: Pr
       {now.length > 0 ? (
         <section className="app-section">
           <h2 className="cs-title-2">Fällig</h2>
-          <DeadlineTable groups={now} today={day} canManage={canManage} />
+          <DeadlineTable groups={now} today={day} user={user} />
         </section>
       ) : (
         list.length > 0 &&
@@ -95,7 +98,7 @@ export default async function DeadlinesPage({ searchParams }: { searchParams: Pr
       {later.length > 0 && (
         <section className="app-section">
           <h2 className="cs-title-2">Später</h2>
-          <DeadlineTable groups={later.slice(0, limit)} today={day} canManage={canManage} />
+          <DeadlineTable groups={later.slice(0, limit)} today={day} user={user} />
           {later.length > limit && (
             <Link
               className="cs-button cs-button--secondary"

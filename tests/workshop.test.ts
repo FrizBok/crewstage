@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditChanges, auditTitle } from '../src/server/audit-texts.ts';
-import type { Target } from '../src/server/deadlines/deadlines.ts';
+import type { RepairTarget } from '../src/server/workshop/blocking.ts';
 import { seenKey } from '../src/server/deadlines/deadlines.ts';
 import type { ArticleLine } from '../src/server/orders/lines.ts';
 import type { ReportInput } from '../src/server/workshop/repairs.ts';
@@ -45,14 +45,14 @@ async function company() {
   const devicesIn = async (articleId: string) =>
     (await stock.articles.get(chef, articleId))!.devices;
   /** Ein einzelnes neues Gerät. */
-  const device = async (name = 'Shure SM58'): Promise<Target> => {
+  const device = async (name = 'Shure SM58'): Promise<RepairTarget> => {
     const id = await base.devicesOf(name);
     return { type: 'device', id: (await devicesIn(id))[0]!.id };
   };
-  const report = (target: Target, more: ReportInput = {}) =>
+  const report = (target: RepairTarget, more: ReportInput = {}) =>
     stock.repairs.report(chef, target, { title: 'Wackelkontakt', blocksUse: '1', ...more });
   const get = async (id: string) => (await stock.repairs.get(chef, id))!;
-  const conditionOf = async ({ type, id }: Target) =>
+  const conditionOf = async ({ type, id }: RepairTarget) =>
     (await (type === 'vehicle' ? stock.vehicles.get(chef, id) : stock.devices.get(chef, id)))!
       .condition;
   const free = async (articleId: string) =>
@@ -126,7 +126,7 @@ describe('Melden und freigeben', () => {
 
   it('gibt erst frei, wenn kein anderer Auftrag mehr sperrt', async () => {
     const { chef, vehicle, report, conditionOf } = await company();
-    const van: Target = { type: 'vehicle', id: await vehicle('Sprinter 1') };
+    const van: RepairTarget = { type: 'vehicle', id: await vehicle('Sprinter 1') };
     const scratch = await report(van, { title: 'Kratzer', blocksUse: undefined });
     expect(await conditionOf(van)).toBe('ok');
     const [brakes, light] = [await report(van), await report(van, { title: 'Licht' })];
@@ -141,7 +141,7 @@ describe('Melden und freigeben', () => {
 
   it('von Hand lässt sich Defektes nicht freigeben', async () => {
     const { chef, vehicle, device, report, conditionOf } = await company();
-    const van: Target = { type: 'vehicle', id: await vehicle('Sprinter 1') };
+    const van: RepairTarget = { type: 'vehicle', id: await vehicle('Sprinter 1') };
     const mic = await device();
     await report(van);
     await report(mic);
@@ -196,7 +196,7 @@ describe('Mengen', () => {
   it('zählen weiter zum Bestand, aber nicht als frei', async () => {
     const { chef, quantityOf, report, get, free } = await company();
     const cable = await quantityOf('Schuko 10 m', 20);
-    const target: Target = { type: 'article', id: cable };
+    const target: RepairTarget = { type: 'article', id: cable };
     const id = await report(target, { quantity: '3' });
     await report(target, { quantity: '4', blocksUse: undefined });
     expect(await get(id)).toMatchObject({ detail: '3 Stück', condition: null });
@@ -214,7 +214,7 @@ describe('Mengen', () => {
   it('es können nicht mehr kaputt sein, als da sind', async () => {
     const { chef, quantityOf, report } = await company();
     const cable = await quantityOf('Schuko 10 m', 5);
-    const target: Target = { type: 'article', id: cable };
+    const target: RepairTarget = { type: 'article', id: cable };
     for (const quantity of ['0', '6', 'viele', '']) {
       await expect(report(target, { quantity })).rejects.toMatchObject({ field: 'quantity' });
     }
@@ -247,7 +247,7 @@ describe('Mengen', () => {
 describe('Ausmustern', () => {
   it('schließt den Auftrag und nimmt das Teil aus dem Bestand', async () => {
     const { chef, vehicle, device, report, get, conditionOf } = await company();
-    const van: Target = { type: 'vehicle', id: await vehicle('Sprinter 1') };
+    const van: RepairTarget = { type: 'vehicle', id: await vehicle('Sprinter 1') };
     const mic = await device();
     const caseId = await stock.cases.create(chef, { name: 'Funkcase' });
     const { inventoryNumber } = (await stock.devices.get(chef, mic.id))!;
@@ -280,7 +280,7 @@ describe('Ausmustern', () => {
 
   it('auf der Seite des Teils oder als verloren schließt es offene Aufträge auch', async () => {
     const { chef, vehicle, device, report, get, plan } = await company();
-    const van: Target = { type: 'vehicle', id: await vehicle('Sprinter 1') };
+    const van: RepairTarget = { type: 'vehicle', id: await vehicle('Sprinter 1') };
     const [mic, lost] = [await device(), await device('Lampe')];
     const ids = [await report(van), await report(mic)];
     await stock.vehicles.retire(chef, van.id);
@@ -387,15 +387,16 @@ describe('Prüfungen', () => {
   async function due() {
     const base = await company();
     const { chef } = base;
-    const add = (target: Target, kind = 'electrical') =>
+    const add = (target: RepairTarget, kind = 'electrical') =>
       stock.deadlines.create(chef, target, {
         kind,
         dueOn: monday,
         interval: '12',
         remindDays: '30',
       });
-    const open = async (target: Target) => (await stock.deadlines.ofTarget(chef, target)).open;
-    const fail = async (targets: Target[], note = '') => {
+    const open = async (target: RepairTarget) =>
+      (await stock.deadlines.ofTarget(chef, target)).open;
+    const fail = async (targets: RepairTarget[], note = '') => {
       const rows = (await Promise.all(targets.map(open))).flat();
       await stock.deadlines.check(chef, {
         seen: rows.map(seenKey),
@@ -411,7 +412,10 @@ describe('Prüfungen', () => {
     const { chef, devicesOf, devicesIn, add, open, fail, get, conditionOf } = await due();
     const lamp = await devicesOf('Lampe', { count: '3' });
     await add({ type: 'article', id: lamp });
-    const targets = (await devicesIn(lamp)).map((one): Target => ({ type: 'device', id: one.id }));
+    const targets = (await devicesIn(lamp)).map((one): RepairTarget => ({
+      type: 'device',
+      id: one.id,
+    }));
     await fail(targets.slice(0, 2), 'Schutzleiter ab');
     const { repairs } = await stock.repairs.list(chef);
     expect(repairs).toHaveLength(2);
@@ -434,7 +438,7 @@ describe('Prüfungen', () => {
 
   it('ein Auftrag aus einer Frist verschwindet aus dem, was ansteht', async () => {
     const { chef, vehicle, add, open, report, get, conditionOf } = await due();
-    const van: Target = { type: 'vehicle', id: await vehicle('Sprinter 1') };
+    const van: RepairTarget = { type: 'vehicle', id: await vehicle('Sprinter 1') };
     await add(van, 'hu');
     const [row] = await open(van);
     expect(await stock.repairs.deadlineTitle(chef, row!.id, van)).toBe('Hauptuntersuchung');
@@ -526,7 +530,7 @@ describe('Aufträge', () => {
 describe('Listen', () => {
   it('trennen offen und abgeschlossen, Gesperrtes zuerst, und lassen sich durchsuchen', async () => {
     const { chef, as, vehicle, device, report } = await company();
-    const van: Target = { type: 'vehicle', id: await vehicle('Sprinter 1') };
+    const van: RepairTarget = { type: 'vehicle', id: await vehicle('Sprinter 1') };
     const mic = await device();
     const scratch = await report(van, { title: 'Kratzer', blocksUse: undefined });
     const brakes = await report(van, { title: 'Bremse', workshop: 'Autohaus' });
@@ -596,7 +600,8 @@ it('nennt beim Melden, worum es geht', async () => {
   const cable = await quantityOf('Schuko 10 m', 10);
   await report({ type: 'article', id: cable }, { quantity: '3' });
   await stock.devices.retire(chef, mic.id);
-  const subject = (type: Target['type'], id: string) => stock.repairs.subject(chef, { type, id });
+  const subject = (type: RepairTarget['type'], id: string) =>
+    stock.repairs.subject(chef, { type, id });
   expect(await subject('vehicle', await vehicle('Sprinter 1'))).toMatchObject({
     name: 'Sprinter 1',
     isRetired: false,

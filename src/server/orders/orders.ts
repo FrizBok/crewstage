@@ -24,6 +24,7 @@ import { type Actor, isId, tenantOf } from '../stock/shared.ts';
 import { chosenCustomer, containing, customerViolations } from './customers.ts';
 import { loadSupply, shortages } from './demand.ts';
 import { loadLines, progressOf } from './lines.ts';
+import { loadCrew } from './crew.ts';
 import { loadVehicles } from './vehicles.ts';
 import {
   findOrder,
@@ -221,6 +222,7 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
         days,
         lines,
         vehicles: await loadVehicles(tx, order),
+        crew: await loadCrew(tx, id),
         progress,
         hasLoaded: progress.loaded > 0,
         hasOpen: progress.open > 0,
@@ -301,6 +303,10 @@ export function createOrderService({ withTenant, today }: OrderOptions) {
         repairs_order_fk: [
           'form',
           'Dazu gibt es Werkstattaufträge. Sag den Auftrag ab, statt ihn zu löschen.',
+        ],
+        time_entries_order_fk: [
+          'form',
+          'Dafür sind schon Stunden eingetragen. Sag den Auftrag ab, statt ihn zu löschen.',
         ],
       },
       () => withTenant(tenantOf(actor), (tx) => tx.delete(orders).where(eq(orders.id, id))),

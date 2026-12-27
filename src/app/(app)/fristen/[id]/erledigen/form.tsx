@@ -21,6 +21,7 @@ export function CheckForm({
   choices,
   isInspection,
   isQuantity,
+  isCertificate,
   endsWithMonth,
   intervalMonths,
   today,
@@ -31,6 +32,8 @@ export function CheckForm({
   isInspection: boolean;
   /** Eine Menge, keine einzelnen Geräte. */
   isQuantity: boolean;
+  /** Eine Qualifikation wird verlängert, das neue Datum gehört immer dazu. */
+  isCertificate: boolean;
   endsWithMonth: boolean;
   intervalMonths: number | null;
   today: string;
@@ -65,7 +68,7 @@ export function CheckForm({
         <FormError state={state} />
         <DateField
           name="doneOn"
-          label={isInspection ? 'Geprüft am' : 'Erledigt am'}
+          label={isInspection ? 'Geprüft am' : isCertificate ? 'Verlängert am' : 'Erledigt am'}
           max={today}
           defaultValue={today}
           onChange={(event) => setDoneOn(event.target.value)}
@@ -113,12 +116,14 @@ export function CheckForm({
         ) : (
           <DateField
             name="nextDueOn"
-            label="Nächster Termin (freiwillig)"
+            label={isCertificate ? 'Gültig bis' : 'Nächster Termin (freiwillig)'}
             min={doneOn}
             hint={
-              next
-                ? `Ohne Angabe ist es der ${formatDay(next, today)}.`
-                : 'Ohne Angabe ist die Frist damit abgeschlossen.'
+              isCertificate
+                ? undefined
+                : next
+                  ? `Ohne Angabe ist es der ${formatDay(next, today)}.`
+                  : 'Ohne Angabe ist die Frist damit abgeschlossen.'
             }
             state={state}
           />
@@ -145,7 +150,9 @@ export function CheckForm({
               ? chosen.size === 1
                 ? '1 Gerät abhaken'
                 : `${chosen.size} Geräte abhaken`
-              : 'Abhaken'}
+              : isCertificate
+                ? 'Verlängern'
+                : 'Abhaken'}
           </SubmitButton>
           <Link className="cs-button cs-button--secondary" href={cancelHref}>
             Abbrechen

@@ -18,6 +18,7 @@ import {
   deadlines,
   devices,
   repairs,
+  users,
   vehicles,
 } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
@@ -25,9 +26,10 @@ import { addMonths, calendarDay, endOfMonth } from '../dates.ts';
 import type { FileService, Upload } from '../files.ts';
 import type { FleetOptions } from '../fleet/vehicles.ts';
 import { InputError, optionalText, requiredText } from '../input.ts';
+import { can } from '../permissions.ts';
 import { wholeNumber } from '../stock/amounts.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
-import { repairFailed } from '../workshop/blocking.ts';
+import { repairFailed, type RepairTarget } from '../workshop/blocking.ts';
 import {
   type DeadlineKind,
   deadlineKinds,
@@ -78,6 +80,18 @@ const violations = {
   deadlines_open_unique: ['kind', 'Diese Frist gibt es hier schon.'],
 } as const;
 
+/** Eine Prüfung oder Wartung, für die ein Werkstattauftrag entstehen kann, also nie an einer Person. */
+export type DueWork = DeadlineGroup & { type: RepairTarget['type'] };
+
+/** Was in der Fristenliste zusammengehört. */
+export type DeadlineArea = 'vehicle' | 'stock' | 'person';
+
+/** Die Fristen von Personen sehen nur Chef und Büro, ändern kann sie nur der Chef. */
+const visibleTo = (actor: Actor) =>
+  can(actor.roles, 'staff:read') ? undefined : isNull(deadlines.userId);
+const manageableBy = (actor: Actor) =>
+  can(actor.roles, 'staff:manage') ? undefined : isNull(deadlines.userId);
+
 const alreadyDone = () =>
   new InputError('form', 'Das hat inzwischen jemand erledigt oder geändert. Lade die Seite neu.');
 
@@ -95,10 +109,12 @@ export function createDeadlineService({
   /** Alle offenen Fristen, was zuerst fällig ist, zuerst. */
   async function list(
     actor: Actor,
-    filter: { search?: string; only?: 'vehicle' | 'stock' } = {},
+    filter: { search?: string; only?: DeadlineArea } = {},
   ): Promise<DeadlineGroup[]> {
     const words = (filter.search ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
-    const rows = await read(actor, (tx) => openDeadlines(tx, today(), onlyArea(filter.only)));
+    const rows = await read(actor, (tx) =>
+      openDeadlines(tx, today(), and(visibleTo(actor), onlyArea(filter.only))),
+    );
     return grouped(
       rows.filter((row) =>
         words.every((word) =>
@@ -110,16 +126,19 @@ export function createDeadlineService({
 
   /** Für die Startseite: überfällig oder bald fällig. */
   const due = async (actor: Actor): Promise<DeadlineGroup[]> =>
-    grouped(await read(actor, (tx) => openDeadlines(tx, today(), isDue(today()))));
+    grouped(
+      await read(actor, (tx) => openDeadlines(tx, today(), and(visibleTo(actor), isDue(today())))),
+    );
 
   /** Für die Werkstatt: fällige Prüfungen und Wartungen, für die noch kein Auftrag läuft. */
-  async function dueWork(actor: Actor, only?: 'vehicle' | 'stock'): Promise<DeadlineGroup[]> {
+  async function dueWork(actor: Actor, only?: 'vehicle' | 'stock'): Promise<DueWork[]> {
     const rows = await read(actor, (tx) =>
       openDeadlines(
         tx,
         today(),
         and(
           isDue(today()),
+          isNull(deadlines.userId),
           onlyArea(only),
           notExists(
             tx
@@ -130,7 +149,7 @@ export function createDeadlineService({
         ),
       ),
     );
-    return grouped(rows.filter((row) => !deadlineKinds[row.kind].isContract));
+    return grouped(rows.filter((row) => !deadlineKinds[row.kind].isContract)) as DueWork[];
   }
 
   /** Was als Nächstes fällig ist, je Fahrzeug. */
@@ -145,7 +164,7 @@ export function createDeadlineService({
   async function ofTarget(actor: Actor, target: Target) {
     if (!isId(target.id)) return { open: [], checks: [] };
     return read(actor, async (tx) => {
-      const here = eq(columnOf(target.type), target.id);
+      const here = and(eq(columnOf(target.type), target.id), visibleTo(actor));
       const checks = await tx
         .select({ check: deadlineChecks, deadline: deadlines })
         .from(deadlineChecks)
@@ -201,7 +220,11 @@ export function createDeadlineService({
   ): Promise<{ deadline: DeadlineRow; same: DeadlineRow[] } | null> {
     if (!isId(id)) return null;
     return read(actor, async (tx) => {
-      const [deadline] = await openDeadlines(tx, today(), eq(deadlines.id, id));
+      const [deadline] = await openDeadlines(
+        tx,
+        today(),
+        and(eq(deadlines.id, id), visibleTo(actor)),
+      );
       return deadline ? { deadline, same: await sameAs(tx, deadline) } : null;
     });
   }
@@ -226,6 +249,11 @@ export function createDeadlineService({
       if (type === 'vehicle') {
         const [row] = await tx.select().from(vehicles).where(eq(vehicles.id, id));
         return row ? { name: row.name, devices: 0, vehicleKind: row.kind } : null;
+      }
+      if (type === 'person') {
+        if (!can(actor.roles, 'staff:manage')) return null;
+        const [row] = await tx.select().from(users).where(eq(users.id, id));
+        return row ? { name: row.name, devices: 0, vehicleKind: undefined } : null;
       }
       const [row] = await tx
         .select({
@@ -259,7 +287,7 @@ export function createDeadlineService({
     if (!kind || !kindsFor(type).includes(kind)) {
       throw new InputError('kind', 'Wähl eine Art von Frist.');
     }
-    if (!isId(id)) throw gone();
+    if (!isId(id) || (type === 'person' && !can(actor.roles, 'staff:manage'))) throw gone();
     const { companyId } = actor;
     const values = { companyId, kind, ...checkedDeadline(input, kind) };
     return explainViolations(
@@ -267,6 +295,7 @@ export function createDeadlineService({
         ...violations,
         deadlines_vehicle_fk: ['form', gone().message],
         deadlines_device_fk: ['form', gone().message],
+        deadlines_user_fk: ['form', gone().message],
       },
       () =>
         read(actor, async (tx) => {
@@ -280,6 +309,7 @@ export function createDeadlineService({
             ...(type === 'vehicle' && { vehicleId: id }),
             ...(type === 'device' && { deviceId: id }),
             ...(type === 'article' && { articleId: id }),
+            ...(type === 'person' && { userId: id }),
           });
           return 1;
         }),
@@ -331,10 +361,12 @@ export function createDeadlineService({
       { deadlines_open_unique: ['title', violations.deadlines_open_unique[1]] },
       () =>
         read(actor, async (tx) => {
-          const { deadline, ids } = await affected(tx, id, wholeGroup);
+          const { deadline, ids } = await affected(tx, actor, id, wholeGroup);
+          const { title, ...values } = checkedDeadline(input, deadline.kind);
           await tx
             .update(deadlines)
-            .set(checkedDeadline(input, deadline.kind))
+            // Die Frist einer Qualifikation heißt wie diese.
+            .set(deadline.kind === 'certificate' ? values : { title, ...values })
             .where(inArray(deadlines.id, ids));
         }),
     );
@@ -343,7 +375,7 @@ export function createDeadlineService({
   /** Was dokumentiert ist, bleibt stehen: Dann wird die Frist beendet statt gelöscht. */
   async function remove(actor: Actor, id: string, { wholeGroup = false } = {}): Promise<void> {
     await read(actor, async (tx) => {
-      const { ids } = await affected(tx, id, wholeGroup);
+      const { ids } = await affected(tx, actor, id, wholeGroup);
       const documented = tx
         .select({ id: deadlineChecks.deadlineId })
         .from(deadlineChecks)
@@ -362,8 +394,10 @@ export function createDeadlineService({
     });
   }
 
-  async function affected(tx: TenantTransaction, id: string, wholeGroup: boolean) {
-    const [deadline] = isId(id) ? await openDeadlines(tx, today(), eq(deadlines.id, id)) : [];
+  async function affected(tx: TenantTransaction, actor: Actor, id: string, wholeGroup: boolean) {
+    const [deadline] = isId(id)
+      ? await openDeadlines(tx, today(), and(eq(deadlines.id, id), manageableBy(actor)))
+      : [];
     if (!deadline) throw gone();
     const same = wholeGroup
       ? (await sameAs(tx, deadline)).filter((one) => one.dueOn === deadline.dueOn)
@@ -403,7 +437,7 @@ export function createDeadlineService({
       const rows = await tx
         .select()
         .from(deadlines)
-        .where(and(inArray(deadlines.id, ids), isNull(deadlines.closedOn)))
+        .where(and(inArray(deadlines.id, ids), isNull(deadlines.closedOn), manageableBy(actor)))
         .orderBy(deadlines.id)
         .for('update');
       if (rows.length !== ids.length) throw alreadyDone();
@@ -413,6 +447,9 @@ export function createDeadlineService({
         rows.some((row) => row.kind !== kind || row.title.toLowerCase() !== title.toLowerCase())
       ) {
         throw gone();
+      }
+      if (kind === 'certificate' && !nextDueOn) {
+        throw new InputError('nextDueOn', 'Trag ein, bis wann es jetzt gilt.');
       }
       const { isInspection } = deadlineKinds[kind];
       if (isInspection && input.result !== 'passed' && input.result !== 'failed') {
@@ -475,7 +512,8 @@ export function createDeadlineService({
           const [found] = await tx
             .select({ deadlineId: deadlineChecks.deadlineId })
             .from(deadlineChecks)
-            .where(eq(deadlineChecks.id, checkId));
+            .innerJoin(deadlines, eq(deadlines.id, deadlineChecks.deadlineId))
+            .where(and(eq(deadlineChecks.id, checkId), manageableBy(actor)));
           if (!found) throw gone();
           const here = eq(deadlines.id, found.deadlineId);
           await tx.select().from(deadlines).where(here).for('update');
@@ -509,7 +547,8 @@ export function createDeadlineService({
       tx
         .select({ fileId: deadlineChecks.reportFileId })
         .from(deadlineChecks)
-        .where(eq(deadlineChecks.id, checkId)),
+        .innerJoin(deadlines, eq(deadlines.id, deadlineChecks.deadlineId))
+        .where(and(eq(deadlineChecks.id, checkId), manageableBy(actor))),
     );
     return row?.fileId ?? null;
   }
@@ -537,10 +576,16 @@ const columnOf = (type: DeadlineTarget) =>
     vehicle: deadlines.vehicleId,
     device: deadlines.deviceId,
     article: deadlines.articleId,
+    person: deadlines.userId,
   })[type];
 
-const onlyArea = (only?: 'vehicle' | 'stock') =>
-  only && (only === 'vehicle' ? isNotNull(deadlines.vehicleId) : isNull(deadlines.vehicleId));
+const onlyArea = (only?: DeadlineArea) =>
+  only &&
+  {
+    vehicle: isNotNull(deadlines.vehicleId),
+    stock: and(isNull(deadlines.vehicleId), isNull(deadlines.userId)),
+    person: isNotNull(deadlines.userId),
+  }[only];
 
 const devicesOf = (tx: TenantTransaction, articleId: string): SQL =>
   inArray(

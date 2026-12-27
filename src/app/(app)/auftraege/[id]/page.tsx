@@ -1,4 +1,4 @@
-import { PackageCheck, Pencil, Plus, TriangleAlert, Truck, Undo2 } from 'lucide-react';
+import { PackageCheck, Pencil, Plus, TriangleAlert, Truck, Undo2, Users } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -12,6 +12,7 @@ import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { today } from '../../../../server/today.ts';
 import { BackLink, Facts, History } from '../../lager/_teile/details.tsx';
 import { RepairList } from '../../werkstatt/_teile/repair-list.tsx';
+import { CrewList } from '../_teile/crew-list.tsx';
 import { LineTable } from '../_teile/line-table.tsx';
 import { ShortageNotice } from '../_teile/shortage-notice.tsx';
 import { PhaseStatus } from '../_teile/status.tsx';
@@ -35,7 +36,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const day = today();
   const canManage = can(user.roles, 'orders:manage');
   const canLoad = can(user.roles, 'orders:load');
-  const { status, progress, customer, days, lines, vehicles, shortages } = order;
+  const { status, progress, customer, days, lines, vehicles, crew, shortages } = order;
   const phase = phaseOf(order, day);
   const isEvent = order.kind === 'event';
   // Gescannt wird erst zurück, wenn alles draußen ist oder der letzte Tag da ist.
@@ -63,9 +64,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 Bearbeiten
               </Link>
             )}
-            {isEditable && status === 'tentative' && lines.length + vehicles.length > 0 && (
-              <ConfirmOrder id={id} isShort={shortages.length > 0} />
-            )}
+            {isEditable &&
+              status === 'tentative' &&
+              lines.length + vehicles.length + crew.length > 0 && (
+                <ConfirmOrder id={id} isShort={shortages.length > 0} />
+              )}
             {status === 'confirmed' &&
               lines.length > 0 &&
               phase !== 'back' &&
@@ -149,9 +152,35 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   today={day}
                   orderId={id}
                   canOpen={can(user.roles, 'fleet:read')}
+                  canPlan={canManage}
                 />
               ) : (
                 <p className="cs-muted">Noch keins gebucht.</p>
+              )}
+            </section>
+          )}
+          {(isEditable || crew.length > 0) && (
+            <section className="app-section">
+              <div className="cs-bar app-full">
+                <h2 className="cs-title-2">Personal</h2>
+                {isEditable && (
+                  <Link
+                    className="cs-button cs-button--secondary"
+                    href={`/auftraege/${id}/personal`}
+                  >
+                    <Users className="cs-icon" aria-hidden />
+                    {crew.length > 0 ? 'Personal ändern' : 'Personal einplanen'}
+                  </Link>
+                )}
+              </div>
+              {crew.length > 0 ? (
+                <CrewList
+                  crew={crew}
+                  shortages={shortages}
+                  canOpen={can(user.roles, 'staff:read')}
+                />
+              ) : (
+                <p className="cs-muted">Noch niemand eingeplant.</p>
               )}
             </section>
           )}
@@ -226,8 +255,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     confirm="Absagen"
                     action={setOrderStatus.bind(null, id, 'cancelled')}
                   >
-                    Material und Fahrzeuge werden sofort wieder frei. Du findest den Auftrag unter
-                    „Abgesagt“ und kannst ihn wieder aufnehmen.
+                    Material, Fahrzeuge und Personal werden sofort wieder frei. Du findest den
+                    Auftrag unter „Abgesagt“ und kannst ihn wieder aufnehmen.
                   </ConfirmButton>
                 )}
                 {!order.hasLoaded && (

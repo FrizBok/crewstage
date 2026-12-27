@@ -15,9 +15,9 @@ const permissions = {
   'prices:manage': ['chef', 'buero'],
   /** Anschaffungswerte sehen und ändern. */
   'purchase:manage': ['chef'],
-  /** Fest gebuchte Aufträge und ihre Packlisten sehen. */
+  /** Eigene Einsätze und ihre Packlisten sehen, also fest gebuchte Aufträge, für die man eingeplant ist. */
   'orders:read': ['chef', 'buero', 'lager', 'techniker'],
-  /** Dazu Vorgemerktes, Abgesagtes und Engpässe. */
+  /** Dazu alle anderen Aufträge, auch Vorgemerktes und Abgesagtes, und Engpässe. */
   'orders:read-all': ['chef', 'buero', 'lager'],
   'orders:manage': ['chef', 'buero'],
   /** Laden, zurücknehmen und als verloren ausbuchen. */
@@ -38,6 +38,14 @@ const permissions = {
   /** Zeiten, Ersatzteile und Rechnungen eintragen. */
   'repairs:costs': ['chef', 'buero', 'lager'],
   'repairs:manage': ['chef', 'lager'],
+  /** Eigene Stunden eintragen, Urlaub beantragen, krankmelden. */
+  'hours:own': ['chef', 'buero', 'lager', 'techniker'],
+  /** Stunden und Abwesenheiten aller sehen. Für wen man entscheidet: src/server/staff/shared.ts */
+  'hours:approve': ['chef', 'buero'],
+  /** Personal mit Telefon, Qualifikationen und Fristen sehen. */
+  'staff:read': ['chef', 'buero'],
+  /** Personalangaben ändern, dazu Anschrift, Notfallkontakt, Satz und Nachweise sehen. */
+  'staff:manage': ['chef'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof permissions;

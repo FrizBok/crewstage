@@ -46,7 +46,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <p className="cs-muted">
             {add
               ? 'Ein Auftrag ist eine Veranstaltung oder ein Verleih. Daran hängen Zeitraum, Kunde und das Material.'
-              : 'Sobald das Büro einen Auftrag fest bucht, findest du ihn hier.'}
+              : 'Sobald dich das Büro für einen fest gebuchten Auftrag einplant, findest du ihn hier.'}
           </p>
           {add}
         </div>

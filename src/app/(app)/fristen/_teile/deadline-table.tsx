@@ -2,8 +2,9 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { intervalText } from '../../../../server/audit-texts.ts';
 import type { DeadlineGroup } from '../../../../server/deadlines/rows.ts';
+import type { Actor } from '../../../../server/stock/shared.ts';
 import { DueDate } from './due-date.tsx';
-import { groupHref } from './links.ts';
+import { canManageDeadline, groupHref } from './links.ts';
 
 /** Fahrzeug, Gerät oder „12 Geräte“. */
 export const groupDetail = ({ items, detail }: DeadlineGroup) =>
@@ -15,12 +16,13 @@ export const checkHref = ({ id, items }: DeadlineGroup) =>
 export function DeadlineTable({
   groups,
   today,
-  canManage,
+  user,
 }: {
   groups: DeadlineGroup[];
   today: string;
-  canManage: boolean;
+  user: Actor;
 }) {
+  const canManage = groups.some((group) => canManageDeadline(user, group.type));
   return (
     <table className="cs-table app-orders app-deadlines">
       <thead>
@@ -65,14 +67,16 @@ export function DeadlineTable({
             <td className="app-roomy app-nowrap cs-muted">{intervalText(group.intervalMonths)}</td>
             {canManage && (
               <td className="cs-num">
-                <Link
-                  className="cs-button cs-button--secondary"
-                  href={checkHref(group)}
-                  aria-label={`${group.label} erledigen: ${group.name}`}
-                >
-                  <Check className="cs-icon" aria-hidden />
-                  <span className="app-desktop">Erledigen</span>
-                </Link>
+                {canManageDeadline(user, group.type) && (
+                  <Link
+                    className="cs-button cs-button--secondary"
+                    href={checkHref(group)}
+                    aria-label={`${group.label} erledigen: ${group.name}`}
+                  >
+                    <Check className="cs-icon" aria-hidden />
+                    <span className="app-desktop">Erledigen</span>
+                  </Link>
+                )}
               </td>
             )}
           </tr>

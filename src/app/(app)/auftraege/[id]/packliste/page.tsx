@@ -57,6 +57,14 @@ export default async function PackListPage({ params }: { params: Promise<{ id: s
             </span>
           </p>
         ))}
+        {order.crew.length > 0 && (
+          <p>
+            <span className="cs-strong">Personal</span>
+            <span className="cs-muted">
+              {order.crew.map(({ name, job }) => `, ${job ? `${name} (${job})` : name}`)}
+            </span>
+          </p>
+        )}
       </div>
       {mayLoad && status === 'tentative' && (
         <div className="cs-notice app-noprint">

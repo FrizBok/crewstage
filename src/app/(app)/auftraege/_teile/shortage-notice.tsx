@@ -9,19 +9,26 @@ export function shortageText(
   today: string,
 ): string {
   const on = `${name}: Am ${formatDay(day, today)}`;
+  if (type === 'person') return `${on} nicht frei`;
   if (type !== 'vehicle') return `${on} ${missing === 1 ? 'fehlt 1' : `fehlen ${missing}`}`;
   return `${on} ${capacity === 0 ? 'nicht einsatzbereit' : 'doppelt gebucht'}`;
 }
 
 export function ShortageNotice({ shortages, today }: { shortages: Shortage[]; today: string }) {
   if (shortages.length === 0) return null;
-  const isStock = shortages.some((one) => one.type !== 'vehicle');
+  const has = (...types: Shortage['type'][]) => shortages.some((one) => types.includes(one.type));
   return (
     <div className="cs-notice cs-notice--danger">
       <TriangleAlert className="cs-icon" aria-hidden />
       <div className="cs-notice__text">
         <p className="cs-strong">
-          {isStock ? 'Der Bestand ist überzogen' : 'Ein Fahrzeug ist nicht frei'}
+          {has('article', 'case')
+            ? 'Der Bestand ist überzogen'
+            : !has('person')
+              ? 'Ein Fahrzeug ist nicht frei'
+              : has('vehicle')
+                ? 'Personal und Fahrzeuge sind nicht frei'
+                : 'Jemand vom Personal ist nicht frei'}
         </p>
         <ul>
           {shortages.map((one) => (

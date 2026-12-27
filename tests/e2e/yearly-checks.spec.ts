@@ -237,6 +237,13 @@ test('ein Fahrzeug kommt mit Fahrer auf den Auftrag, doppelt nur nach einer Meld
 });
 
 test('der Techniker sieht Fahrzeug und gültige Prüfung, aber keinen Fuhrpark', async () => {
+  await chef.goto(`${concert}/personal`);
+  await chef
+    .getByRole('listitem')
+    .filter({ hasText: 'Jo Techniker' })
+    .getByRole('button', { name: 'Einplanen' })
+    .click();
+  await expect(chef.getByLabel('Aufgabe von Jo Techniker')).toBeVisible();
   await technician.goto(concert);
   await expect(section(technician, 'Fahrzeuge').getByText('Crafter 1')).toBeVisible();
   await expect(technician.getByRole('link', { name: 'Crafter 1', exact: true })).toHaveCount(0);

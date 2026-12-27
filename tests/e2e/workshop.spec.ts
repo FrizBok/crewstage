@@ -208,6 +208,9 @@ test('ein Techniker meldet vom Auftrag aus einen Schaden am Fahrzeug', async () 
     .getByRole('button', { name: 'Buchen', exact: true })
     .click();
   await expect(chef.getByLabel('Fahrer für Vito 2')).toBeVisible();
+  // Erst damit sieht der Techniker den Auftrag.
+  await chef.getByLabel('Fahrer für Vito 2').selectOption('Jo Techniker');
+  await expect(chef.getByText('Gespeichert')).toBeVisible();
   await chef.goto(job);
   await chef.getByRole('button', { name: 'Fest buchen' }).click();
   await expect(chef.getByText('Fest gebucht', { exact: true })).toBeVisible();

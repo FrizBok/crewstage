@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { Target } from '../../../server/deadlines/deadlines.ts';
+import type { RepairTarget } from '../../../server/workshop/blocking.ts';
 import { type FormState, handleForm } from '../../../server/form.ts';
 import { InputError } from '../../../server/input.ts';
 import { can, type Permission } from '../../../server/permissions.ts';
@@ -52,7 +52,7 @@ const reported = (user: Actor, input: Input) =>
 
 /** back: Seite nach dem Melden. Ohne Angabe ist es der neue Auftrag. */
 export async function reportRepair(
-  target: Target,
+  target: RepairTarget,
   links: { orderId: string | null; deadlineId: string | null },
   back: string | null,
   _: FormState,
@@ -71,7 +71,7 @@ export async function reportRepair(
 
 /** Direkt nach dem Zurückscannen, ohne die Seite zu verlassen. */
 export async function reportReturned(
-  target: Target,
+  target: RepairTarget,
   orderId: string,
   _: FormState,
   data: FormData,

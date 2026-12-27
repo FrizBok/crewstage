@@ -127,6 +127,20 @@
       "when": 1798405106925,
       "tag": "0017_device_numbers_and_sorting",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798405454015,
+      "tag": "0018_personnel",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798405454818,
+      "tag": "0019_personnel_access",
+      "breakpoints": true
     }
   ]
 }

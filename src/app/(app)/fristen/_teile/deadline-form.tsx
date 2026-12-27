@@ -54,6 +54,8 @@ export function DeadlineForm({
   const [state, action] = useActionState(save, {});
   const [kind, setKind] = useState(kinds[0]!);
   const months = deadline ? deadline.intervalMonths : usualMonths(kind, vehicleKind);
+  // Wie lange ein Schein gilt, steht darauf und wird beim Verlängern eingetragen.
+  const isCertificate = kind === 'certificate';
   // Wer nach einem Fehler die Art wechselt, bekommt deren üblichen Abstand.
   const intervalState = state.values?.kind && state.values.kind !== kind ? undefined : state;
   return (
@@ -81,7 +83,7 @@ export function DeadlineForm({
       )}
       <DateField
         name="dueOn"
-        label="Fällig am"
+        label={isCertificate ? 'Gültig bis' : 'Fällig am'}
         hint={
           deadlineKinds[kind].endsWithMonth
             ? 'Der Tag ist egal: Es gilt der letzte des Monats, wie auf der Plakette.'
@@ -90,24 +92,26 @@ export function DeadlineForm({
         defaultValue={deadline?.dueOn}
         state={state}
       />
-      <SelectField
-        name="interval"
-        label="Wiederholung"
-        defaultValue={months?.toString() ?? ''}
-        options={[
-          { value: '', label: intervalText(null) },
-          ...withCurrent(usualIntervals, months).map((one) => ({
-            value: String(one),
-            label: intervalText(one),
-          })),
-        ]}
-        hint={
-          deadlineKinds[kind].isInspection && !deadline
-            ? 'Der Abstand ist ein üblicher Wert. Was bei dir gilt, sagt dir dein Prüfer.'
-            : undefined
-        }
-        state={intervalState}
-      />
+      {!isCertificate && (
+        <SelectField
+          name="interval"
+          label="Wiederholung"
+          defaultValue={months?.toString() ?? ''}
+          options={[
+            { value: '', label: intervalText(null) },
+            ...withCurrent(usualIntervals, months).map((one) => ({
+              value: String(one),
+              label: intervalText(one),
+            })),
+          ]}
+          hint={
+            deadlineKinds[kind].isInspection && !deadline
+              ? 'Der Abstand ist ein üblicher Wert. Was bei dir gilt, sagt dir dein Prüfer.'
+              : undefined
+          }
+          state={intervalState}
+        />
+      )}
       <SelectField
         name="remindDays"
         label="Erinnern"

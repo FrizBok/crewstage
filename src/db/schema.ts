@@ -494,7 +494,7 @@ export const orders = pgTable(
   ],
 );
 
-/** Was ein Auftrag braucht: ein Material mit Stückzahl, ein ganzes Case oder ein Fahrzeug. */
+/** Was ein Auftrag braucht: ein Material mit Stückzahl, ein ganzes Case, ein Fahrzeug oder eine Person. */
 export const bookings = pgTable(
   'bookings',
   {
@@ -506,6 +506,10 @@ export const bookings = pgTable(
     vehicleId: uuid(),
     /** Wer das Fahrzeug fährt. Leer heißt: steht noch nicht fest. */
     driverId: uuid(),
+    /** Wer eingeplant ist. */
+    userId: uuid(),
+    /** Aufgabe der eingeplanten Person, zum Beispiel „Licht“. */
+    job: text().notNull().default(''),
     quantity: integer().notNull(),
     ...timestamps,
   },
@@ -513,9 +517,11 @@ export const bookings = pgTable(
     unique('bookings_article_unique').on(t.companyId, t.orderId, t.articleId),
     unique('bookings_case_unique').on(t.companyId, t.orderId, t.caseId),
     unique('bookings_vehicle_unique').on(t.companyId, t.orderId, t.vehicleId),
+    unique('bookings_user_unique').on(t.companyId, t.orderId, t.userId),
     index().on(t.companyId, t.articleId),
     index().on(t.companyId, t.caseId),
     index().on(t.companyId, t.vehicleId),
+    index().on(t.companyId, t.userId),
     foreignKey({
       name: 'bookings_order_fk',
       columns: [t.companyId, t.orderId],
@@ -541,10 +547,16 @@ export const bookings = pgTable(
       columns: [t.companyId, t.driverId],
       foreignColumns: [users.companyId, users.id],
     }),
+    foreignKey({
+      name: 'bookings_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
     check(
       'bookings_target',
-      sql`num_nonnulls(${t.articleId}, ${t.caseId}, ${t.vehicleId}) = 1
-        and (${t.driverId} is null or ${t.vehicleId} is not null)`,
+      sql`num_nonnulls(${t.articleId}, ${t.caseId}, ${t.vehicleId}, ${t.userId}) = 1
+        and (${t.driverId} is null or ${t.vehicleId} is not null)
+        and (${t.job} = '' or ${t.userId} is not null)`,
     ),
     check(
       'bookings_quantity',
@@ -740,6 +752,9 @@ export const deadlineKind = pgEnum('deadline_kind', [
   'rigging',
   'maintenance',
   'other',
+  'license_check',
+  'briefing',
+  'certificate',
 ]);
 
 /** Etwas, das bis zu einem Tag erledigt sein muss, meist wiederkehrend. */
@@ -752,8 +767,11 @@ export const deadlines = pgTable(
     deviceId: uuid(),
     /** Nur bei Mengen. Bei Einzelgeräten hat jedes Gerät seine eigene Frist. */
     articleId: uuid(),
+    userId: uuid(),
+    /** Bei Personen: die Qualifikation, die an diesem Tag abläuft. */
+    qualificationId: uuid(),
     kind: deadlineKind().notNull(),
-    /** Eigene Bezeichnung, nur bei „other“. */
+    /** Eigene Bezeichnung, bei „other“ und „certificate“. */
     title: text().notNull().default(''),
     dueOn: date().notNull(),
     /** Leer heißt: einmalig. */
@@ -770,7 +788,7 @@ export const deadlines = pgTable(
     uniqueIndex('deadlines_open_unique')
       .on(
         t.companyId,
-        sql`coalesce(${t.vehicleId}, ${t.deviceId}, ${t.articleId})`,
+        sql`coalesce(${t.vehicleId}, ${t.deviceId}, ${t.articleId}, ${t.userId})`,
         t.kind,
         sql`lower(${t.title})`,
       )
@@ -791,8 +809,23 @@ export const deadlines = pgTable(
       columns: [t.companyId, t.articleId],
       foreignColumns: [articles.companyId, articles.id],
     }).onDelete('cascade'),
-    check('deadlines_target', sql`num_nonnulls(${t.vehicleId}, ${t.deviceId}, ${t.articleId}) = 1`),
-    check('deadlines_title', sql`(${t.kind} = 'other') = (${t.title} <> '')`),
+    foreignKey({
+      name: 'deadlines_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    // Mit der Person, damit eine Frist nie an der Qualifikation von jemand anderem hängt.
+    foreignKey({
+      name: 'deadlines_qualification_fk',
+      columns: [t.companyId, t.userId, t.qualificationId],
+      foreignColumns: [qualifications.companyId, qualifications.userId, qualifications.id],
+    }).onDelete('cascade'),
+    check(
+      'deadlines_target',
+      sql`num_nonnulls(${t.vehicleId}, ${t.deviceId}, ${t.articleId}, ${t.userId}) = 1
+        and (${t.qualificationId} is null or ${t.userId} is not null)`,
+    ),
+    check('deadlines_title', sql`${t.kind} <> 'other' or ${t.title} <> ''`),
     check('deadlines_interval', sql`${t.intervalMonths} > 0 and ${t.remindDays} >= 0`),
   ],
 );
@@ -977,6 +1010,176 @@ export const repairEntries = pgTable(
         and (${t.kind} = 'labor') = (${t.amountCents} is null)
         and (${t.minutes} is null or ${t.minutes} > 0)
         and (${t.amountCents} is null or ${t.amountCents} >= 0)`,
+    ),
+  ],
+);
+
+/* Personal und Stunden, siehe docs/plaene/phase-6-personal.md */
+
+export const employmentKind = pgEnum('employment_kind', ['employee', 'temporary', 'freelance']);
+export const rateUnit = pgEnum('rate_unit', ['hour', 'day']);
+
+/** Angaben zur Person, höchstens eine Zeile je Nutzer. Fehlt sie, ist noch nichts eingetragen. */
+export const employees = pgTable(
+  'employees',
+  {
+    id: id(),
+    companyId: companyId(),
+    userId: uuid().notNull(),
+    employment: employmentKind().notNull().default('employee'),
+    phone: text().notNull().default(''),
+    street: text().notNull().default(''),
+    postalCode: text().notNull().default(''),
+    city: text().notNull().default(''),
+    /** Name und Telefon für den Notfall. */
+    emergencyContact: text().notNull().default(''),
+    startedOn: date(),
+    endedOn: date(),
+    /** Klassen aus src/server/fleet/vehicles.ts */
+    licenseClasses: text().array().notNull().default([]),
+    /** Interner Satz, nur für den Chef sichtbar. */
+    rateCents: integer(),
+    rateUnit: rateUnit().notNull().default('hour'),
+    note: text().notNull().default(''),
+    ...timestamps,
+  },
+  (t) => [
+    unique('employees_user_unique').on(t.companyId, t.userId),
+    foreignKey({
+      name: 'employees_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    check('employees_rate', sql`${t.rateCents} >= 0`),
+    check('employees_period', sql`${t.startedOn} <= ${t.endedOn}`),
+  ],
+);
+
+/** Was jemand nachweislich kann. Läuft es ab, hängt daran eine Frist. */
+export const qualifications = pgTable(
+  'qualifications',
+  {
+    id: id(),
+    companyId: companyId(),
+    userId: uuid().notNull(),
+    name: text().notNull(),
+    /** Nachweis als Bild oder PDF. */
+    fileId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('qualifications_user_id_unique').on(t.companyId, t.userId, t.id),
+    uniqueIndex('qualifications_name_unique').on(t.companyId, t.userId, sql`lower(${t.name})`),
+    foreignKey({
+      name: 'qualifications_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    foreignKey({
+      name: 'qualifications_file_fk',
+      columns: [t.companyId, t.fileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+  ],
+);
+
+export const absenceKind = pgEnum('absence_kind', ['vacation', 'sick', 'other']);
+export const absenceStatus = pgEnum('absence_status', ['requested', 'approved', 'rejected']);
+
+export const absences = pgTable(
+  'absences',
+  {
+    id: id(),
+    companyId: companyId(),
+    userId: uuid().notNull(),
+    kind: absenceKind().notNull(),
+    status: absenceStatus().notNull(),
+    startsOn: date().notNull(),
+    endsOn: date().notNull(),
+    note: text().notNull().default(''),
+    /** Wer genehmigt oder abgelehnt hat. Leer bei Krankmeldungen, die ohne Genehmigung gelten. */
+    decidedBy: uuid(),
+    /** Antwort dazu, meist der Grund einer Ablehnung. */
+    answer: text().notNull().default(''),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.companyId, t.userId, t.startsOn),
+    index().on(t.companyId, t.endsOn),
+    foreignKey({
+      name: 'absences_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    foreignKey({
+      name: 'absences_decided_by_fk',
+      columns: [t.companyId, t.decidedBy],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    check('absences_period', sql`${t.startsOn} <= ${t.endsOn}`),
+  ],
+);
+
+/** Gearbeitete Zeit. Zeitpunkte statt Uhrzeiten, damit die Dauer auch bei der Zeitumstellung stimmt. */
+export const timeEntries = pgTable(
+  'time_entries',
+  {
+    id: id(),
+    companyId: companyId(),
+    userId: uuid().notNull(),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Leer heißt: Die Uhr läuft noch. */
+    endedAt: timestamp({ withTimezone: true }),
+    breakMinutes: integer().notNull().default(0),
+    /** Gesetzt, solange bei laufender Uhr Pause ist. */
+    pausedAt: timestamp({ withTimezone: true }),
+    orderId: uuid(),
+    repairId: uuid(),
+    note: text().notNull().default(''),
+    /** Freigegebene Einträge sind gesperrt. */
+    approvedAt: timestamp({ withTimezone: true }),
+    approvedBy: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.companyId, t.userId, t.startedAt),
+    index().on(t.companyId, t.orderId),
+    index().on(t.companyId, t.repairId),
+    uniqueIndex('time_entries_running_unique')
+      .on(t.companyId, t.userId)
+      .where(sql`${t.endedAt} is null`),
+    foreignKey({
+      name: 'time_entries_user_fk',
+      columns: [t.companyId, t.userId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    // Ohne „cascade“: Wofür schon gearbeitet wurde, lässt sich nicht löschen.
+    foreignKey({
+      name: 'time_entries_order_fk',
+      columns: [t.companyId, t.orderId],
+      foreignColumns: [orders.companyId, orders.id],
+    }),
+    foreignKey({
+      name: 'time_entries_repair_fk',
+      columns: [t.companyId, t.repairId],
+      foreignColumns: [repairs.companyId, repairs.id],
+    }),
+    foreignKey({
+      name: 'time_entries_approved_by_fk',
+      columns: [t.companyId, t.approvedBy],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    check(
+      'time_entries_period',
+      sql`${t.endedAt} > ${t.startedAt} and ${t.breakMinutes} >= 0
+        and make_interval(mins => ${t.breakMinutes}) < ${t.endedAt} - ${t.startedAt}`,
+    ),
+    check('time_entries_paused', sql`${t.pausedAt} is null or ${t.endedAt} is null`),
+    check('time_entries_purpose', sql`num_nonnulls(${t.orderId}, ${t.repairId}) <= 1`),
+    check(
+      'time_entries_approved',
+      sql`(${t.approvedAt} is null) = (${t.approvedBy} is null)
+        and (${t.approvedAt} is null or ${t.endedAt} is not null)`,
     ),
   ],
 );

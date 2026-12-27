@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { companies, files } from '../db/schema.ts';
 import type { createWithTenant, TenantContext, TenantTransaction } from '../db/tenant.ts';
 import { InputError } from './input.ts';
@@ -18,7 +18,7 @@ type Replace = (
   tenant: TenantContext,
   field: string,
   upload: Upload | null,
-  change: (tx: TenantTransaction, fileId: string | null) => Promise<string | null>,
+  change: (tx: TenantTransaction, fileId: string | null) => Promise<string | string[] | null>,
 ) => Promise<void>;
 
 export type FileService = ReturnType<typeof createFileService>;
@@ -46,7 +46,7 @@ export function createFileService({ withTenant, directory }: Options) {
 
   /**
    * Speichert eine neue Datei zusammen mit der Änderung, die auf sie verweist. Ohne Datei (null) läuft
-   * nur die Änderung. Diese gibt die Kennung der abgelösten Datei zurück, die dann gelöscht wird.
+   * nur die Änderung. Diese gibt die Kennungen der abgelösten Dateien zurück, die dann gelöscht werden.
    */
   const replaceImage: Replace = (...args) => replace(imageType, ...args);
 
@@ -69,7 +69,7 @@ export function createFileService({ withTenant, directory }: Options) {
       await writeFile(pathOf(companyId, next.id), next.content, { flag: 'wx' });
     }
     try {
-      const previousId = await withTenant(tenant, async (tx) => {
+      const previousIds = await withTenant(tenant, async (tx) => {
         if (next) {
           await tx.insert(files).values({
             id: next.id,
@@ -79,11 +79,11 @@ export function createFileService({ withTenant, directory }: Options) {
             size: next.content.length,
           });
         }
-        const previous = await change(tx, next?.id ?? null);
-        if (previous) await tx.delete(files).where(eq(files.id, previous));
+        const previous = [(await change(tx, next?.id ?? null)) ?? []].flat();
+        if (previous.length) await tx.delete(files).where(inArray(files.id, previous));
         return previous;
       });
-      if (previousId) await rm(pathOf(companyId, previousId), { force: true });
+      for (const id of previousIds) await rm(pathOf(companyId, id), { force: true });
     } catch (error) {
       if (next) await rm(pathOf(companyId, next.id), { force: true });
       throw error;

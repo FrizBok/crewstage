@@ -6,7 +6,7 @@ import { requirePermission } from '../../../../server/session.ts';
 import { BackLink } from '../../lager/_teile/details.tsx';
 import { removeDeadline, updateDeadline } from '../actions.ts';
 import { DeadlineForm } from '../_teile/deadline-form.tsx';
-import { targetHref } from '../_teile/links.ts';
+import { canManageDeadline, targetHref } from '../_teile/links.ts';
 
 export const metadata: Metadata = { title: 'Frist ändern' };
 
@@ -14,7 +14,7 @@ export default async function EditDeadlinePage({ params }: { params: Promise<{ i
   const user = await requirePermission('deadlines:manage');
   const { id } = await params;
   const found = await deadlines.get(user, id);
-  if (!found) notFound();
+  if (!found || !canManageDeadline(user, found.deadline.type)) notFound();
   const { deadline, same } = found;
   const { label, name, detail, kind, title, dueOn, intervalMonths, remindDays, note } = deadline;
   const back = targetHref({ type: deadline.type, id: deadline.targetId });

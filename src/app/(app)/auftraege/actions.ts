@@ -7,7 +7,14 @@ import type { ItemType } from '../../../server/orders/availability.ts';
 import type { ScanResult } from '../../../server/orders/loading.ts';
 import type { OrderStatus } from '../../../server/orders/shared.ts';
 import type { Permission } from '../../../server/permissions.ts';
-import { bookings, customers, loading, orders, orderVehicles } from '../../../server/runtime.ts';
+import {
+  bookings,
+  crew,
+  customers,
+  loading,
+  orders,
+  orderVehicles,
+} from '../../../server/runtime.ts';
 import { requirePermission } from '../../../server/session.ts';
 import type { Actor } from '../../../server/stock/shared.ts';
 
@@ -81,7 +88,7 @@ export async function removeOrder(id: string, _: FormState, data: FormData): Pro
   });
 }
 
-/* Material und Fahrzeuge buchen */
+/* Material, Fahrzeuge und Personal buchen */
 
 export interface BookState extends FormState {
   /** Was fehlen würde. Gebucht ist dann noch nichts. */
@@ -118,6 +125,18 @@ export async function setDriver(
 ): Promise<FormState> {
   return run('orders:manage', data, async (user, input) => {
     await orderVehicles.setDriver(user, orderId, vehicleId, input.driverId);
+    return saved;
+  });
+}
+
+export async function setJob(
+  orderId: string,
+  userId: string,
+  _: FormState,
+  data: FormData,
+): Promise<FormState> {
+  return run('orders:manage', data, async (user, input) => {
+    await crew.setJob(user, orderId, userId, input.job);
     return saved;
   });
 }

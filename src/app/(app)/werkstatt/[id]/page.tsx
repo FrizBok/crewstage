@@ -22,7 +22,7 @@ import {
   reopenRepair,
   scrapRepair,
 } from '../actions.ts';
-import { RepairEntries } from './entries.tsx';
+import { RepairEntries, WorkedHours } from './entries.tsx';
 import { RepairEntryForm, RepairPhotoForm, StatusForm } from './forms.tsx';
 
 export const metadata: Metadata = { title: 'Werkstattauftrag' };
@@ -32,8 +32,9 @@ export default async function RepairPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const repair = await repairs.get(user, id);
   if (!repair) notFound();
-  const [entries, history] = await Promise.all([
+  const [entries, worked, history] = await Promise.all([
     repairEntries.list(user, id),
+    repairEntries.workedOn(user, id),
     audit.history(tenantOf(user), 'repairs', id, []),
   ]);
   const day = today();
@@ -157,13 +158,16 @@ export default async function RepairPage({ params }: { params: Promise<{ id: str
                 </a>
               )}
             </div>
-            {entries.length > 0 && (
+            {entries.length + worked.length > 0 && (
               <p>
                 <span className="cs-figure">{formatEuro(repair.costCents ?? 0)}</span>
                 {repair.minutes ? ` und ${formatMinutes(repair.minutes)} Arbeit` : ''}
               </p>
             )}
-            <RepairEntries entries={entries} today={day} />
+            {(entries.length > 0 || worked.length === 0) && (
+              <RepairEntries entries={entries} today={day} />
+            )}
+            <WorkedHours hours={worked} today={day} />
           </section>
         </div>
         <div className="app-split__column">
@@ -189,7 +193,7 @@ export default async function RepairPage({ params }: { params: Promise<{ id: str
                       : 'Es zählt nicht mehr zum Bestand, und der Auftrag ist abgeschlossen. Du kannst es jederzeit wieder aufnehmen.'}
                   </ConfirmButton>
                 )}
-                {entries.length === 0 && (
+                {entries.length + worked.length === 0 && (
                   <ConfirmButton
                     label="Löschen"
                     question={`${title} löschen?`}

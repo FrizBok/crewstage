@@ -1,9 +1,10 @@
-import { asc, desc, eq, sql } from 'drizzle-orm';
-import { repairEntries, repairEntryKind, repairs, users } from '../../db/schema.ts';
+import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { repairEntries, repairEntryKind, repairs, timeEntries, users } from '../../db/schema.ts';
 import { calendarDay } from '../dates.ts';
 import type { FileService, Upload } from '../files.ts';
 import type { FleetOptions } from '../fleet/vehicles.ts';
 import { InputError, optionalText, requiredText } from '../input.ts';
+import { dayOf, workedMinutes } from '../staff/worktime.ts';
 import { decimal, euroCents } from '../stock/amounts.ts';
 import { type Actor, gone, isId, tenantOf } from '../stock/shared.ts';
 
@@ -28,6 +29,26 @@ export function createRepairEntryService({
         .orderBy(desc(repairEntries.enteredOn), desc(repairEntries.id));
       return rows.map(({ entry, user }) => ({ ...entry, user }));
     });
+  }
+
+  /** Was jemand unter „Stunden“ auf den Auftrag geschrieben hat. Ändern kann man es nur dort. */
+  async function workedOn(actor: Actor, repairId: string) {
+    if (!isId(repairId)) return [];
+    const rows = await withTenant(tenantOf(actor), (tx) =>
+      tx
+        .select({ entry: timeEntries, user: users.name })
+        .from(timeEntries)
+        .innerJoin(users, eq(users.id, timeEntries.userId))
+        .where(and(eq(timeEntries.repairId, repairId), isNotNull(timeEntries.endedAt)))
+        .orderBy(desc(timeEntries.startedAt)),
+    );
+    return rows.map(({ entry, user }) => ({
+      id: entry.id,
+      user,
+      day: dayOf(entry.startedAt),
+      minutes: workedMinutes({ ...entry, endedAt: entry.endedAt! }),
+      note: entry.note,
+    }));
   }
 
   /** Geht auch noch nach der Freigabe, denn die Rechnung kommt oft später. */
@@ -93,11 +114,15 @@ export function createRepairEntryService({
     return rows.map((row) => row.name);
   }
 
-  return { list, add, receipt, remove, knownWorkshops };
+  return { list, workedOn, add, receipt, remove, knownWorkshops };
 }
 
 export type RepairEntry = Awaited<
   ReturnType<ReturnType<typeof createRepairEntryService>['list']>
+>[number];
+
+export type WorkedHour = Awaited<
+  ReturnType<ReturnType<typeof createRepairEntryService>['workedOn']>
 >[number];
 
 function checked(input: EntryInput, today: string) {

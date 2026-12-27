@@ -42,10 +42,12 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             items={[
               [
                 'Unterwegs auf',
-                order && (
+                order?.canOpen ? (
                   <Link className="app-link" href={`/auftraege/${order.id}`}>
                     {order.name}
                   </Link>
+                ) : (
+                  order?.name
                 ),
               ],
               ['Lagerort', one.location ?? 'Noch keiner'],

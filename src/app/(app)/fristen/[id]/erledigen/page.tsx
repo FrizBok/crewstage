@@ -8,7 +8,7 @@ import { requirePermission } from '../../../../../server/session.ts';
 import { today } from '../../../../../server/today.ts';
 import { BackLink } from '../../../lager/_teile/details.tsx';
 import { checkDeadlines } from '../../actions.ts';
-import { targetHref } from '../../_teile/links.ts';
+import { canManageDeadline, targetHref } from '../../_teile/links.ts';
 import { CheckForm } from './form.tsx';
 
 export const metadata: Metadata = { title: 'Frist erledigen' };
@@ -24,7 +24,7 @@ export default async function CheckPage({
   const { id } = await params;
   const { alle, von } = await searchParams;
   const found = await deadlines.get(user, id);
-  if (!found) notFound();
+  if (!found || !canManageDeadline(user, found.deadline.type)) notFound();
   const { deadline, same } = found;
   const { name, detail, label, dueOn, intervalMonths, kind } = deadline;
   const fromList = von === 'liste';
@@ -50,6 +50,7 @@ export default async function CheckPage({
         }))}
         isInspection={deadlineKinds[kind].isInspection}
         isQuantity={deadline.type === 'article'}
+        isCertificate={kind === 'certificate'}
         endsWithMonth={Boolean(deadlineKinds[kind].endsWithMonth)}
         intervalMonths={intervalMonths}
         today={day}

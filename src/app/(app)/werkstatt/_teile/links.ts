@@ -1,9 +1,9 @@
-import type { Target } from '../../../../server/deadlines/deadlines.ts';
+import type { RepairTarget } from '../../../../server/workshop/blocking.ts';
 import { targetParams } from '../../fristen/_teile/links.ts';
 
 /** Melden für ein bestimmtes Teil. auftrag: wobei es kaputtging. frist: welche Prüfung ansteht oder nicht bestanden ist. */
 export const reportHref = (
-  { type, id }: Target,
+  { type, id }: RepairTarget,
   more: { auftrag?: string; frist?: string; ergebnis?: 'durchgefallen'; von?: 'ruecknahme' } = {},
 ) => `/werkstatt/neu?${new URLSearchParams({ [targetParams[type]]: id, ...more })}`;
 

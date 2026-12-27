@@ -12,7 +12,6 @@ import {
   vehicles,
 } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
-import type { Target } from '../deadlines/deadlines.ts';
 import { deadlineLabel, type DeadlineState } from '../deadlines/kinds.ts';
 import { openDeadlines } from '../deadlines/rows.ts';
 import type { FileService, Upload } from '../files.ts';
@@ -30,6 +29,7 @@ import {
   insertRepairs,
   isOpen,
   lockTargets,
+  type RepairTarget,
   syncCondition,
   targetColumns,
 } from './blocking.ts';
@@ -59,7 +59,7 @@ export interface RepairRow {
   workshop: string;
   reportedOn: string;
   closedOn: string | null;
-  target: Target;
+  target: RepairTarget;
   /** Fahrzeug oder Material. */
   name: string;
   /** Kennzeichen, Geräte-ID oder „5 Stück“. */
@@ -128,7 +128,7 @@ export function createRepairService({
   }
 
   /** Historie eines Teils. Ohne das Recht, Aufträge zu lesen, nur was gerade gemeldet ist. */
-  async function ofTarget(actor: Actor, { type, id }: Target): Promise<RepairRow[]> {
+  async function ofTarget(actor: Actor, { type, id }: RepairTarget): Promise<RepairRow[]> {
     if (!isId(id)) return [];
     return read(actor, (tx) =>
       selectRows(
@@ -149,7 +149,7 @@ export function createRepairService({
   }
 
   /** Wofür gemeldet werden soll. Bei Mengen auch, wie viele Stück noch nicht in der Werkstatt sind. */
-  async function subject(actor: Actor, { type, id }: Target) {
+  async function subject(actor: Actor, { type, id }: RepairTarget) {
     if (!isId(id)) return null;
     return read(actor, async (tx) => {
       if (type === 'vehicle') {
@@ -219,7 +219,11 @@ export function createRepairService({
   }
 
   /** Vorschlag für das Formular, wenn der Auftrag aus einer Frist entsteht. */
-  async function deadlineTitle(actor: Actor, id: string, target: Target): Promise<string | null> {
+  async function deadlineTitle(
+    actor: Actor,
+    id: string,
+    target: RepairTarget,
+  ): Promise<string | null> {
     if (!isId(id)) return null;
     const [row] = await read(actor, (tx) =>
       tx.select().from(deadlines).where(eq(deadlines.id, id)),
@@ -230,7 +234,7 @@ export function createRepairService({
   /** Meldet einen Defekt oder legt eine Arbeit an. */
   async function report(
     actor: Actor,
-    target: Target,
+    target: RepairTarget,
     input: ReportInput,
     photo: Upload | null = null,
   ): Promise<string> {
@@ -362,6 +366,10 @@ export function createRepairService({
           'form',
           'Es sind schon Zeiten oder Kosten eingetragen. Gib den Auftrag frei, statt ihn zu löschen.',
         ],
+        time_entries_repair_fk: [
+          'form',
+          'Es sind schon Zeiten eingetragen. Gib den Auftrag frei, statt ihn zu löschen.',
+        ],
       },
       () =>
         files.replaceImage(tenantOf(actor), 'photo', null, async (tx) => {
@@ -415,7 +423,9 @@ const isRetired = ({ condition }: { condition: string }) => condition === 'retir
 const alreadyClosed = () =>
   new InputError('form', 'Der Auftrag ist inzwischen abgeschlossen. Lade die Seite neu.');
 
-export const targetOf = (row: Pick<Repair, 'vehicleId' | 'deviceId' | 'articleId'>): Target =>
+export const targetOf = (
+  row: Pick<Repair, 'vehicleId' | 'deviceId' | 'articleId'>,
+): RepairTarget =>
   row.vehicleId
     ? { type: 'vehicle', id: row.vehicleId }
     : row.deviceId
@@ -472,12 +482,12 @@ async function linkedOrder(
   return order.id;
 }
 
-const belongsTo = (row: typeof deadlines.$inferSelect, { type, id }: Target) =>
+const belongsTo = (row: typeof deadlines.$inferSelect, { type, id }: RepairTarget) =>
   ({ vehicle: row.vehicleId, device: row.deviceId, article: row.articleId })[type] === id;
 
 async function chosenDeadline(
   tx: TenantTransaction,
-  target: Target,
+  target: RepairTarget,
   id: unknown,
 ): Promise<string | null> {
   if (!id) return null;
@@ -486,7 +496,7 @@ async function chosenDeadline(
   return row.id;
 }
 
-function checked(input: RepairInput, type: Target['type']) {
+function checked(input: RepairInput, type: RepairTarget['type']) {
   return {
     title: requiredText('title', input.title, 'Schreib kurz, was kaputt oder zu tun ist.', 120),
     description: optionalText('description', input.description, 4000),
@@ -522,7 +532,10 @@ async function selectRows(
       device: { tag: devices.tag, inventoryNumber: devices.inventoryNumber },
       article: articles.name,
       costCents: sums.costCents,
-      minutes: sums.minutes,
+      // Dazu die Stunden, die jemand auf den Auftrag geschrieben hat. Was noch läuft, zählt nicht.
+      minutes: sql<number>`(coalesce(${sums.minutes}, 0) + (select coalesce(sum(
+        floor(extract(epoch from w.ended_at - w.started_at) / 60) - w.break_minutes), 0)
+        from time_entries w where w.repair_id = ${repairs.id} and w.ended_at is not null))::int`,
     })
     .from(repairs)
     .leftJoin(vehicles, eq(vehicles.id, repairs.vehicleId))
@@ -550,6 +563,6 @@ async function selectRows(
         ? deviceNumber(device)
         : `${repair.quantity.toLocaleString('de-DE')} Stück`,
     costCents: showCosts ? (costCents ?? 0) : null,
-    minutes: showCosts ? (minutes ?? 0) : null,
+    minutes: showCosts ? minutes : null,
   }));
 }

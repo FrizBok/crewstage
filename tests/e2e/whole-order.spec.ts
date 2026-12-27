@@ -166,7 +166,13 @@ test('zu viel gebucht ergibt eine Meldung und geht trotzdem', async () => {
   await expect(days.nth(0)).toHaveText('4');
 });
 
-test('der Techniker sieht nur fest Gebuchtes, ohne Preise und ohne Knöpfe', async () => {
+test('der Techniker sieht nur, wofür er fest eingeplant ist, ohne Preise und Knöpfe', async () => {
+  await technician.goto('/auftraege');
+  await expect(technician.getByText('Noch keine Aufträge')).toBeVisible();
+  await chef.goto(`${gala}/personal`);
+  await row(chef, 'Jo Techniker').getByRole('button', { name: 'Einplanen' }).click();
+  await expect(chef.getByLabel('Aufgabe von Jo Techniker')).toBeVisible();
+
   await technician.goto('/');
   await technician.getByRole('link', { name: /Gala im Kurhaus/ }).click();
   await expect(technician.getByRole('heading', { name: 'Gala im Kurhaus' })).toBeVisible();
@@ -179,7 +185,9 @@ test('der Techniker sieht nur fest Gebuchtes, ohne Preise und ohne Knöpfe', asy
   await technician.goto('/auftraege');
   await expect(technician.getByText('Gala im Kurhaus')).toBeVisible();
   await expect(technician.getByText('Verleih an die Schule')).toHaveCount(0);
-  for (const path of ['neu', 'engpaesse', 'kunden', `${gala.split('/').at(-1)}/material`]) {
+  for (const path of ['neu', 'engpaesse', 'kunden', `${gala.split('/').at(-1)}/material`].concat(
+    `${gala.split('/').at(-1)}/personal`,
+  )) {
     await technician.goto(`/auftraege/${path}`);
     await expect(
       technician.getByRole('heading', { name: 'Diese Seite gibt es nicht' }),
