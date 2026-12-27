@@ -43,6 +43,9 @@ export const userRole = pgEnum('user_role', ['chef', 'buero', 'lager', 'technike
 /** Wer im Absender steht, wenn die Firma an Kunden schreibt. */
 export const mailSender = pgEnum('mail_sender', ['crewstage', 'own']);
 
+/** Bestimmt, ob Mietpreise netto sind und wie viel Umsatzsteuer dazukommt, siehe src/server/taxation.ts */
+export const taxation = pgEnum('taxation', ['standard', 'small_business']);
+
 export const companies = pgTable(
   'companies',
   {
@@ -57,6 +60,7 @@ export const companies = pgTable(
     phone: text().notNull().default(''),
     /** Anfang der Geräte-IDs, siehe src/server/stock/tags.ts */
     shortCode: text().notNull().default(''),
+    taxation: taxation().notNull().default('standard'),
     mailSender: mailSender().notNull().default('crewstage'),
     logoFileId: uuid(),
     ...timestamps,
@@ -221,7 +225,7 @@ export const articles = pgTable(
     /** Nur bei Mengen. Bei Einzelgeräten zählen die Geräte. */
     quantity: integer().notNull().default(0),
     minStock: integer(),
-    /** Netto. Leer heißt: noch kein Preis. */
+    /** Ohne Umsatzsteuer, siehe companies.taxation. Leer heißt: noch kein Preis. */
     dailyPriceCents: integer(),
     pricing: pricing().notNull().default('daily'),
     photoFileId: uuid(),

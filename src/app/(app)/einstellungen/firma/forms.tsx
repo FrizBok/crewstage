@@ -2,16 +2,17 @@
 
 import { ImageUp, TriangleAlert } from 'lucide-react';
 import { useActionState, useState } from 'react';
-import { TextField } from '../../../../components/fields.tsx';
+import { SelectField, TextField } from '../../../../components/fields.tsx';
 import { DoneMessage, SubmitButton } from '../../../../components/form.tsx';
 import type { FormState } from '../../../../server/form.ts';
+import { taxationLabels } from '../../../../server/taxation.ts';
 import { removeLogo, saveCompany, saveLogo } from './actions.ts';
 
 export function CompanyForm({
   company,
 }: {
   company: Record<
-    'name' | 'street' | 'postalCode' | 'city' | 'email' | 'phone' | 'shortCode',
+    'name' | 'street' | 'postalCode' | 'city' | 'email' | 'phone' | 'shortCode' | 'taxation',
     string
   >;
 }) {
@@ -77,6 +78,14 @@ export function CompanyForm({
         maxLength={5}
         defaultValue={company.shortCode}
         hint="Damit beginnen eure Geräte-IDs, zum Beispiel ABC-TON-0001."
+        state={state}
+      />
+      <SelectField
+        name="taxation"
+        label="Besteuerung"
+        defaultValue={company.taxation}
+        options={Object.entries(taxationLabels).map(([value, label]) => ({ value, label }))}
+        hint="Mit 19 % sind eure Mietpreise netto, und die Umsatzsteuer kommt dazu. Mit 0 % sind sie Endpreise. Eingetragene Beträge ändern sich beim Umstellen nicht."
         state={state}
       />
       <div className="app-actions">

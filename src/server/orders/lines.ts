@@ -43,7 +43,7 @@ interface CommonLine {
   loaded: number;
   returned: number;
   lost: number;
-  /** Miete netto für den ganzen Zeitraum. null: kein Preis eingetragen. */
+  /** Miete für den ganzen Zeitraum, ohne Umsatzsteuer. null: kein Preis eingetragen. */
   priceCents: number | null;
 }
 export interface ArticleLine extends CommonLine {

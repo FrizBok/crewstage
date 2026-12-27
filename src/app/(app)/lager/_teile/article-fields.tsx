@@ -7,6 +7,7 @@ import {
   TextField,
 } from '../../../../components/fields.tsx';
 import type { FormState } from '../../../../server/form.ts';
+import { dailyRentLabel, type Taxation } from '../../../../server/taxation.ts';
 import { LocationField, type Option } from './location-field.tsx';
 
 export interface ArticleValues {
@@ -82,10 +83,12 @@ export function ArticleFields({
 }
 
 export function PriceFields({
+  taxation,
   dailyPrice = '',
   pricing = 'daily',
   state,
 }: {
+  taxation: Taxation;
   dailyPrice?: string;
   pricing?: string;
   state: FormState;
@@ -94,7 +97,7 @@ export function PriceFields({
     <div className="app-pair app-pair--even">
       <TextField
         name="dailyPrice"
-        label="Miete pro Tag, netto"
+        label={dailyRentLabel(taxation)}
         inputMode="decimal"
         placeholder="75,00"
         autoComplete="off"

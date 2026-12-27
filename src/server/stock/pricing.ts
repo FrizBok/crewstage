@@ -22,7 +22,7 @@ export function rentalFactor(pricing: Pricing, days: number, scale: PriceScale):
   return listed + Math.max(0, days - factors.length) * extraDayFactor;
 }
 
-/** Netto-Mietpreis eines Stücks für eine Zahl von Kalendertagen, Abhol- und Rückgabetag zählen mit. */
+/** Mietpreis eines Stücks ohne Umsatzsteuer für eine Zahl von Kalendertagen, Abhol- und Rückgabetag zählen mit. */
 export function rentalPriceCents(
   dailyPriceCents: number,
   pricing: Pricing,
