@@ -106,6 +106,17 @@ wait_for_health 200
 curl -fsL "$url/" | grep -q Anmelden || fail "Anwendung läuft nach der Wiederherstellung nicht"
 echo "ok: gesichert, aufs NAS geholt, zerstört, von dort wiederhergestellt"
 
+# Der ganze Server ist weg: nur die Kopie auf dem NAS und die beiden Schlüssel sind noch da.
+docker compose --profile backup down -v --timeout 5
+docker compose run --rm migrate
+as_nas 0:0 'cp -r /nas/. /server/'
+backup restore || fail "Wiederherstellung auf einem neuen Server"
+docker compose up -d --wait
+wait_for_health 200
+[ "$(query "select count(*) from auth.accounts where operator_name = 'Test Chef'")" = 1 ] || fail "Daten fehlen auf dem neuen Server"
+[ "$(file_count)" = "$files_before" ] || fail "Dateien fehlen auf dem neuen Server"
+echo "ok: auf einem neuen Server wiederhergestellt"
+
 docker compose stop --timeout 5 db
 wait_for_health 503
 docker compose start db

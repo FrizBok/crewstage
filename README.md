@@ -82,7 +82,14 @@ docker compose run --rm backup restore   # letzte Sicherung zurückholen, ersetz
 docker compose up -d                     # danach wieder starten
 ```
 
-Ist der ganze Server verloren: CrewStage neu einrichten, in der `.env` die alten Werte für `BACKUP_PASSWORD` und `SECRET_KEY` eintragen, `scripts/nas-backup.sh` aufrufen, den Inhalt des Ordners `sicherung` vom NAS nach `/var/backups/crewstage` kopieren und dann `restore` ausführen.
+Ist der ganze Server verloren: CrewStage neu einrichten, aber noch nicht starten, in der `.env` die alten Werte für `BACKUP_PASSWORD` und `SECRET_KEY` eintragen, `scripts/nas-backup.sh` aufrufen, den Inhalt des Ordners `sicherung` vom NAS nach `/var/backups/crewstage` kopieren und dann statt des ersten Starts:
+
+```sh
+docker compose build
+docker compose run --rm migrate          # legt die Zugänge zur Datenbank an
+docker compose run --rm backup restore
+docker compose up -d --wait
+```
 
 `BACKUP_PASSWORD` und `SECRET_KEY` außerhalb des Servers aufheben. Ohne das erste ist keine Sicherung lesbar, ohne das zweite müssen gespeicherte E-Mail-Passwörter neu eingetragen werden.
 
