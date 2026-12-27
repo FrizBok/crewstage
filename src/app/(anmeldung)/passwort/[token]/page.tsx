@@ -27,7 +27,9 @@ export default async function PasswordPage({ params }: { params: Promise<{ token
       <h1 className="cs-title-1">{link.isInvitation ? `Hallo ${link.name}` : 'Neues Passwort'}</h1>
       <p className="cs-muted">
         {link.isInvitation
-          ? `${link.company} plant mit CrewStage. Leg dein Passwort fest, dann bist du drin.`
+          ? link.company
+            ? `${link.company} plant mit CrewStage. Leg dein Passwort fest, dann bist du drin.`
+            : 'Du betreibst dieses CrewStage. Leg dein Passwort fest, dann kannst du Firmen anlegen.'
           : 'Danach bist du hier angemeldet und auf allen anderen Geräten abgemeldet.'}
       </p>
       <PasswordForm token={token} email={link.email} isInvitation={link.isInvitation} />

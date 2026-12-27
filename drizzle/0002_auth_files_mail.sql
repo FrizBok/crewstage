@@ -2,10 +2,18 @@ CREATE SCHEMA "auth";
 --> statement-breakpoint
 CREATE TYPE "public"."mail_security" AS ENUM('tls', 'starttls');--> statement-breakpoint
 CREATE TYPE "public"."mail_sender" AS ENUM('crewstage', 'own');--> statement-breakpoint
-CREATE TABLE "auth"."credentials" (
-	"user_id" uuid PRIMARY KEY NOT NULL,
-	"password_hash" text NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE "auth"."accounts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"user_id" uuid,
+	"operator_name" text,
+	"operator_email" text,
+	"password_hash" text,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "accounts_userId_unique" UNIQUE("user_id"),
+	CONSTRAINT "accounts_operatorEmail_unique" UNIQUE("operator_email"),
+	CONSTRAINT "accounts_owner" CHECK ("auth"."accounts"."user_id" is not null or "auth"."accounts"."operator_email" is not null),
+	CONSTRAINT "accounts_operator" CHECK (("auth"."accounts"."operator_name" is null) = ("auth"."accounts"."operator_email" is null)),
+	CONSTRAINT "accounts_email_lowercase" CHECK ("auth"."accounts"."operator_email" = lower("auth"."accounts"."operator_email"))
 );
 --> statement-breakpoint
 CREATE TABLE "files" (
@@ -39,12 +47,8 @@ CREATE TABLE "mail_settings" (
 	CONSTRAINT "mail_settings_companyId_unique" UNIQUE("company_id")
 );
 --> statement-breakpoint
-CREATE TABLE "auth"."operators" (
-	"user_id" uuid PRIMARY KEY NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "auth"."password_links" (
-	"user_id" uuid PRIMARY KEY NOT NULL,
+	"account_id" uuid PRIMARY KEY NOT NULL,
 	"token_hash" text NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "password_links_tokenHash_unique" UNIQUE("token_hash")
@@ -52,7 +56,7 @@ CREATE TABLE "auth"."password_links" (
 --> statement-breakpoint
 CREATE TABLE "auth"."sessions" (
 	"token_hash" text PRIMARY KEY NOT NULL,
-	"user_id" uuid NOT NULL,
+	"account_id" uuid NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -66,6 +70,7 @@ CREATE TABLE "auth"."system_mail" (
 	"password_encrypted" text NOT NULL,
 	"from_name" text NOT NULL,
 	"from_address" text NOT NULL,
+	"imprint" text DEFAULT '' NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "system_mail_single" CHECK ("auth"."system_mail"."id" = 1)
 );
@@ -76,11 +81,10 @@ ALTER TABLE "companies" ADD COLUMN "city" text DEFAULT '' NOT NULL;--> statement
 ALTER TABLE "companies" ADD COLUMN "email" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "companies" ADD COLUMN "mail_sender" "mail_sender" DEFAULT 'crewstage' NOT NULL;--> statement-breakpoint
 ALTER TABLE "companies" ADD COLUMN "logo_file_id" uuid;--> statement-breakpoint
-ALTER TABLE "auth"."credentials" ADD CONSTRAINT "credentials_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "auth"."accounts" ADD CONSTRAINT "accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "files" ADD CONSTRAINT "files_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mail_settings" ADD CONSTRAINT "mail_settings_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "auth"."operators" ADD CONSTRAINT "operators_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "auth"."password_links" ADD CONSTRAINT "password_links_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "auth"."sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "sessions_user_id_index" ON "auth"."sessions" USING btree ("user_id");--> statement-breakpoint
+ALTER TABLE "auth"."password_links" ADD CONSTRAINT "password_links_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "auth"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "auth"."sessions" ADD CONSTRAINT "sessions_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "auth"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "sessions_account_id_index" ON "auth"."sessions" USING btree ("account_id");--> statement-breakpoint
 ALTER TABLE "companies" ADD CONSTRAINT "companies_logo_fk" FOREIGN KEY ("id","logo_file_id") REFERENCES "public"."files"("company_id","id") ON DELETE no action ON UPDATE no action;

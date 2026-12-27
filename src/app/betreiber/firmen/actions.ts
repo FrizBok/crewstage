@@ -1,9 +1,10 @@
 'use server';
 
-import { type LinkState, sendCompanyInvitation, share } from '../../../../server/account-mails.ts';
-import { handleForm } from '../../../../server/form.ts';
-import { companies } from '../../../../server/runtime.ts';
-import { requireOperator } from '../../../../server/session.ts';
+import { redirect } from 'next/navigation';
+import { type LinkState, sendCompanyInvitation, share } from '../../../server/account-mails.ts';
+import { type FormState, handleForm } from '../../../server/form.ts';
+import { companies } from '../../../server/runtime.ts';
+import { requireOperator } from '../../../server/session.ts';
 
 export async function createCompany(_: LinkState, data: FormData): Promise<LinkState> {
   const operator = await requireOperator();
@@ -17,6 +18,16 @@ export async function createCompany(_: LinkState, data: FormData): Promise<LinkS
       link: await share(created.chef.name, created, () => sendCompanyInvitation(operator, created)),
     };
   });
+}
+
+export async function createOwnCompany(_: FormState, data: FormData): Promise<FormState> {
+  const operator = await requireOperator();
+  const state = await handleForm<FormState>(data, async () => {
+    await companies.createOwn(operator, { company: data.get('company') });
+    return {};
+  });
+  if (state.errors) return state;
+  redirect('/');
 }
 
 export async function renewInvitation(

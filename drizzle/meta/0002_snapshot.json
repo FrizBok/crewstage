@@ -1,9 +1,102 @@
 {
-  "id": "b3370b30-6cfc-4183-945e-7effee148ead",
+  "id": "dce7a137-f5f5-48b2-a010-c552a8e725d9",
   "prevId": "16da207c-637c-4f6d-b2e8-c1194f21afd8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "auth.accounts": {
+      "name": "accounts",
+      "schema": "auth",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operator_name": {
+          "name": "operator_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operator_email": {
+          "name": "operator_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "accounts_user_id_users_id_fk": {
+          "name": "accounts_user_id_users_id_fk",
+          "tableFrom": "accounts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "accounts_userId_unique": {
+          "name": "accounts_userId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id"
+          ]
+        },
+        "accounts_operatorEmail_unique": {
+          "name": "accounts_operatorEmail_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "operator_email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "accounts_owner": {
+          "name": "accounts_owner",
+          "value": "\"auth\".\"accounts\".\"user_id\" is not null or \"auth\".\"accounts\".\"operator_email\" is not null"
+        },
+        "accounts_operator": {
+          "name": "accounts_operator",
+          "value": "(\"auth\".\"accounts\".\"operator_name\" is null) = (\"auth\".\"accounts\".\"operator_email\" is null)"
+        },
+        "accounts_email_lowercase": {
+          "name": "accounts_email_lowercase",
+          "value": "\"auth\".\"accounts\".\"operator_email\" = lower(\"auth\".\"accounts\".\"operator_email\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.audit_log": {
       "name": "audit_log",
       "schema": "",
@@ -210,52 +303,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "auth.credentials": {
-      "name": "credentials",
-      "schema": "auth",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "password_hash": {
-          "name": "password_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "credentials_user_id_users_id_fk": {
-          "name": "credentials_user_id_users_id_fk",
-          "tableFrom": "credentials",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -476,45 +523,12 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "auth.operators": {
-      "name": "operators",
-      "schema": "auth",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "operators_user_id_users_id_fk": {
-          "name": "operators_user_id_users_id_fk",
-          "tableFrom": "operators",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "auth.password_links": {
       "name": "password_links",
       "schema": "auth",
       "columns": {
-        "user_id": {
-          "name": "user_id",
+        "account_id": {
+          "name": "account_id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
@@ -534,12 +548,13 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "password_links_user_id_users_id_fk": {
-          "name": "password_links_user_id_users_id_fk",
+        "password_links_account_id_accounts_id_fk": {
+          "name": "password_links_account_id_accounts_id_fk",
           "tableFrom": "password_links",
-          "tableTo": "users",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
-            "user_id"
+            "account_id"
           ],
           "columnsTo": [
             "id"
@@ -572,8 +587,8 @@
           "primaryKey": true,
           "notNull": true
         },
-        "user_id": {
-          "name": "user_id",
+        "account_id": {
+          "name": "account_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -593,11 +608,11 @@
         }
       },
       "indexes": {
-        "sessions_user_id_index": {
-          "name": "sessions_user_id_index",
+        "sessions_account_id_index": {
+          "name": "sessions_account_id_index",
           "columns": [
             {
-              "expression": "user_id",
+              "expression": "account_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -610,12 +625,13 @@
         }
       },
       "foreignKeys": {
-        "sessions_user_id_users_id_fk": {
-          "name": "sessions_user_id_users_id_fk",
+        "sessions_account_id_accounts_id_fk": {
+          "name": "sessions_account_id_accounts_id_fk",
           "tableFrom": "sessions",
-          "tableTo": "users",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
-            "user_id"
+            "account_id"
           ],
           "columnsTo": [
             "id"
@@ -683,6 +699,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "imprint": {
+          "name": "imprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "updated_at": {
           "name": "updated_at",

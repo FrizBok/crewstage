@@ -1,15 +1,15 @@
 'use server';
 
-import { type FormState, handleForm } from '../../../server/form.ts';
-import { checkNewPassword } from '../../../server/password.ts';
-import { auth } from '../../../server/runtime.ts';
-import { requireUser, sessionToken } from '../../../server/session.ts';
+import { type FormState, handleForm } from '../../server/form.ts';
+import { checkNewPassword } from '../../server/password.ts';
+import { auth } from '../../server/runtime.ts';
+import { requireSession, sessionToken } from '../../server/session.ts';
 
 export async function changePassword(_: FormState, data: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const { accountId } = await requireSession();
   return handleForm(data, async () => {
     await auth.changePassword({
-      userId: user.id,
+      accountId,
       current: String(data.get('current') ?? ''),
       next: checkNewPassword('next', data.get('next')),
       token: (await sessionToken())!,

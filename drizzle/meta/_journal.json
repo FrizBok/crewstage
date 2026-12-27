@@ -19,29 +19,15 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1798388887171,
+      "when": 1798390275512,
       "tag": "0002_auth_files_mail",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1798388887696,
+      "when": 1798390276133,
       "tag": "0003_auth_files_mail_access",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1798389201718,
-      "tag": "0004_mail_imprint",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1798389803097,
-      "tag": "0005_create_company",
       "breakpoints": true
     }
   ]

@@ -1,8 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { FormError, SubmitButton } from '../../../../../components/form.tsx';
-import { LinkPanel } from '../../../../../components/link-panel.tsx';
+import { FormError, SubmitButton } from '../../../../components/form.tsx';
+import { LinkPanel } from '../../../../components/link-panel.tsx';
 import { renewInvitation } from '../actions.ts';
 
 export function RenewForm({ id }: { id: string }) {

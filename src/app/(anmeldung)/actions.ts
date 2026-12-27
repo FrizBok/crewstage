@@ -50,10 +50,10 @@ export async function requestReset(_: FormState, data: FormData): Promise<FormSt
     const address = await clientAddress();
     // Erst nach der Antwort, damit deren Dauer nicht verrät, ob es den Zugang gibt.
     after(async () => {
-      const user = await auth.findForReset({ email, address });
-      if (!user) return;
+      const account = await auth.findForReset({ email, address });
+      if (!account) return;
       if (!(await mail.system.settings())) return;
-      await sendReset(user, await auth.createPasswordLink(user.id));
+      await sendReset(account, await auth.createAccountLink(account.accountId));
     });
     return { done: email };
   });

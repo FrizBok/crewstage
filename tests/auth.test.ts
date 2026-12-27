@@ -24,11 +24,13 @@ beforeAll(() => {
 });
 afterAll(() => Promise.all([owner.end(), app.end(), authDb.end()]));
 
+const currentUser = async (token: string) => (await auth.session(token))?.user ?? null;
+
 async function signedInChef(): Promise<{ chef: CurrentUser; token: string }> {
   const { userId } = await newCompany(owner);
   const { token: link } = await auth.createPasswordLink(userId);
   const token = await auth.redeemPasswordLink(link, password);
-  const chef = await auth.currentUser(token!);
+  const chef = await currentUser(token!);
   return { chef: chef!, token: token! };
 }
 
@@ -36,7 +38,7 @@ async function addMember(chef: CurrentUser, role = 'techniker') {
   const email = `${crypto.randomUUID()}@example.com`;
   const invited = await team.invite(chef, { name: 'Neue Person', email, role });
   const token = await auth.redeemPasswordLink(invited.token, password);
-  return { user: (await auth.currentUser(token!))!, token: token! };
+  return { user: (await currentUser(token!))!, token: token! };
 }
 
 describe('Einladung', () => {
@@ -61,13 +63,12 @@ describe('Einladung', () => {
     ]);
 
     const token = await auth.redeemPasswordLink(invited.token, password);
-    expect(await auth.currentUser(token!)).toEqual({
+    expect(await currentUser(token!)).toEqual({
       id: invited.id,
       companyId: chef.companyId,
       name: 'Kim',
       email,
       role: 'lager',
-      isOperator: false,
     });
     expect((await team.list(chef)).map((u) => [u.name, u.status])).toContainEqual([
       'Kim',
@@ -95,7 +96,8 @@ describe('Einladung', () => {
     expect(await auth.redeemPasswordLink(first.token, password)).toBeNull();
 
     await authDb.query(
-      `update auth.password_links set expires_at = now() - interval '1 second' where user_id = $1`,
+      `update auth.password_links set expires_at = now() - interval '1 second'
+        where account_id = (select id from auth.accounts where user_id = $1)`,
       [chef.id],
     );
     expect(await auth.findPasswordLink(second.token)).toBeNull();
@@ -157,8 +159,8 @@ describe('Anmeldung', () => {
     const link = await auth.createPasswordLink(chef.id);
     const { rows } = await authDb.query(
       `select row_to_json(c)::text || row_to_json(s)::text || row_to_json(l)::text as dump
-       from auth.credentials c join auth.sessions s using (user_id)
-       join auth.password_links l using (user_id) where user_id = $1`,
+       from auth.accounts c join auth.sessions s on s.account_id = c.id
+       join auth.password_links l on l.account_id = c.id where user_id = $1`,
       [chef.id],
     );
     expect(rows[0].dump).toContain('scrypt$');
@@ -173,11 +175,15 @@ describe('Sitzung', () => {
     if (!second.ok) throw new Error('Anmeldung fehlgeschlagen');
 
     await auth.logout(token);
-    expect(await auth.currentUser(token)).toBeNull();
-    expect(await auth.currentUser(second.token)).not.toBeNull();
+    expect(await currentUser(token)).toBeNull();
+    expect(await currentUser(second.token)).not.toBeNull();
 
-    await authDb.query('update auth.sessions set expires_at = now() where user_id = $1', [chef.id]);
-    expect(await auth.currentUser(second.token)).toBeNull();
+    await authDb.query(
+      `update auth.sessions set expires_at = now()
+        where account_id = (select id from auth.accounts where user_id = $1)`,
+      [chef.id],
+    );
+    expect(await currentUser(second.token)).toBeNull();
   });
 
   it('endet sofort beim Sperren und lebt nach dem Entsperren nicht wieder auf', async () => {
@@ -185,9 +191,9 @@ describe('Sitzung', () => {
     const { user, token } = await addMember(chef);
     const link = await auth.createPasswordLink(user.id);
     await team.setActive(chef, user.id, false);
-    expect(await auth.currentUser(token)).toBeNull();
+    expect(await currentUser(token)).toBeNull();
     await team.setActive(chef, user.id, true);
-    expect(await auth.currentUser(token)).toBeNull();
+    expect(await currentUser(token)).toBeNull();
     expect(await auth.findPasswordLink(link.token)).toBeNull();
   });
 
@@ -195,31 +201,23 @@ describe('Sitzung', () => {
     const { chef } = await signedInChef();
     const { user, token } = await addMember(chef, 'chef');
     await team.update(chef, user.id, { ...user, role: 'techniker' });
-    const demoted = await auth.currentUser(token);
+    const demoted = await currentUser(token);
     expect(demoted?.role).toBe('techniker');
     await expect(team.setActive(user, chef.id, false)).rejects.toThrow('Das darf nur ein Chef.');
-  });
-
-  it('kennt den Betreiber, den nur ein Befehl auf dem Server bestimmt', async () => {
-    const { chef, token } = await signedInChef();
-    expect(chef.isOperator).toBe(false);
-    await auth.makeOperator(chef.id);
-    expect(await auth.currentUser(token)).toMatchObject({ isOperator: true });
-    // Fachdaten anderer Firmen öffnet das nicht.
-    expect((await team.list(chef)).map((u) => u.id)).toEqual([chef.id]);
   });
 
   it('bleibt beim Ändern des Passworts nur auf diesem Gerät bestehen', async () => {
     const { chef, token } = await signedInChef();
     const other = await auth.login({ email: chef.email, password, address: newAddress() });
     if (!other.ok) throw new Error('Anmeldung fehlgeschlagen');
-    const change = { userId: chef.id, next: 'ein neues Passwort', token };
+    const { accountId } = (await auth.session(token))!;
+    const change = { accountId, next: 'ein neues Passwort', token };
     await expect(auth.changePassword({ ...change, current: 'falsch' })).rejects.toMatchObject({
       field: 'current',
     });
     await auth.changePassword({ ...change, current: password });
-    expect(await auth.currentUser(token)).not.toBeNull();
-    expect(await auth.currentUser(other.token)).toBeNull();
+    expect(await currentUser(token)).not.toBeNull();
+    expect(await currentUser(other.token)).toBeNull();
   });
 });
 

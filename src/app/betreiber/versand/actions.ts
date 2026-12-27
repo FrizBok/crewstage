@@ -1,10 +1,10 @@
 'use server';
 
 import { refresh } from 'next/cache';
-import { type FormState, handleForm } from '../../../../server/form.ts';
-import { mail } from '../../../../server/runtime.ts';
-import { requireOperator } from '../../../../server/session.ts';
-import { sendTestMail, smtpInput } from '../../../../server/smtp-form.ts';
+import { type FormState, handleForm } from '../../../server/form.ts';
+import { mail } from '../../../server/runtime.ts';
+import { requireOperator } from '../../../server/session.ts';
+import { sendTestMail, smtpInput } from '../../../server/smtp-form.ts';
 
 export async function saveSystemMail(_: FormState, data: FormData): Promise<FormState> {
   await requireOperator();

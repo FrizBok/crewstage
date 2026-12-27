@@ -29,7 +29,7 @@
 
 - [x] Datenbankrollen: `crewstage_owner` (Tabellen anlegen) und `crewstage_app` (Anwendung), beide ohne Umgehung der Firmentrennung
 - [x] Tabellen `companies` und `users`; `app.protect_table()`; `withTenant()`
-- [x] Befehl zum Anlegen einer Firma mit ihrem ersten Chef
+- [x] Firma mit ihrem ersten Chef anlegen, siehe B5
 - **Prüfung:** Lesen, Ändern, Löschen und Anlegen über Firmengrenzen hinweg scheitern; parallele Zugriffe mehrerer Firmen vermischen sich nicht; ohne Firma kommt nichts zurück
 
 ### A3 Rollen und Änderungsprotokoll
@@ -69,11 +69,13 @@
 - [x] Test-Mail, Passwörter verschlüsselt und nie wieder angezeigt
 - [x] Vorlagen aus dem Designsystem im Ordner `emails`
 
-### B5 Firmen anlegen
+### B5 Betreiber und Firmen
 
-- [x] Nur der Betreiber legt Firmen an, keine offene Registrierung. Der erste Chef bekommt eine Einladung und richtet alles Weitere selbst ein.
-- [x] In der Datenbank darf das nur die Funktion `app.create_company`, die den Betreiber selbst noch einmal prüft.
-- **Prüfung:** Chefs anderer Firmen sehen die Seite nicht; bei vergebener E-Mail bleibt keine halbe Firma zurück; nach angenommener Einladung kommt der Betreiber nicht mehr an den Zugang.
+- [x] Der Betreiber hat einen eigenen Bereich unter `/betreiber` und gehört zu keiner Firma. Beim Einrichten entsteht nur sein Zugang.
+- [x] Nur er legt Firmen an, keine offene Registrierung. Der erste Chef bekommt eine Einladung und richtet alles Weitere selbst ein.
+- [x] In seiner eigenen Firma ist er Chef, mit demselben Login. `auth.accounts` ist der Login, `users` der Zugang zu einer Firma.
+- [x] In der Datenbank legt nur die Funktion `app.create_company` Firmen an, die den Betreiber selbst noch einmal prüft.
+- **Prüfung:** Chefs sehen den Bereich nicht, auch kein zweiter Chef in der Firma des Betreibers, und sie können sein Passwort nicht zurücksetzen; bei vergebener E-Mail bleibt keine halbe Firma zurück; nach angenommener Einladung kommt der Betreiber nicht mehr an den Zugang.
 
 ## Teil C: Oberfläche nach dem Designsystem
 

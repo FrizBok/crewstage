@@ -1,7 +1,7 @@
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
-import type { CurrentUser } from './auth.ts';
+import type { CurrentUser, Operator, Session } from './auth.ts';
 import { can, type Permission } from './permissions.ts';
 import { auth } from './runtime.ts';
 
@@ -11,14 +11,19 @@ export async function sessionToken(): Promise<string | undefined> {
   return (await cookies()).get(cookieName)?.value;
 }
 
-/** Der angemeldete Nutzer, höchstens einmal je Anfrage aus der Datenbank gelesen. */
-export const currentUser = cache(async (): Promise<CurrentUser | null> => {
+/** Wer angemeldet ist, höchstens einmal je Anfrage aus der Datenbank gelesen. */
+export const currentSession = cache(async (): Promise<Session | null> => {
   const token = await sessionToken();
-  return token ? auth.currentUser(token) : null;
+  return token ? auth.session(token) : null;
 });
 
+export async function requireSession(): Promise<Session> {
+  return (await currentSession()) ?? redirect('/anmelden');
+}
+
+/** Für alles, was zu einer Firma gehört. Ein Betreiber ohne eigene Firma landet in seinem Bereich. */
 export async function requireUser(): Promise<CurrentUser> {
-  return (await currentUser()) ?? redirect('/anmelden');
+  return (await requireSession()).user ?? redirect('/betreiber');
 }
 
 /** Muss am Anfang jeder Seite und jeder Aktion stehen, die nicht allen offensteht. */
@@ -27,10 +32,9 @@ export async function requirePermission(permission: Permission): Promise<Current
   return can(user.role, permission) ? user : notFound();
 }
 
-/** Für Einstellungen, die CrewStage als Ganzes betreffen und keiner Firma gehören. */
-export async function requireOperator(): Promise<CurrentUser> {
-  const user = await requireUser();
-  return user.isOperator ? user : notFound();
+/** Für den Bereich /betreiber, der CrewStage als Ganzes betrifft und keiner Firma gehört. */
+export async function requireOperator(): Promise<Operator> {
+  return (await requireSession()).operator ?? notFound();
 }
 
 export const tenantOf = (user: CurrentUser) => ({ companyId: user.companyId, userId: user.id });

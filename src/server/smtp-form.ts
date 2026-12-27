@@ -1,6 +1,5 @@
 import type { FormState } from './form.ts';
 import { InputError } from './input.ts';
-import type { CurrentUser } from './auth.ts';
 import { imprint } from './account-mails.ts';
 import { formatDateTime, renderMail } from './mail-templates.ts';
 import { type Mail, MailError, type SmtpAccess, type SmtpInput } from './smtp.ts';
@@ -17,7 +16,7 @@ export const smtpInput = (data: FormData): SmtpInput => ({
 
 /** Schickt die Test-Mail an den, der sie auslöst, und zeigt am Formular, falls sie nicht rausging. */
 export async function sendTestMail(
-  user: CurrentUser,
+  user: { name: string; email: string },
   access: SmtpAccess | null,
   send: (mail: Mail) => Promise<boolean>,
 ): Promise<FormState> {

@@ -1,28 +1,45 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import {
+  accounts,
   companies,
-  credentials,
   loginAttempts,
-  operators,
   passwordLinks,
   sessions,
   users,
 } from '../db/schema.ts';
-import { InputError } from './input.ts';
+import { emailAddress, InputError, requiredText } from './input.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 import type { Role } from './permissions.ts';
 
+/** Zugang zu einer Firma. */
 export interface CurrentUser {
   id: string;
   companyId: string;
   name: string;
   email: string;
   role: Role;
-  /** Betreibt CrewStage und darf den zentralen E-Mail-Versand einstellen. */
-  isOperator: boolean;
+}
+
+/** Betreibt CrewStage: legt Firmen an und stellt den zentralen E-Mail-Versand ein. */
+export interface Operator {
+  accountId: string;
+  name: string;
+  email: string;
+}
+
+/** Wer angemeldet ist. Mindestens eins von beiden ist gesetzt, beim Betreiber mit Firma beides. */
+export interface Session {
+  accountId: string;
+  operator: Operator | null;
+  user: CurrentUser | null;
+}
+
+export interface PasswordLink {
+  token: string;
+  expiresAt: Date;
 }
 
 export type LoginResult =
@@ -43,6 +60,12 @@ let decoyHash: Promise<string> | undefined;
 const newToken = () => randomBytes(32).toString('base64url');
 const hashToken = (token: string) => createHash('sha256').update(token).digest('base64url');
 
+// Beim Betreiber zählen die eigenen Angaben, nicht die aus seiner Firma.
+const accountName = sql<string>`coalesce(${accounts.operatorName}, ${users.name})`;
+const accountEmail = sql<string>`coalesce(${accounts.operatorEmail}, ${users.email})`;
+/** Gesperrte Nutzer kommen nicht hinein. Den Betreiber kann keine Firma aussperren. */
+const isUsable = or(isNotNull(accounts.operatorEmail), users.active);
+
 export type Auth = ReturnType<typeof createAuth>;
 
 /** Anmeldung, Sitzungen und Passwort-Links. Braucht den Datenbankzugang "auth". */
@@ -59,20 +82,20 @@ export function createAuth(getPool: () => Pool) {
     if (await isThrottled(email, input.address)) return { ok: false, reason: 'throttled' };
 
     const [found] = await db()
-      .select({ userId: users.id, active: users.active, hash: credentials.passwordHash })
-      .from(users)
-      .innerJoin(credentials, eq(credentials.userId, users.id))
-      .where(eq(users.email, email));
+      .select({ accountId: accounts.id, hash: accounts.passwordHash })
+      .from(accounts)
+      .leftJoin(users, eq(users.id, accounts.userId))
+      .where(and(eq(accountEmail, email), isUsable));
 
     const hash = found?.hash ?? (await (decoyHash ??= hashPassword(newToken())));
     const matches = await verifyPassword(input.password, hash);
-    if (!found?.active || !matches) return { ok: false, reason: 'wrong' };
+    if (!found || !matches) return { ok: false, reason: 'wrong' };
 
     await db()
       .delete(loginAttempts)
       .where(eq(loginAttempts.key, `${email} ${input.address}`));
     await removeExpired();
-    return { ok: true, token: await startSession(db(), found.userId) };
+    return { ok: true, token: await startSession(db(), found.accountId) };
   }
 
   /** Zählt vor der Prüfung, damit viele gleichzeitige Versuche nicht an der Grenze vorbeikommen. */
@@ -110,45 +133,50 @@ export function createAuth(getPool: () => Pool) {
       .where(lt(loginAttempts.windowStart, sql`now() - interval '1 day'`));
   }
 
-  async function startSession(tx: Pick<NodePgDatabase, 'insert'>, userId: string): Promise<string> {
+  async function startSession(
+    tx: Pick<NodePgDatabase, 'insert'>,
+    accountId: string,
+  ): Promise<string> {
     const token = newToken();
     await tx.insert(sessions).values({
       tokenHash: hashToken(token),
-      userId,
+      accountId,
       expiresAt: new Date(Date.now() + sessionLifetime),
     });
     return token;
   }
 
-  /** Wer gesperrt ist, verliert den Zugang sofort: Der Nutzer wird bei jedem Aufruf neu gelesen. */
-  async function currentUser(token: string): Promise<CurrentUser | null> {
+  /** Wer gesperrt ist, verliert den Zugang sofort: Alles wird bei jedem Aufruf neu gelesen. */
+  async function session(token: string): Promise<Session | null> {
     const tokenHash = hashToken(token);
     const [row] = await db()
       .select({
-        id: users.id,
-        companyId: users.companyId,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-        isOperator: isNotNull(operators.userId).mapWith(Boolean),
+        accountId: accounts.id,
+        name: accounts.operatorName,
+        email: accounts.operatorEmail,
+        user: {
+          id: users.id,
+          companyId: users.companyId,
+          name: users.name,
+          email: users.email,
+          role: users.role,
+        },
         expiresAt: sessions.expiresAt,
       })
       .from(sessions)
-      .innerJoin(users, eq(users.id, sessions.userId))
-      .leftJoin(operators, eq(operators.userId, users.id))
-      .where(
-        and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sql`now()`), users.active),
-      );
+      .innerJoin(accounts, eq(accounts.id, sessions.accountId))
+      .leftJoin(users, and(eq(users.id, accounts.userId), users.active))
+      .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sql`now()`), isUsable));
     if (!row) return null;
 
-    const { expiresAt, ...user } = row;
-    if (expiresAt.getTime() - Date.now() < sessionLifetime - day) {
+    if (row.expiresAt.getTime() - Date.now() < sessionLifetime - day) {
       await db()
         .update(sessions)
         .set({ expiresAt: new Date(Date.now() + sessionLifetime) })
         .where(eq(sessions.tokenHash, tokenHash));
     }
-    return user;
+    const { accountId, name, email, user } = row;
+    return { accountId, operator: name && email ? { accountId, name, email } : null, user };
   }
 
   async function logout(token: string): Promise<void> {
@@ -157,53 +185,79 @@ export function createAuth(getPool: () => Pool) {
       .where(eq(sessions.tokenHash, hashToken(token)));
   }
 
-  /** Meldet überall ab, auf Wunsch außer auf dem eigenen Gerät. */
-  async function endSessions(userId: string, exceptToken?: string): Promise<void> {
-    await db()
-      .delete(sessions)
-      .where(
-        and(
-          eq(sessions.userId, userId),
-          exceptToken ? ne(sessions.tokenHash, hashToken(exceptToken)) : undefined,
-        ),
-      );
-  }
-
   /** Für gesperrte Nutzer: abmelden und offene Links entwerten. */
   async function revokeAccess(userId: string): Promise<void> {
-    await db().delete(passwordLinks).where(eq(passwordLinks.userId, userId));
-    await endSessions(userId);
+    const account = db()
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.userId, userId), isNull(accounts.operatorEmail)));
+    await db().delete(passwordLinks).where(inArray(passwordLinks.accountId, account));
+    await db().delete(sessions).where(inArray(sessions.accountId, account));
+  }
+
+  /** Für Nutzer einer Firma. Der Betreiber bekommt seinen Link nie über eine Firma. */
+  async function createPasswordLink(userId: string): Promise<PasswordLink> {
+    await db().insert(accounts).values({ userId }).onConflictDoNothing();
+    const [account] = await db()
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.userId, userId), isNull(accounts.operatorEmail)));
+    if (!account) throw new Error('Der Betreiber setzt sein Passwort nicht über eine Firma zurück');
+    return createAccountLink(account.id);
   }
 
   /** Ein neuer Link macht den vorigen ungültig. */
-  async function createPasswordLink(userId: string): Promise<{ token: string; expiresAt: Date }> {
-    const [existing] = await db()
-      .select({ userId: credentials.userId })
-      .from(credentials)
-      .where(eq(credentials.userId, userId));
-    const days = existing ? resetDays : invitationDays;
+  async function createAccountLink(accountId: string): Promise<PasswordLink> {
+    const [account] = await db()
+      .select({ hash: accounts.passwordHash })
+      .from(accounts)
+      .where(eq(accounts.id, accountId));
     const token = newToken();
+    const days = account?.hash ? resetDays : invitationDays;
     const expiresAt = new Date(Date.now() + days * day);
     const link = { tokenHash: hashToken(token), expiresAt };
     await db()
       .insert(passwordLinks)
-      .values({ userId, ...link })
-      .onConflictDoUpdate({ target: passwordLinks.userId, set: link });
+      .values({ accountId, ...link })
+      .onConflictDoUpdate({ target: passwordLinks.accountId, set: link });
     return { token, expiresAt };
+  }
+
+  /** Legt den Betreiber an. Gibt es ihn schon, bekommt er nur einen neuen Link. */
+  async function inviteOperator(input: Record<'name' | 'email', unknown>): Promise<PasswordLink> {
+    const operatorName = requiredText('name', input.name, 'Trag den Namen ein.');
+    const operatorEmail = emailAddress('email', input.email);
+    const [existing] = await db()
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.operatorEmail, operatorEmail));
+    if (existing) return createAccountLink(existing.id);
+
+    const [taken] = await db()
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, operatorEmail));
+    if (taken) throw new InputError('email', 'Diese E-Mail-Adresse gehört schon zu einer Firma.');
+    const [created] = await db()
+      .insert(accounts)
+      .values({ operatorName, operatorEmail })
+      .returning({ id: accounts.id });
+    return createAccountLink(created!.id);
   }
 
   async function findPasswordLink(token: string) {
     const [row] = await db()
       .select({
-        name: users.name,
-        email: users.email,
+        name: accountName,
+        email: accountEmail,
+        /** null beim Betreiber, solange er keine eigene Firma hat. */
         company: companies.name,
-        isInvitation: isNull(credentials.userId).mapWith(Boolean),
+        isInvitation: isNull(accounts.passwordHash).mapWith(Boolean),
       })
       .from(passwordLinks)
-      .innerJoin(users, eq(users.id, passwordLinks.userId))
-      .innerJoin(companies, eq(companies.id, users.companyId))
-      .leftJoin(credentials, eq(credentials.userId, users.id))
+      .innerJoin(accounts, eq(accounts.id, passwordLinks.accountId))
+      .leftJoin(users, eq(users.id, accounts.userId))
+      .leftJoin(companies, eq(companies.id, users.companyId))
       .where(validLink(token));
     return row ?? null;
   }
@@ -214,19 +268,19 @@ export function createAuth(getPool: () => Pool) {
   async function findForReset(input: { email: string; address: string }) {
     const email = input.email.trim().toLowerCase();
     if (await isThrottled(email, input.address)) return null;
-    const [user] = await db()
-      .select({ id: users.id, companyId: users.companyId, name: users.name, email: users.email })
-      .from(users)
-      .innerJoin(credentials, eq(credentials.userId, users.id))
-      .where(and(eq(users.email, email), users.active));
-    return user ?? null;
+    const [account] = await db()
+      .select({ accountId: accounts.id, name: accountName, email: accountEmail })
+      .from(accounts)
+      .leftJoin(users, eq(users.id, accounts.userId))
+      .where(and(eq(accountEmail, email), isNotNull(accounts.passwordHash), isUsable));
+    return account ?? null;
   }
 
   const validLink = (token: string) =>
     and(
       eq(passwordLinks.tokenHash, hashToken(token)),
       gt(passwordLinks.expiresAt, sql`now()`),
-      users.active,
+      isUsable,
     );
 
   /** Setzt das Passwort, meldet alle anderen Geräte ab und meldet hier an. */
@@ -234,76 +288,91 @@ export function createAuth(getPool: () => Pool) {
     const passwordHash = await hashPassword(password);
     return db().transaction(async (tx) => {
       const [valid] = await tx
-        .select({ userId: users.id })
+        .select({ accountId: accounts.id })
         .from(passwordLinks)
-        .innerJoin(users, eq(users.id, passwordLinks.userId))
+        .innerJoin(accounts, eq(accounts.id, passwordLinks.accountId))
+        .leftJoin(users, eq(users.id, accounts.userId))
         .where(validLink(token));
       if (!valid) return null;
       // Nur wer den Link hier löscht, darf weiter: So gilt er auch bei doppeltem Absenden einmal.
       const removed = await tx
         .delete(passwordLinks)
         .where(eq(passwordLinks.tokenHash, hashToken(token)))
-        .returning({ userId: passwordLinks.userId });
+        .returning({ accountId: passwordLinks.accountId });
       if (removed.length === 0) return null;
 
-      await tx
-        .insert(credentials)
-        .values({ userId: valid.userId, passwordHash })
-        .onConflictDoUpdate({
-          target: credentials.userId,
-          set: { passwordHash, updatedAt: sql`now()` },
-        });
-      await tx.delete(sessions).where(eq(sessions.userId, valid.userId));
-      return startSession(tx, valid.userId);
+      await tx.update(accounts).set({ passwordHash }).where(eq(accounts.id, valid.accountId));
+      await tx.delete(sessions).where(eq(sessions.accountId, valid.accountId));
+      return startSession(tx, valid.accountId);
     });
   }
 
+  /** Meldet alle anderen Geräte ab. */
   async function changePassword(input: {
-    userId: string;
+    accountId: string;
     current: string;
     next: string;
     token: string;
   }): Promise<void> {
     const [row] = await db()
-      .select({ hash: credentials.passwordHash })
-      .from(credentials)
-      .where(eq(credentials.userId, input.userId));
-    if (!row || !(await verifyPassword(input.current, row.hash))) {
+      .select({ hash: accounts.passwordHash })
+      .from(accounts)
+      .where(eq(accounts.id, input.accountId));
+    if (!row?.hash || !(await verifyPassword(input.current, row.hash))) {
       throw new InputError('current', 'Das ist nicht dein jetziges Passwort.');
     }
     await db()
-      .update(credentials)
-      .set({ passwordHash: await hashPassword(input.next), updatedAt: sql`now()` })
-      .where(eq(credentials.userId, input.userId));
-    await endSessions(input.userId, input.token);
+      .update(accounts)
+      .set({ passwordHash: await hashPassword(input.next) })
+      .where(eq(accounts.id, input.accountId));
+    await db()
+      .delete(sessions)
+      .where(
+        and(
+          eq(sessions.accountId, input.accountId),
+          ne(sessions.tokenHash, hashToken(input.token)),
+        ),
+      );
   }
 
-  /** Wer von diesen Nutzern hat schon ein Passwort gesetzt, die Einladung also angenommen? */
-  async function withPassword(userIds: string[]): Promise<Set<string>> {
-    if (userIds.length === 0) return new Set();
+  /** Zu Nutzern einer Firma: Wer hat die Einladung angenommen, wer ist zugleich der Betreiber? */
+  async function accountStates(
+    userIds: string[],
+  ): Promise<Map<string, { hasPassword: boolean; operatorEmail: string | null }>> {
+    if (userIds.length === 0) return new Map();
     const rows = await db()
-      .select({ userId: credentials.userId })
-      .from(credentials)
-      .where(inArray(credentials.userId, userIds));
-    return new Set(rows.map((row) => row.userId));
+      .select({
+        userId: accounts.userId,
+        hasPassword: isNotNull(accounts.passwordHash).mapWith(Boolean),
+        operatorEmail: accounts.operatorEmail,
+      })
+      .from(accounts)
+      .where(inArray(accounts.userId, userIds));
+    return new Map(rows.map(({ userId, ...state }) => [userId!, state]));
   }
 
-  async function makeOperator(userId: string): Promise<void> {
-    await db().insert(operators).values({ userId }).onConflictDoNothing();
+  /** Die E-Mail des Betreibers darf in keiner Firma vergeben werden, sonst wäre der Login doppelt. */
+  async function isOperatorEmail(email: string): Promise<boolean> {
+    const found = await db()
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.operatorEmail, email));
+    return found.length > 0;
   }
 
   return {
     login,
-    currentUser,
+    session,
     logout,
-    endSessions,
     revokeAccess,
     createPasswordLink,
+    createAccountLink,
+    inviteOperator,
     findPasswordLink,
     findForReset,
     redeemPasswordLink,
     changePassword,
-    withPassword,
-    makeOperator,
+    accountStates,
+    isOperatorEmail,
   };
 }

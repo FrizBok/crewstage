@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { SmtpForm } from '../../../../components/smtp-form.tsx';
-import { TestMail } from '../../../../components/test-mail.tsx';
-import { mail } from '../../../../server/runtime.ts';
-import { requireOperator } from '../../../../server/session.ts';
+import { SmtpForm } from '../../../components/smtp-form.tsx';
+import { TestMail } from '../../../components/test-mail.tsx';
+import { mail } from '../../../server/runtime.ts';
+import { requireOperator } from '../../../server/session.ts';
 import { saveSystemMail, sendSystemTest } from './actions.ts';
 
-export const metadata: Metadata = { title: 'CrewStage-Versand' };
+export const metadata: Metadata = { title: 'Versand' };
 
 export default async function SystemMailPage() {
   const operator = await requireOperator();
@@ -13,11 +13,10 @@ export default async function SystemMailPage() {
   return (
     <>
       <section className="app-section">
-        <h2 className="cs-title-2">CrewStage-Versand</h2>
+        <h1 className="cs-title-1">Versand</h1>
         <p className="app-text cs-muted">
           Über dieses Postfach gehen alle Einladungen und Passwort-Mails, und die Mails der Firmen,
-          die kein eigenes Postfach eingetragen haben. Nur du als Betreiber von CrewStage siehst
-          diese Seite.
+          die kein eigenes Postfach eingetragen haben.
         </p>
         <SmtpForm
           access={access}

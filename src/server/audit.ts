@@ -9,7 +9,7 @@ export interface AuditEntry {
   id: string;
   at: Date;
   /**
-   * null: der Betreiber, per Befehl auf dem Server oder aus seiner eigenen Firma heraus. Nutzer der
+   * null: der Betreiber von CrewStage, er gehört als solcher zu keiner Firma. Nutzer der
    * eigenen Firma haben immer einen Namen, denn sie werden nie gelöscht.
    */
   actor: string | null;

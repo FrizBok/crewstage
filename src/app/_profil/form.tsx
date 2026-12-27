@@ -1,8 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { TextField } from '../../../components/fields.tsx';
-import { DoneMessage, SubmitButton } from '../../../components/form.tsx';
+import { TextField } from '../../components/fields.tsx';
+import { DoneMessage, SubmitButton } from '../../components/form.tsx';
 import { changePassword } from './actions.ts';
 
 export function PasswordForm({ email }: { email: string }) {

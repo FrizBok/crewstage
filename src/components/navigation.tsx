@@ -1,6 +1,13 @@
 'use client';
 
-import { CalendarDays, CircleUserRound, Settings } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Building2,
+  CalendarDays,
+  CircleUserRound,
+  Mail,
+  Settings,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -8,6 +15,12 @@ const areas = {
   today: { href: '/', label: 'Heute', Icon: CalendarDays },
   settings: { href: '/einstellungen', label: 'Einstellungen', Icon: Settings },
   profile: { href: '/profil', label: 'Profil', Icon: CircleUserRound },
+  // Nur für den Betreiber: hin zu seinem Bereich und zurück zur eigenen Firma.
+  operator: { href: '/betreiber', label: 'Betreiber', Icon: ArrowLeftRight },
+  ownCompany: { href: '/', label: 'Meine Firma', Icon: ArrowLeftRight },
+  companies: { href: '/betreiber/firmen', label: 'Firmen', Icon: Building2 },
+  systemMail: { href: '/betreiber/versand', label: 'Versand', Icon: Mail },
+  operatorProfile: { href: '/betreiber/profil', label: 'Profil', Icon: CircleUserRound },
 } as const;
 
 export type Area = keyof typeof areas;

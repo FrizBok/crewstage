@@ -146,29 +146,48 @@ export const auditLog = pgTable(
  */
 export const auth = pgSchema('auth');
 
-const userId = () => uuid().references(() => users.id, { onDelete: 'cascade' });
+/**
+ * Ein Login. Meist gehört er zu einem Nutzer einer Firma, dann stehen Name und E-Mail dort. Ein
+ * Betreiber von CrewStage gehört zu keiner Firma und hat beides hier. Legt er seine eigene Firma an,
+ * verweist user_id zusätzlich auf seinen Zugang dort: ein Login für beides.
+ */
+export const accounts = auth.table(
+  'accounts',
+  {
+    id: id(),
+    userId: uuid()
+      .unique()
+      .references(() => users.id),
+    operatorName: text(),
+    operatorEmail: text().unique(),
+    /** Leer, bis die Einladung angenommen ist. */
+    passwordHash: text(),
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [
+    check('accounts_owner', sql`${t.userId} is not null or ${t.operatorEmail} is not null`),
+    check('accounts_operator', sql`(${t.operatorName} is null) = (${t.operatorEmail} is null)`),
+    check('accounts_email_lowercase', sql`${t.operatorEmail} = lower(${t.operatorEmail})`),
+  ],
+);
 
-export const credentials = auth.table('credentials', {
-  userId: userId().primaryKey(),
-  passwordHash: text().notNull(),
-  updatedAt: timestamps.updatedAt,
-});
+const accountId = () => uuid().references(() => accounts.id, { onDelete: 'cascade' });
 
 /** Gespeichert wird nur der Hash des Tokens. Wer die Datenbank liest, kann sich damit nicht anmelden. */
 export const sessions = auth.table(
   'sessions',
   {
     tokenHash: text().primaryKey(),
-    userId: userId().notNull(),
+    accountId: accountId().notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: timestamps.createdAt,
   },
-  (t) => [index().on(t.userId)],
+  (t) => [index().on(t.accountId)],
 );
 
-/** Link zum Setzen des Passworts, für Einladung und vergessenes Passwort. Höchstens einer je Nutzer. */
+/** Link zum Setzen des Passworts, für Einladung und vergessenes Passwort. Höchstens einer je Login. */
 export const passwordLinks = auth.table('password_links', {
-  userId: userId().primaryKey(),
+  accountId: accountId().primaryKey(),
   tokenHash: text().notNull().unique(),
   expiresAt: timestamp({ withTimezone: true }).notNull(),
 });
@@ -179,9 +198,6 @@ export const loginAttempts = auth.table('login_attempts', {
   count: integer().notNull(),
   windowStart: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
-
-/** Betreiber von CrewStage. Vergeben wird das nur auf dem Server, siehe scripts/create-company.ts */
-export const operators = auth.table('operators', { userId: userId().primaryKey() });
 
 /** Zentraler SMTP-Zugang von CrewStage. Die feste Kennung lässt nur eine Zeile zu. */
 export const systemMail = auth.table(

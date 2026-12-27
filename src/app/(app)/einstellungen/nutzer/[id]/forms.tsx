@@ -26,6 +26,8 @@ export function UserForm({ member, isSelf }: { member: TeamMember; isSelf: boole
         type="email"
         autoComplete="off"
         defaultValue={member.email}
+        disabled={member.isOperator}
+        hint={member.isOperator ? 'Gilt auch für den Bereich des Betreibers.' : undefined}
         state={state}
       />
       <SelectField
@@ -48,6 +50,7 @@ export function UserForm({ member, isSelf }: { member: TeamMember; isSelf: boole
 const accessTexts = {
   active: 'Ist aktiv. Bei vergessenem Passwort hilft ein neuer Link.',
   invited: 'Hat die Einladung noch nicht angenommen. Ein neuer Link macht den alten ungültig.',
+  operator: 'Betreibt CrewStage und setzt das eigene Passwort über „Passwort vergessen“ zurück.',
   blocked: 'Ist gesperrt und kann sich nicht anmelden.',
 };
 
@@ -57,7 +60,9 @@ export function AccessSection({ member }: { member: TeamMember }) {
   return (
     <section className="app-section">
       <h2 className="cs-title-2">Zugang</h2>
-      <p className="app-text">{accessTexts[member.status]}</p>
+      <p className="app-text">
+        {accessTexts[member.isOperator && !isBlocked ? 'operator' : member.status]}
+      </p>
       <FormError state={linkState} />
       {linkState.link && !isBlocked && <LinkPanel link={linkState.link} />}
       <div className="app-actions">
@@ -65,9 +70,11 @@ export function AccessSection({ member }: { member: TeamMember }) {
           <ActiveForm member={member} active />
         ) : (
           <>
-            <form action={linkAction}>
-              <SubmitButton variant="secondary">Neuen Link erstellen</SubmitButton>
-            </form>
+            {!member.isOperator && (
+              <form action={linkAction}>
+                <SubmitButton variant="secondary">Neuen Link erstellen</SubmitButton>
+              </form>
+            )}
             <BlockDialog member={member} />
           </>
         )}

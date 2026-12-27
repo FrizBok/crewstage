@@ -15,16 +15,16 @@ docker compose up --build -d --wait
 
 Danach antwortet CrewStage unter <http://localhost:8080>.
 
-Die erste Firma mit ihrem Chef anlegen:
+Den Betreiber anlegen, also die Person, die CrewStage betreibt:
 
 ```sh
-docker compose run --rm migrate node scripts/create-company.ts \
-  --firma "Meine Firma" --chef "Vor- und Nachname" --email chef@example.com --betreiber
+docker compose run --rm migrate node scripts/create-operator.ts \
+  --name "Vor- und Nachname" --email name@example.com
 ```
 
-Der Befehl gibt einen Link aus, über den der Chef sein Passwort festlegt. `--betreiber` gibt Zugriff auf den zentralen E-Mail-Versand und gehört nur zu der Person, die CrewStage betreibt. Weitere Firmen legt der Betreiber in CrewStage unter „Einstellungen“ und „Alle Firmen“ an.
+Der Befehl gibt einen Link aus, über den der Betreiber sein Passwort festlegt. Hat er es vergessen, gibt derselbe Befehl einen neuen Link aus.
 
-Alle anderen lädt der Chef unter „Einstellungen“ ein. Solange der Betreiber dort unter „CrewStage-Versand“ kein Postfach eingetragen hat, zeigt CrewStage die Links zum Weitergeben an, statt sie zu verschicken.
+Der Betreiber hat unter `/betreiber` einen eigenen Bereich, getrennt von allen Firmen. Dort legt er seine eigene Firma und die Firmen anderer an und richtet das Postfach ein, über das CrewStage Einladungen verschickt. Solange keins eingetragen ist, zeigt CrewStage die Links zum Weitergeben an. In seine eigene Firma wechselt er über das Menü, mit demselben Login.
 
 ## Auf einem Server
 

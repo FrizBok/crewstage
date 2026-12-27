@@ -51,12 +51,12 @@ docker compose exec -T app sh -c '[ "$(id -u)" != 0 ] && ! env | grep -qE "POSTG
   fail "Die Anwendung läuft als root oder kennt zu viele Passwörter"
 echo "ok: Anwendung ohne Sonderrechte"
 
-link=$(docker compose run --rm migrate node scripts/create-company.ts --betreiber \
-  --firma "Probe GmbH" --chef "Test Chef" --email chef@example.com | grep -o 'http[^ ]*/passwort/[^ ]*') ||
-  fail "Firma anlegen"
+link=$(docker compose run --rm migrate node scripts/create-operator.ts \
+  --name "Test Chef" --email chef@example.com | grep -o 'http[^ ]*/passwort/[^ ]*') ||
+  fail "Betreiber anlegen"
 curl -fs "$link" | grep -q "Hallo.*Test Chef" || fail "Einladungslink"
 docker compose run --rm migrate >/dev/null || fail "Zweite Migration"
-echo "ok: Firma angelegt, Migration wiederholbar"
+echo "ok: Betreiber angelegt, Migration wiederholbar"
 
 if [ "${E2E:-}" = 1 ]; then
   E2E_BASE_URL=$url E2E_EMAIL=chef@example.com E2E_LINK=$link npx playwright test --trace off ||
@@ -77,13 +77,13 @@ files_before=$(file_count)
 backup now || fail "Sicherung"
 backup healthy || fail "Sicherung meldet sich nicht als frisch"
 query "alter table users disable trigger all; delete from auth.password_links; delete from auth.sessions;
-  delete from auth.credentials; update users set name = 'Zerstört'" >/dev/null
+  delete from auth.accounts; update users set name = 'Zerstört'" >/dev/null
 docker compose exec -T app sh -c 'rm -rf /data/files/*'
 docker compose stop --timeout 5 app
 backup restore || fail "Wiederherstellung"
 docker compose up -d --wait
 wait_for_health 200
-[ "$(query "select count(*) from users where name = 'Test Chef'")" = 1 ] || fail "Daten nicht wiederhergestellt"
+[ "$(query "select count(*) from auth.accounts where operator_name = 'Test Chef'")" = 1 ] || fail "Daten nicht wiederhergestellt"
 [ "$(file_count)" = "$files_before" ] || fail "Dateien nicht wiederhergestellt"
 curl -fsL "$url/" | grep -q Anmelden || fail "Anwendung läuft nach der Wiederherstellung nicht"
 echo "ok: gesichert, zerstört, wiederhergestellt"
@@ -94,8 +94,8 @@ docker compose start db
 wait_for_health 200
 echo "ok: fängt sich nach einem Ausfall der Datenbank"
 
-companies=$(query 'select count(*) from companies')
+accounts=$(query 'select count(*) from auth.accounts')
 docker compose down --timeout 5
 docker compose up -d --wait
-[ "$companies" -gt 0 ] && [ "$(query 'select count(*) from companies')" = "$companies" ] || fail "Daten nach dem Neustart verloren"
+[ "$accounts" -gt 0 ] && [ "$(query 'select count(*) from auth.accounts')" = "$accounts" ] || fail "Daten nach dem Neustart verloren"
 echo "ok: Daten überstehen den Neustart"

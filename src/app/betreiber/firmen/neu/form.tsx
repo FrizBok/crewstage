@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { TextField } from '../../../../../components/fields.tsx';
-import { FormError, SubmitButton } from '../../../../../components/form.tsx';
-import { LinkPanel } from '../../../../../components/link-panel.tsx';
+import { TextField } from '../../../../components/fields.tsx';
+import { FormError, SubmitButton } from '../../../../components/form.tsx';
+import { LinkPanel } from '../../../../components/link-panel.tsx';
 import { createCompany } from '../actions.ts';
 
 export function CompanyForm() {
@@ -13,7 +13,7 @@ export function CompanyForm() {
     return (
       <>
         <LinkPanel link={state.link} />
-        <Link className="cs-button cs-button--primary" href="/einstellungen/firmen">
+        <Link className="cs-button cs-button--primary" href="/betreiber/firmen">
           Fertig
         </Link>
       </>
@@ -40,7 +40,7 @@ export function CompanyForm() {
       />
       <div className="app-actions">
         <SubmitButton>Firma anlegen</SubmitButton>
-        <Link className="cs-button cs-button--secondary" href="/einstellungen/firmen">
+        <Link className="cs-button cs-button--secondary" href="/betreiber/firmen">
           Abbrechen
         </Link>
       </div>

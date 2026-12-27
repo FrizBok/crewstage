@@ -1,5 +1,5 @@
 import { company, files } from '../../../../server/runtime.ts';
-import { currentUser, tenantOf } from '../../../../server/session.ts';
+import { currentSession, tenantOf } from '../../../../server/session.ts';
 
 /**
  * Nur das Logo der eigenen Firma, das alle Rollen sehen dürfen. Andere Dateien, etwa zu Personen,
@@ -9,7 +9,7 @@ export async function GET(
   _: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const user = await currentUser();
+  const user = (await currentSession())?.user;
   if (!user) return new Response(null, { status: 401 });
 
   const { id } = await params;

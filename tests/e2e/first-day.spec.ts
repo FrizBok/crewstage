@@ -23,24 +23,37 @@ async function phone(browser: Browser): Promise<Page> {
 }
 
 test('ohne Anmeldung führt jede Seite zur Anmeldung', async ({ page }) => {
-  for (const path of ['/', '/profil', '/einstellungen/nutzer', '/einstellungen/firmen']) {
+  for (const path of ['/', '/profil', '/einstellungen/nutzer', '/betreiber/firmen']) {
     await page.goto(path);
     await expect(page).toHaveURL('/anmelden');
   }
   expect((await page.request.get('/api/logo/x')).status()).toBe(401);
 });
 
-test('der Chef nimmt seinen Link an', async () => {
+test('der Betreiber nimmt seinen Link an und landet in seinem Bereich', async () => {
   await chef.goto(process.env.E2E_LINK!);
   await chef.getByLabel('Neues Passwort').fill('kurz');
   await chef.getByRole('button', { name: 'Loslegen' }).click();
   await expect(chef.getByText('Nimm mindestens 10 Zeichen.')).toBeVisible();
   await chef.getByLabel('Neues Passwort').fill(password);
   await chef.getByRole('button', { name: 'Loslegen' }).click();
-  await expect(chef.getByRole('heading', { name: 'Erste Schritte' })).toBeVisible();
+  await expect(chef).toHaveURL('/betreiber/firmen');
 
   await chef.goto(process.env.E2E_LINK!);
   await expect(chef.getByRole('heading', { name: 'Der Link gilt nicht mehr' })).toBeVisible();
+  await chef.goto('/einstellungen/firma');
+  await expect(chef).toHaveURL('/betreiber/firmen');
+});
+
+test('er legt seine eigene Firma an und wechselt hin und her', async () => {
+  await chef.getByRole('link', { name: /Eigene Firma anlegen/ }).click();
+  await chef.getByLabel('Name der Firma').fill('Probe GmbH');
+  await chef.getByRole('button', { name: 'Eigene Firma anlegen' }).click();
+  await expect(chef.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible();
+  await chef.getByRole('link', { name: 'Betreiber' }).click();
+  await expect(chef.getByRole('link', { name: /Probe GmbH.*Deine Firma/ })).toBeVisible();
+  await chef.getByRole('link', { name: 'Meine Firma' }).click();
+  await expect(chef.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible();
 });
 
 test('der Chef trägt Firmendaten und Logo ein', async () => {
@@ -88,14 +101,14 @@ test('der Chef lädt jemanden ein, der am Handy beitritt', async () => {
   await expect(technician.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible();
 });
 
-test('der Betreiber legt eine Firma an, deren Chef nur die eigene sieht', async ({ browser }) => {
-  await chef.goto('/einstellungen/firmen');
-  await chef.getByRole('link', { name: 'Firma anlegen' }).click();
+test('er legt eine zweite Firma an, deren Chef nur die eigene sieht', async ({ browser }) => {
+  await chef.goto('/betreiber/firmen');
+  await chef.getByRole('link', { name: 'Firma anlegen', exact: true }).click();
   await chef.getByLabel('Name der Firma').fill('Klangwerk Nord');
   await chef.getByLabel('Name des Chefs').fill('Robin Neu');
   await chef.getByLabel('E-Mail des Chefs').fill(process.env.E2E_EMAIL!);
   await chef.getByRole('button', { name: 'Firma anlegen' }).click();
-  await expect(chef.getByText('Diese E-Mail-Adresse hat schon einen Zugang.')).toBeVisible();
+  await expect(chef.getByText('Das ist deine eigene E-Mail.')).toBeVisible();
   await expect(chef.getByLabel('Name der Firma')).toHaveValue('Klangwerk Nord');
   await chef.getByLabel('E-Mail des Chefs').fill('robin@example.com');
   await chef.getByRole('button', { name: 'Firma anlegen' }).click();
@@ -113,20 +126,22 @@ test('der Betreiber legt eine Firma an, deren Chef nur die eigene sieht', async 
   await robin.goto('/einstellungen/nutzer');
   await expect(robin.getByRole('link', { name: /Robin Neu/ })).toBeVisible();
   await expect(robin.getByText('Jo Techniker')).toHaveCount(0);
-  for (const page of ['firmen', 'firmen/neu', 'crewstage']) {
-    await robin.goto(`/einstellungen/${page}`);
+  for (const page of ['firmen', 'firmen/neu', 'firmen/eigene', 'versand', 'profil']) {
+    await robin.goto(`/betreiber/${page}`);
     await expect(robin.getByRole('heading', { name: 'Diese Seite gibt es nicht' })).toBeVisible();
   }
   await robin.context().close();
-  await chef.goto('/einstellungen/firmen');
+  await chef.goto('/betreiber/firmen');
   await expect(chef.getByRole('link', { name: /Klangwerk Nord.*Aktiv/ })).toBeVisible();
 });
 
 test('ein Techniker sieht keine Einstellungen', async () => {
   await expect(technician.getByRole('link', { name: 'Profil' })).toBeVisible();
   await expect(technician.getByRole('link', { name: 'Einstellungen' })).toHaveCount(0);
-  for (const page of ['nutzer', 'firma', 'e-mail', 'protokoll', 'firmen', 'crewstage']) {
-    await technician.goto(`/einstellungen/${page}`);
+  for (const page of ['nutzer', 'firma', 'e-mail', 'protokoll']
+    .map((page) => `/einstellungen/${page}`)
+    .concat('/betreiber/firmen')) {
+    await technician.goto(page);
     await expect(
       technician.getByRole('heading', { name: 'Diese Seite gibt es nicht' }),
     ).toBeVisible();
@@ -153,7 +168,7 @@ test('keine Seite lässt sich am Handy seitlich verschieben, und Datumsfelder si
   await page.context().addCookies(await chef.context().cookies());
   for (const path of ['/', '/profil', '/einstellungen/nutzer', '/einstellungen/nutzer/neu']
     .concat(['/einstellungen/firma', '/einstellungen/e-mail', '/einstellungen/protokoll'])
-    .concat(['/einstellungen/firmen', '/einstellungen/firmen/neu'])
+    .concat(['/betreiber/firmen', '/betreiber/firmen/neu', '/betreiber/versand'])
     .concat(['/anmelden', '/passwort-vergessen'])) {
     await page.goto(path);
     const overflow = await page.evaluate(

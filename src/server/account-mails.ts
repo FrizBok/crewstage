@@ -1,5 +1,5 @@
 import { roleLabels } from '../components/roles.ts';
-import type { CurrentUser } from './auth.ts';
+import type { CurrentUser, Operator, PasswordLink } from './auth.ts';
 import { passwordLinkUrl } from './base-url.ts';
 import type { FormState } from './form.ts';
 import { formatDateTime, renderMail } from './mail-templates.ts';
@@ -9,11 +9,6 @@ import { tenantOf } from './session.ts';
 import type { TeamMember } from './users.ts';
 
 /* Mails rund um den Zugang. Sie kommen immer von CrewStage, nie von der Firma. */
-
-interface Link {
-  token: string;
-  expiresAt: Date;
-}
 
 export const imprint = async () => (await mail.system.settings())?.imprint || 'CrewStage';
 
@@ -29,7 +24,7 @@ export interface LinkState extends FormState {
 /** Verschickt einen Link und macht daraus die Anzeige. Weitergeben lässt er sich so immer auch selbst. */
 export async function share(
   name: string,
-  { token, expiresAt }: Link,
+  { token, expiresAt }: PasswordLink,
   send: () => Promise<boolean>,
 ): Promise<LinkState['link']> {
   const shown = { token, validUntil: formatDateTime(expiresAt), name };
@@ -46,7 +41,7 @@ export async function share(
 export async function sendInvitation(
   chef: CurrentUser,
   member: TeamMember,
-  { token, expiresAt }: Link,
+  { token, expiresAt }: PasswordLink,
 ): Promise<boolean> {
   const content = await renderMail('einladung', {
     firma_name: (await company.get(tenantOf(chef))).name,
@@ -62,8 +57,8 @@ export async function sendInvitation(
 
 /** Für den ersten Chef einer neuen Firma. */
 export async function sendCompanyInvitation(
-  operator: CurrentUser,
-  company: Link & { name: string; chef: { name: string; email: string } },
+  operator: Operator,
+  company: PasswordLink & { name: string; chef: { name: string; email: string } },
 ): Promise<boolean> {
   const content = await renderMail('firma', {
     firma_name: company.name,
@@ -78,7 +73,7 @@ export async function sendCompanyInvitation(
 
 export async function sendReset(
   user: { name: string; email: string },
-  { token, expiresAt }: Link,
+  { token, expiresAt }: PasswordLink,
 ): Promise<boolean> {
   const content = await renderMail('passwort', {
     empfaenger_name: user.name,

@@ -13,6 +13,8 @@ export interface TeamMember {
   email: string;
   role: Role;
   status: UserStatus;
+  /** Betreibt zugleich CrewStage. E-Mail und Passwort gehören dann nicht der Firma. */
+  isOperator: boolean;
 }
 
 interface Services {
@@ -37,15 +39,20 @@ export function createUserService({ withTenant, auth }: Services) {
         .from(users)
         .orderBy(asc(users.name)),
     );
-    const accepted = await auth.withPassword(rows.map((row) => row.id));
-    return rows.map(({ active, ...user }) => ({
-      ...user,
-      status: !active ? 'blocked' : accepted.has(user.id) ? 'active' : 'invited',
-    }));
+    const accounts = await auth.accountStates(rows.map((row) => row.id));
+    return rows.map(({ active, ...user }) => {
+      const account = accounts.get(user.id);
+      return {
+        ...user,
+        status: !active ? 'blocked' : account?.hasPassword ? 'active' : 'invited',
+        isOperator: Boolean(account?.operatorEmail),
+      };
+    });
   }
 
   async function invite(actor: CurrentUser, input: Record<'name' | 'email' | 'role', unknown>) {
     const values = checkInput(input);
+    if (await auth.isOperatorEmail(values.email)) throw emailTaken();
     const id = await changeAsChef(actor, async (tx) => {
       const [created] = await tx
         .insert(users)
@@ -61,7 +68,13 @@ export function createUserService({ withTenant, auth }: Services) {
     id: string,
     input: Record<'name' | 'email' | 'role', unknown>,
   ): Promise<void> {
-    const values = checkInput({ ...input, role: id === actor.id ? actor.role : input.role });
+    const { operatorEmail } = (await auth.accountStates([id])).get(id) ?? {};
+    const values = checkInput({
+      ...input,
+      email: operatorEmail ?? input.email,
+      role: id === actor.id ? actor.role : input.role,
+    });
+    if (!operatorEmail && (await auth.isOperatorEmail(values.email))) throw emailTaken();
     await changeAsChef(actor, (tx) => updateExisting(tx, id, values));
   }
 
@@ -80,6 +93,12 @@ export function createUserService({ withTenant, auth }: Services) {
       return row;
     });
     if (!user) throw notFound();
+    if ((await auth.accountStates([id])).get(id)?.operatorEmail) {
+      throw new InputError(
+        'form',
+        'Der Betreiber von CrewStage setzt sein Passwort selbst zurück.',
+      );
+    }
     return auth.createPasswordLink(id);
   }
 
@@ -106,9 +125,7 @@ export function createUserService({ withTenant, auth }: Services) {
         return change(tx);
       });
     } catch (error) {
-      if (isTakenEmail(error)) {
-        throw new InputError('email', 'Diese E-Mail-Adresse hat schon einen Zugang.');
-      }
+      if (isTakenEmail(error)) throw emailTaken();
       throw error;
     }
   }
@@ -116,6 +133,8 @@ export function createUserService({ withTenant, auth }: Services) {
   return { list, invite, update, setActive, createPasswordLink };
 }
 
+export const emailTaken = () =>
+  new InputError('email', 'Diese E-Mail-Adresse hat schon einen Zugang.');
 const notFound = () => new InputError('form', 'Diese Person gibt es nicht mehr.');
 
 async function updateExisting(

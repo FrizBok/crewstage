@@ -1,7 +1,6 @@
 import { count, eq, sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createCompany } from '../src/db/company.ts';
 import { companies, users } from '../src/db/schema.ts';
 import { createWithTenant } from '../src/db/tenant.ts';
 import { appPool, newCompany, ownerPool } from './setup/tenants.ts';
@@ -138,16 +137,10 @@ describe('Firma anlegen', () => {
     await expect(newCompany(app)).rejects.toMatchObject(RLS_VIOLATION);
   });
 
-  it('lässt dieselbe E-Mail in anderer Schreibweise nicht zweimal zu', async () => {
+  it('lässt dieselbe E-Mail nicht in zwei Firmen zu', async () => {
     const email = `doppelt-${Date.now()}@example.com`;
-    await createCompany(owner, { name: 'Erste', chefName: 'E', chefEmail: email });
-    await expect(
-      createCompany(owner, {
-        name: 'Zweite',
-        chefName: 'Z',
-        chefEmail: ` ${email.toUpperCase()} `,
-      }),
-    ).rejects.toMatchObject(UNIQUE_VIOLATION);
+    await newCompany(owner, 'Erste', email);
+    await expect(newCompany(owner, 'Zweite', email)).rejects.toMatchObject(UNIQUE_VIOLATION);
   });
 
   it('speichert E-Mails nur klein geschrieben', async () => {
