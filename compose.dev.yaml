@@ -1,0 +1,9 @@
+# Nur für die Entwicklung: macht die Datenbank auf dem eigenen Rechner erreichbar (npm run db:up).
+services:
+  db:
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    networks: [internal, dev]
+
+networks:
+  dev:

@@ -1,0 +1,118 @@
+name: crewstage
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crewstage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
+    volumes:
+      - db:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      # Über TCP, weil der vorläufige Server der Ersteinrichtung nur auf dem Socket antwortet.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'crewstage']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    restart: 'no'
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?fehlt, siehe .env.example}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt, siehe .env.example}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?fehlt, siehe .env.example}
+      # Nur für den Einladungslink, den der Befehl zum Anlegen einer Firma ausgibt.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      HTTP_PORT: ${HTTP_PORT:-8080}
+    networks: [internal]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      # Bewusst nur diese beiden Passwörter: Die Anwendung darf keine Tabellen ändern.
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt, siehe .env.example}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?fehlt, siehe .env.example}
+      SECRET_KEY: ${SECRET_KEY:?fehlt, siehe .env.example}
+      FILES_DIR: /data/files
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      HTTP_PORT: ${HTTP_PORT:-8080}
+      MAIL_ALLOW_PRIVATE_HOSTS: ${MAIL_ALLOW_PRIVATE_HOSTS:-}
+    volumes:
+      - files:/data/files
+    networks: [internal, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Nächtliche, verschlüsselte Sicherung an einen Ort außerhalb des Servers. Läuft nur mit
+  # COMPOSE_PROFILES=backup in der .env, siehe README.
+  backup:
+    profiles: [backup]
+    build:
+      context: .
+      target: backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?fehlt, siehe .env.example}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY:-}
+      TZ: Europe/Berlin
+    volumes:
+      - files:/data/files
+      - backup_state:/state
+    networks: [internal, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - '${HTTP_PORT:-8080}:80'
+      - '${HTTPS_PORT:-8443}:443'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on:
+      app:
+        condition: service_healthy
+
+networks:
+  # Ohne Weg nach außen: Die Datenbank ist nur für Anwendung und Migration erreichbar.
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  db:
+  files:
+  backup_state:
+  caddy_data:
+  caddy_config:

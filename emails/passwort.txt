@@ -1,0 +1,12 @@
+Hallo {{empfaenger_name}},
+
+für deinen Zugang zu CrewStage wurde ein neues Passwort angefordert. Dein bisheriges gilt weiter, bis du ein neues festlegst:
+
+{{link}}
+
+Der Link gilt bis {{gueltig_bis}} und funktioniert nur einmal.
+
+Du hast das nicht angefordert? Dann ignorier diese E-Mail, dein Passwort bleibt, wie es ist.
+
+--
+{{betreiber_angaben}}

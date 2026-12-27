@@ -1,0 +1,28 @@
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  output: 'standalone',
+  poweredByHeader: false,
+  // Wird zur Laufzeit gelesen, deshalb muss der Ordner mit ins fertige Paket.
+  outputFileTracingIncludes: { '/**': ['./emails/**/*'] },
+  experimental: {
+    // Etwas mehr als das größte erlaubte Bild (src/server/files.ts).
+    serverActions: { bodySizeLimit: '6mb' },
+  },
+  headers: async () => [
+    {
+      source: '/(.*)',
+      headers: [
+        {
+          key: 'Content-Security-Policy',
+          value:
+            "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' blob: data:",
+        },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    },
+  ],
+};
+
+export default config;
