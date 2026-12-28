@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -1276,6 +1277,14 @@ export const systemMail = auth.table(
   },
   (t) => [check('system_mail_single', sql`${t.id} = 1`)],
 );
+
+/** Wer wann eine Sicherung heruntergeladen hat, siehe src/server/backup.ts */
+export const backupDownloads = auth.table('backup_downloads', {
+  id: id(),
+  accountId: accountId().notNull(),
+  at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  size: bigint({ mode: 'number' }).notNull(),
+});
 
 /* Angebote und Belege, siehe docs/plaene/phase-7-angebote.md */
 

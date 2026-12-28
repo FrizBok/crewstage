@@ -1,6 +1,8 @@
 import { pool, withTenant } from '../db/client.ts';
 import { createAuditService } from './audit.ts';
 import { createAuth } from './auth.ts';
+import { createBackupService } from './backup.ts';
+import { packBackup } from './backup-pack.ts';
 import { createCompaniesService } from './companies.ts';
 import { createCompanyService } from './company.ts';
 import { createDeadlineService } from './deadlines/deadlines.ts';
@@ -41,6 +43,11 @@ import { createRepairService } from './workshop/repairs.ts';
 export const auth = createAuth(() => pool('auth'));
 export const team = createUserService({ withTenant, auth });
 export const companies = createCompaniesService({ getPool: () => pool('auth'), auth });
+export const backup = createBackupService({
+  getPool: () => pool('auth'),
+  pack: (password, target) =>
+    packBackup({ password, target, filesDirectory: process.env.FILES_DIR ?? '.data/files' }),
+});
 export const company = createCompanyService({ withTenant });
 export const audit = createAuditService({ withTenant });
 export const mail = createMailService({

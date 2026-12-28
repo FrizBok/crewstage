@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArchiveRestore,
   ArrowLeftRight,
   Building2,
   CalendarClock,
@@ -22,6 +23,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+/** short: am Handy, wenn der ganze Name nicht in die Leiste passt. */
 const areas = {
   today: { href: '/', label: 'Heute', Icon: CalendarDays },
   orders: { href: '/auftraege', label: 'Aufträge', Icon: ClipboardList },
@@ -39,9 +41,10 @@ const areas = {
   profile: { href: '/profil', label: 'Profil', Icon: CircleUserRound },
   // Nur für den Betreiber: hin zu seinem Bereich und zurück zur eigenen Firma.
   operator: { href: '/betreiber', label: 'Betreiber', Icon: ArrowLeftRight },
-  ownCompany: { href: '/', label: 'Meine Firma', Icon: ArrowLeftRight },
+  ownCompany: { href: '/', label: 'Meine Firma', short: 'Wechseln', Icon: ArrowLeftRight },
   companies: { href: '/betreiber/firmen', label: 'Firmen', Icon: Building2 },
   systemMail: { href: '/betreiber/versand', label: 'Versand', Icon: Mail },
+  backup: { href: '/betreiber/sicherung', label: 'Sicherung', Icon: ArchiveRestore },
   operatorProfile: { href: '/betreiber/profil', label: 'Profil', Icon: CircleUserRound },
 } as const;
 
@@ -65,7 +68,8 @@ export function Navigation({
   return (
     <nav className={className} aria-label={label}>
       {items.map((item) => {
-        const { href, label: text, Icon } = areas[item];
+        const { href, label: name, Icon, ...rest } = areas[item];
+        const text = className === 'cs-tabbar' && 'short' in rest ? rest.short : name;
         const isCurrent = isIn(item) || (item === 'more' && isElsewhere);
         return (
           <Link key={href} href={href} aria-current={isCurrent ? 'page' : undefined}>

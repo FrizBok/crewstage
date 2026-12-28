@@ -9,7 +9,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   const { user } = await requireSession();
   const personal: Area[] = user ? ['ownCompany', 'operatorProfile'] : ['operatorProfile'];
   return (
-    <Shell main={['companies', 'systemMail']} personal={personal} label="Betreiber">
+    <Shell main={['companies', 'systemMail', 'backup']} personal={personal} label="Betreiber">
       {children}
     </Shell>
   );

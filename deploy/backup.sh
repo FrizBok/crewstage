@@ -5,6 +5,7 @@
 #   backup nightly   jede Nacht um 3 Uhr sichern, und gleich, wenn die letzte zu alt ist (Normalbetrieb)
 #   backup now       sofort sichern und die Wiederherstellung proben
 #   backup restore   Datenbank und Dateien durch die letzte Sicherung ersetzen
+#   backup restore-file   dasselbe aus einer Datei, die der Betreiber in CrewStage heruntergeladen hat
 #   backup healthy   0, wenn die letzte Sicherung höchstens 26 Stunden alt ist
 set -eu
 
@@ -90,6 +91,25 @@ restore() {
   log "Wiederhergestellt. Jetzt docker compose up -d ausführen."
 }
 
+# Die Datei liegt als /sicherung.tar im Container, das Passwort kommt von der Tastatur.
+open_file() {
+  [ -f /sicherung.tar ] || {
+    log "Die Datei fehlt. Der Aufruf steht in der README."
+    exit 1
+  }
+  printf 'Passwort der Sicherung: '
+  stty -echo 2>/dev/null || true
+  read -r RESTIC_PASSWORD
+  stty echo 2>/dev/null || true
+  echo
+  tar -xf /sicherung.tar -C "$work"
+  export RESTIC_PASSWORD RESTIC_REPOSITORY="$work/repository"
+  restic cat config >/dev/null 2>&1 || {
+    log "Das Passwort ist falsch oder die Datei beschädigt. Es wurde nichts geändert."
+    exit 1
+  }
+}
+
 healthy() {
   [ -f "$last_success" ] && [ $(($(date +%s) - $(cat "$last_success"))) -lt 93600 ]
 }
@@ -129,11 +149,16 @@ case "${1:-}" in
     one_at_a_time
     restore
     ;;
+  restore-file)
+    one_at_a_time
+    open_file
+    restore
+    ;;
   healthy)
     healthy
     ;;
   *)
-    echo "Aufruf: backup nightly | now | restore | healthy"
+    echo "Aufruf: backup nightly | now | restore | restore-file | healthy"
     exit 2
     ;;
 esac

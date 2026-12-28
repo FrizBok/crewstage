@@ -37,8 +37,26 @@ async function ensureRoles(client: Client): Promise<void> {
     );
   }
 
+  await ensureBackupRole(client);
+
   const database = client.escapeIdentifier(client.database ?? '');
   await client.query(`alter database ${database} owner to crewstage_owner`);
   await client.query(`revoke all on database ${database} from public`);
   await client.query(`grant connect on database ${database} to crewstage_app, crewstage_auth`);
+}
+
+/**
+ * Liest für die Sicherung alles über alle Firmen und ändert nichts. Ein eigenes Login gibt es nicht:
+ * crewstage_auth muss die Rolle mit SET ROLE ausdrücklich annehmen, so wie pg_dump --role es tut.
+ */
+async function ensureBackupRole(client: Client): Promise<void> {
+  const { rowCount } = await client.query(
+    `select from pg_roles where rolname = 'crewstage_backup'`,
+  );
+  await client.query(
+    `${rowCount ? 'alter' : 'create'} role crewstage_backup
+     nologin nosuperuser nocreatedb nocreaterole noreplication bypassrls`,
+  );
+  await client.query('grant pg_read_all_data to crewstage_backup');
+  await client.query('grant crewstage_backup to crewstage_auth with inherit false, set true');
 }
