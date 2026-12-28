@@ -3,6 +3,7 @@ import {
   type Block,
   type BlockType,
   kindOf,
+  labelFonts,
   type LabelTemplate,
   type Place,
   splitLength,
@@ -117,7 +118,9 @@ const isLine = ({ block }: { block: Block }) => block.type === 'line';
 
 /** Alles, was vor dem ersten Zeichnen geladen sein muss. */
 export async function loadParts(logoUrl: string | null): Promise<HTMLImageElement | null> {
-  const fonts = [500, 700].map((weight) => document.fonts.load(`${weight} 20px "Funnel Sans"`));
+  const fonts = Object.values(labelFonts).flatMap(({ family }) =>
+    [500, 700].map((weight) => document.fonts.load(`${weight} 20px "${family}"`)),
+  );
   await Promise.all(fonts);
   if (!logoUrl) return null;
   const logo = new Image();
@@ -158,8 +161,9 @@ export function drawLabel(
     .slice(1, -1)
     .map((row) => row.slice(1, -1));
 
-  const setFont = (points: number, isBold: boolean) => {
-    context.font = `${isBold ? 700 : 500} ${(points * mmPerPoint * dpi) / mmPerInch}px "Funnel Sans", sans-serif`;
+  const setFont = (points: number, { font }: Block, isBold: boolean) => {
+    const pixels = (points * mmPerPoint * dpi) / mmPerInch;
+    context.font = `${isBold ? 700 : 500} ${pixels}px "${labelFonts[font].family}", sans-serif`;
   };
   const measure = (text: string) => mm(context.measureText(text).width);
   const captionSize = (points: number) => Math.max(smallestText, Math.min(points * 0.6, 8));
@@ -177,7 +181,7 @@ export function drawLabel(
         [true, count === block.lines ? to : nearly],
       ] as const) {
         for (let points = from; points >= floor - 0.01; points -= 0.5) {
-          setFont(points, block.bold);
+          setFont(points, block, block.bold);
           const lines = wrap(text, max, measure, mayHyphenate);
           if (lines.length <= count && lines.every((line) => measure(line) <= max + 0.01)) {
             return { points, lines, isCut: false };
@@ -185,7 +189,7 @@ export function drawLabel(
         }
       }
     }
-    setFont(to, block.bold);
+    setFont(to, block, block.bold);
     const wrapped = wrap(text, max, measure);
     // Am Bindestrich Getrenntes gehört ohne Leerzeichen wieder zusammen.
     const rejoin = (start: string, line: string) =>
@@ -233,12 +237,12 @@ export function drawLabel(
     const shown = (before + (block.badge ? content.toUpperCase() : content)).trim();
     const fitted = fitText(shown, block, max - padding, scale);
     const size = fitted.points * mmPerPoint;
-    setFont(fitted.points, block.bold);
+    setFont(fitted.points, block, block.bold);
     let widest = Math.max(...fitted.lines.map(measure));
     let captionAbove = '';
     let captionHeight = 0;
     if (block.captionAt === 'above' && caption) {
-      setFont(captionSize(fitted.points), false);
+      setFont(captionSize(fitted.points), block, false);
       captionAbove = shorten(caption, max, measure);
       captionHeight = captionSize(fitted.points) * mmPerPoint * 1.12;
       widest = Math.max(widest, measure(captionAbove));
@@ -294,11 +298,11 @@ export function drawLabel(
       context.fillText(line, dots(left + padding + aligned(block, free)), dots(baseline));
     };
     if (text.caption) {
-      setFont(captionSize(text.points), false);
+      setFont(captionSize(text.points), block, false);
       write(text.caption, top + text.captionHeight * 0.78);
       top += text.captionHeight;
     }
-    setFont(text.points, block.bold);
+    setFont(text.points, block, block.bold);
     for (const line of text.lines) {
       write(line, top + size * 0.86);
       top += size * 1.06;
@@ -486,7 +490,10 @@ export function drawLabel(
   const mainNeeds = Math.max(0, ...mainItems.map((item) => item.width));
   const sideText = Math.max(inner * 0.4, inner - mainNeeds - gaps.row * (divider ? 2 : 1));
   let side = column('side', widest, room);
+  const isDivided = divider && hasMain && side.items.length > 0;
   const sideWidth = Math.max(
+    // Der Strich steht gleich hinter der linken Spalte, Text rechts davon bekommt den ganzen Rest.
+    isDivided && side.items.every((item) => item.text) ? sideText : 0,
     // Fehlt links bei diesem Gerät alles, etwa die Länge, beginnt der Text ganz vorn.
     !hasMain && stackedIn('main').length > 0 && side.items.some((item) => item.text) ? inner : 0,
     ...side.items
@@ -494,7 +501,6 @@ export function drawLabel(
       .map((item) => Math.min(item.width, item.text && hasMain ? sideText : widest)),
   );
   if (side.items.some((item) => item.text || isLine(item))) side = column('side', sideWidth, room);
-  const isDivided = divider && hasMain && side.items.length > 0;
   const quiet = Math.max(gaps.row * (isDivided ? 2 : 1), ...side.items.map((item) => item.quiet));
   const mainWidth = side.items.length ? inner - sideWidth - quiet : inner;
 

@@ -12,7 +12,7 @@ import {
 import { can } from '../../../../server/permissions.ts';
 import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { type Label, type LabelSelection, maxLabels } from '../../../../server/stock/labels.ts';
-import { labelAddress } from '../../../../server/stock/label-model.ts';
+import { labelAddress, templateFor } from '../../../../server/stock/label-model.ts';
 import { ActionButton } from '../../../../components/confirm.tsx';
 import { StockHeader } from '../_teile/header.tsx';
 import { assignTags } from '../actions.ts';
@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: 'Etiketten' };
 
 type Params = Partial<
   Record<
-    'geraet' | 'geraete' | 'material' | 'case' | 'gewerk' | 'vorlage' | 'ab',
+    'geraet' | 'geraete' | 'material' | 'case' | 'gewerk' | 'art' | 'vorlage' | 'ab',
     string | string[]
   >
 >;
@@ -62,20 +62,24 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
       company.get(tenantOf(user)),
       isOpenList ? categories.list(user) : null,
     ]);
+  // Kabel haben ein eigenes Etikett und damit eine eigene Rolle im Drucker, also einen eigenen Durchgang.
+  const cables = list.filter((label) => label.isCable);
+  const others = list.filter((label) => !label.isCable);
+  const isMixed = cables.length > 0 && others.length > 0;
+  const isCable = isMixed ? params.art === 'kabel' : cables.length > 0;
+  const shown = isCable ? cables : others;
   const template =
     params.vorlage === sheetFormat
       ? null
-      : (templates.find((one) => one.id === params.vorlage) ??
-        templates.find((one) => one.isDefault) ??
-        templates[0]!);
+      : templateFor(templates, isCable, params.vorlage?.toString());
   const pictures: Pictures | null = template && {
-    labels: list.map((label) => ({ ...label, url: urlOf(label) })),
+    labels: shown.map((label) => ({ ...label, url: urlOf(label) })),
     sender: { name: companyName, phone, logoUrl: logoFileId && `/api/logo/${logoFileId}` },
     template,
   };
   const page = template ?? sheet.page;
   // Auf einem angebrochenen Bogen bleiben die ersten Plätze leer.
-  const slots: (Label | null)[] = [...Array<null>(first - 1).fill(null), ...list];
+  const slots: (Label | null)[] = [...Array<null>(first - 1).fill(null), ...shown];
   const pages = Array.from({ length: Math.ceil(slots.length / sheet.perPage) }, (_, i) =>
     slots.slice(i * sheet.perPage, (i + 1) * sheet.perPage),
   );
@@ -119,12 +123,13 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                   als gedruckt abhakst.
                 </p>
               )}
-              {list.some((label) => label.type === 'device' && !label.tag) && (
+              {shown.some((label) => label.type === 'device' && !label.tag) && (
                 <TagNotice {...untagged} canEditCompany={can(user.roles, 'company:update')} />
               )}
               <PrintPanel
-                ids={list.filter((label) => label.type !== 'article').map((label) => label.id)}
+                ids={shown.filter((label) => label.type !== 'article').map((label) => label.id)}
                 templates={templates}
+                kinds={isMixed ? { isCable, cables: cables.length, others: others.length } : null}
                 first={first}
                 filter={
                   categoryList && {

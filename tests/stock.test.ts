@@ -471,6 +471,24 @@ describe('Etiketten', () => {
     await stock.labels.markPrinted(chef, [(await open())[0]!.id]);
     expect(await open()).toHaveLength(1);
   });
+
+  it('unterscheidet Kabel von Geräten, am Gewerk oder weil sie nur gezählt werden', async () => {
+    const { chef, devicesOf } = await stockCompany(owner, stock);
+    await stock.categories.create(chef, { name: 'Stromkabel', shortCode: '' });
+    const all = await stock.categories.list(chef);
+    const cables = all.find((one) => one.name === 'Stromkabel')!.id;
+    await devicesOf('Robe Spiider');
+    await devicesOf('Schuko 5 m', { categoryId: cables });
+    await devicesOf('Multicore', { countedOnly: '1' });
+    await stock.cases.create(chef, { name: 'Kabelcase' });
+    const list = await stock.labels.list(chef, null);
+    expect(list.map((label) => [label.title, label.isCable])).toEqual([
+      ['Kabelcase', false],
+      ['Robe Spiider', false],
+      ['Schuko 5 m', true],
+      ['Multicore', true],
+    ]);
+  });
 });
 
 describe('Geräte-IDs', () => {

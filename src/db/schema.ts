@@ -430,6 +430,7 @@ export const labelTemplates = pgTable(
     dpi: integer().notNull(),
     blocks: jsonb().$type<Block[]>().notNull(),
     isDefault: boolean().notNull().default(false),
+    isCableDefault: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -437,6 +438,9 @@ export const labelTemplates = pgTable(
     uniqueIndex('label_templates_default_unique')
       .on(t.companyId)
       .where(sql`${t.isDefault}`),
+    uniqueIndex('label_templates_cable_default_unique')
+      .on(t.companyId)
+      .where(sql`${t.isCableDefault}`),
   ],
 );
 

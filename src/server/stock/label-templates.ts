@@ -23,11 +23,17 @@ export function createLabelTemplateService({ withTenant }: StockOptions) {
   /** Solange eine Firma nichts gespeichert hat, sind es die mitgelieferten Vorlagen. */
   async function get(actor: Actor): Promise<LabelSetup> {
     return withTenant(tenantOf(actor), async (tx) => {
-      const { id, name, width, height, margin, dpi, blocks, isDefault } = labelTemplates;
-      const templates = await tx
-        .select({ id, name, width, height, margin, dpi, blocks, isDefault })
+      const { id, name, width, height, margin, dpi, blocks } = labelTemplates;
+      const { isDefault, isCableDefault } = labelTemplates;
+      const stored = await tx
+        .select({ id, name, width, height, margin, dpi, blocks, isDefault, isCableDefault })
         .from(labelTemplates)
         .orderBy(asc(id));
+      // Ältere Vorlagen kennen noch keine Schriftwahl.
+      const templates = stored.map((one) => ({
+        ...one,
+        blocks: one.blocks.map((block) => ({ ...block, font: block.font ?? 'funnel' })),
+      }));
       const sizes = await tx
         .select({
           id: labelSizes.id,
@@ -46,6 +52,9 @@ export function createLabelTemplateService({ withTenant }: StockOptions) {
     const sizes = entries(changes.sizes, checkedSize);
     if (templates.filter(({ values }) => values.isDefault).length > 1) {
       throw new InputError('form', 'Nur eine Vorlage kann der Standard sein.');
+    }
+    if (templates.filter(({ values }) => values.isCableDefault).length > 1) {
+      throw new InputError('form', 'Nur eine Vorlage kann der Standard für Kabel sein.');
     }
     const { companyId } = actor;
     const newIds: NewIds = {};
@@ -72,9 +81,10 @@ export function createLabelTemplateService({ withTenant }: StockOptions) {
       }
 
       let defaultId: string | null = null;
+      let cableDefaultId: string | null = null;
       for (const { id, values } of templates) {
         // Der Standard wechselt erst am Schluss, denn es darf nie zwei geben.
-        const { isDefault, ...content } = values;
+        const { isDefault, isCableDefault, ...content } = values;
         const known = isId(id)
           ? await tx.update(labelTemplates).set(content).where(eq(labelTemplates.id, id))
           : null;
@@ -89,8 +99,10 @@ export function createLabelTemplateService({ withTenant }: StockOptions) {
           newIds[id] = savedId;
         }
         if (isDefault) defaultId = savedId;
+        if (isCableDefault) cableDefaultId = savedId;
       }
       await settleDefault(tx, defaultId);
+      if (cableDefaultId) await settleCableDefault(tx, cableDefaultId);
     });
     return newIds;
   }
@@ -118,6 +130,19 @@ async function settleDefault(tx: TenantTransaction, wanted: string | null): Prom
     .update(labelTemplates)
     .set({ isDefault: true })
     .where(and(eq(labelTemplates.id, id), eq(labelTemplates.isDefault, false)));
+}
+
+/** Für Kabel darf der Standard fehlen, dann gilt der allgemeine. */
+async function settleCableDefault(tx: TenantTransaction, id: string): Promise<void> {
+  const { isCableDefault } = labelTemplates;
+  await tx
+    .update(labelTemplates)
+    .set({ isCableDefault: false })
+    .where(and(isCableDefault, ne(labelTemplates.id, id)));
+  await tx
+    .update(labelTemplates)
+    .set({ isCableDefault: true })
+    .where(and(eq(labelTemplates.id, id), eq(isCableDefault, false)));
 }
 
 function entries<T>(input: unknown, check: (one: unknown) => T): { id: string; values: T }[] {

@@ -183,6 +183,13 @@
       "when": 1798435188895,
       "tag": "0025_tag_pattern",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798436183256,
+      "tag": "0026_cable_label_default",
+      "breakpoints": true
     }
   ]
 }

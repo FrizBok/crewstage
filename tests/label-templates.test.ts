@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createWithTenant } from '../src/db/tenant.ts';
 import { auditChanges, auditTitle } from '../src/server/audit-texts.ts';
 import {
   checkedTemplate,
@@ -86,6 +88,35 @@ describe('Etiketten-Vorlagen', () => {
     await expect(
       save(chef, { templates: [device, { ...small, isDefault: true }] }),
     ).rejects.toMatchObject({ field: 'form' });
+  });
+
+  it('haben einen eigenen Standard für Kabel, höchstens einen', async () => {
+    const { chef } = await stockCompany(owner, stock);
+    const cableDefaults = async () =>
+      (await templatesOf(chef)).filter((one) => one.isCableDefault).map((one) => one.name);
+    await save(chef, { templates: [device, small, cable] });
+    expect(await cableDefaults()).toEqual([cable.name]);
+    const second = (await templatesOf(chef))[1]!;
+    await save(chef, { templates: [{ ...second, isCableDefault: true }] });
+    expect(await cableDefaults()).toEqual([second.name]);
+    expect(await defaultsOf(chef)).toEqual([device.name]);
+    await expect(save(chef, { templates: [cable, { ...cable, id: 'b' }] })).rejects.toMatchObject({
+      field: 'form',
+    });
+    await save(chef, { removedTemplates: [second.id] });
+    expect(await cableDefaults()).toEqual([]);
+  });
+
+  it('kommen auch aus der Zeit vor der Schriftwahl vollständig zurück', async () => {
+    const { chef } = await stockCompany(owner, stock);
+    await save(chef, { templates: [device] });
+    await createWithTenant(owner)({ companyId: chef.companyId, userId: null }, (tx) =>
+      tx.execute(sql`update label_templates set blocks =
+        (select jsonb_agg(block - 'font') from jsonb_array_elements(blocks) as block)`),
+    );
+    expect((await templatesOf(chef))[0]!.blocks.map((block) => block.font)).toEqual(
+      device.blocks.map(() => 'funnel'),
+    );
   });
 
   it('überschreiben nicht, was andere inzwischen an anderen Vorlagen geändert haben', async () => {

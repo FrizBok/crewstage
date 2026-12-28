@@ -388,12 +388,13 @@ test('Geräte bekommen IDs mit den Kürzeln der Firma, und Etiketten gibt es als
   await chef.getByRole('link', { name: 'ABC-LI-0001' }).click();
   await chef.getByRole('link', { name: 'Etikett drucken' }).click();
   const download = chef.waitForEvent('download');
-  await chef.getByRole('button', { name: 'Als Bild' }).click();
+  await chef.getByRole('button', { name: 'Als PNG herunterladen' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('ABC-LI-0001 Robe Spiider.png');
-  // Breite und Höhe stehen im Kopf der PNG-Datei: 50 × 30 mm bei 203 Punkten je Zoll.
+  // Breite und Höhe stehen im Kopf der PNG-Datei: 50 × 30 mm bei 300 Punkten je Zoll.
   const png = await readFile(await file.path());
-  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([400, 240]);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([591, 354]);
+  expect(png.includes('pHYs')).toBe(true);
 });
 
 test('viele Kabel entstehen auf einmal, mit fortlaufenden IDs ab einer Startnummer', async () => {
@@ -506,12 +507,24 @@ test('für Kabel gibt es ein kleines Etikett ohne QR-Code, auf den anderen ist e
   await chef.getByLabel('Gewerk').selectOption('Kabel');
   await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 57' })).toBeVisible();
   const label = chef.getByRole('img', { name: 'Etikett Schuko 10 m, ABC-K-00120' });
-  // Breite bei 203 dpi. Bis dahin steht dort noch die vorige Vorlage.
-  await chef.getByLabel('Vorlage').selectOption({ label: 'Kabel, 30 × 15 mm' });
-  await expect(label).toHaveAttribute('width', '240');
+  // Kabel bekommen ihre Vorlage von selbst, auch neben anderem. 30 mm sind bei 300 dpi 354 Punkte.
+  await expect(chef.getByLabel('Vorlage').locator('option:checked')).toHaveText(
+    'Kabel, 30 × 15 mm',
+  );
+  await expect(label).toHaveAttribute('width', '354');
+  await chef.getByLabel('Gewerk').selectOption('Alles, auch Cases');
+  await expect(chef.getByLabel('Vorlage').locator('option:checked')).toHaveText(
+    'Gerät, 50 × 30 mm',
+  );
+  await expect(label).toHaveCount(0);
+  await chef.getByRole('button', { name: 'Kabel: 57' }).click();
+  await expect(chef.getByLabel('Vorlage').locator('option:checked')).toHaveText(
+    'Kabel, 30 × 15 mm',
+  );
+  await expect(label).toHaveAttribute('data-ready');
   await expect(chef.getByText('Mit dieser Vorlage passt nicht alles.')).toHaveCount(0);
   await chef.getByLabel('Vorlage').selectOption({ label: 'Klein, nur ID und Code, 40 × 20 mm' });
-  await expect(label).toHaveAttribute('width', '320');
+  await expect(label).toHaveAttribute('width', '472');
   // Gelesen wird das gezeichnete Etikett, mit etwas Weiß darum wie auf dem Trägerband.
   const photo = await label.evaluate((canvas: HTMLCanvasElement) => {
     const { width, height } = canvas;

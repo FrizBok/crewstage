@@ -16,6 +16,8 @@ export interface Label {
   tag: string;
   serial: string;
   code: string;
+  /** Bekommt das kleine Etikett für Kabel. */
+  isCable: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ export function createLabelService({ withTenant }: StockOptions) {
               serial: devices.serialNumber,
               inventoryNumber: devices.inventoryNumber,
               code: devices.code,
+              countedOnly: articles.countedOnly,
             })
             .from(devices)
             .innerJoin(articles, eq(articles.id, devices.articleId))
@@ -54,11 +57,13 @@ export function createLabelService({ withTenant }: StockOptions) {
             .where(where)
             .orderBy(asc(devices.inventoryNumber))
             .limit(maxLabels)
-        ).map(({ tag, inventoryNumber, ...row }) => ({
+        ).map(({ tag, inventoryNumber, countedOnly, ...row }) => ({
           ...row,
           tag,
           type: 'device',
           detail: deviceNumber({ tag, inventoryNumber }),
+          // Wer Kabel nicht als „nur zählen“ führt, hat sie doch meist in einem eigenen Gewerk.
+          isCable: countedOnly || /kabel/i.test(row.group),
         }));
       const caseLabels = async (where: SQL): Promise<Label[]> =>
         (
@@ -76,6 +81,7 @@ export function createLabelService({ withTenant }: StockOptions) {
           description: '',
           group: 'Case',
           detail: 'Case',
+          isCable: false,
         }));
 
       switch (selection?.type) {
@@ -102,7 +108,14 @@ export function createLabelService({ withTenant }: StockOptions) {
               .from(articles)
               .innerJoin(categories, eq(categories.id, articles.categoryId))
               .where(and(eq(articles.id, selection.id), eq(articles.kind, 'quantity')))
-          ).map((row) => ({ ...row, tag: '', serial: '', type: 'article', detail: 'Menge' }));
+          ).map((row) => ({
+            ...row,
+            tag: '',
+            serial: '',
+            type: 'article',
+            detail: 'Menge',
+            isCable: false,
+          }));
         default:
           return [
             ...(await caseLabels(and(eq(cases.labelPrinted, false), cases.active)!)),
