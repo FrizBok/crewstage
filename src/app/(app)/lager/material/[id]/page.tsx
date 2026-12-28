@@ -1,4 +1,4 @@
-import { ChevronRight, Pencil, Plus, Printer } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Printer, TriangleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -16,7 +16,7 @@ import { RepairSection } from '../../../werkstatt/_teile/repair-section.tsx';
 import { Bookings } from '../../_teile/bookings.tsx';
 import { BackLink, Condition, Facts, History } from '../../_teile/details.tsx';
 import { dayCount, FreeStrip } from '../../_teile/free.tsx';
-import { removeArticle, removePhoto, setArticleActive } from '../../actions.ts';
+import { foundMissing, removeArticle, removePhoto, setArticleActive } from '../../actions.ts';
 import { ArticlePhotoForm, PriceForm, StockForm } from './forms.tsx';
 
 export const metadata: Metadata = { title: 'Material' };
@@ -80,6 +80,22 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
+      {article.missing > 0 && (
+        <div className="cs-notice cs-notice--warning">
+          <TriangleAlert className="cs-icon" aria-hidden />
+          <p className="cs-notice__text">
+            <span className="cs-strong">{article.missing} Stück vermisst.</span> Sobald du weißt,
+            welche Nummer fehlt, muster das Gerät aus. Bis dahin zählt CrewStage{' '}
+            {article.missing === 1 ? 'eins' : article.missing} weniger als frei.
+          </p>
+          {canManage && (
+            <ActionButton action={foundMissing.bind(null, id)}>
+              {article.missing === 1 ? 'Ist wieder da' : 'Eins ist wieder da'}
+            </ActionButton>
+          )}
+        </div>
+      )}
+
       <div className="app-split">
         <div className="app-split__column">
           <div className="app-overview">
@@ -117,6 +133,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
                 ['Gewerk', article.category],
                 ['Lagerort', article.location ?? 'Noch keiner'],
                 [dailyRentLabel(taxation), dailyPriceCents !== null && formatEuro(dailyPriceCents)],
+                ['Beim Verleih', article.countedOnly && 'Nur nach Stückzahl'],
                 ['Notiz', article.note],
               ]}
             />

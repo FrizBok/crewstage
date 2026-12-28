@@ -3,7 +3,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatMoment } from '../../../../../server/dates.ts';
-import { type ArticleLine, type CaseLine, openOf } from '../../../../../server/orders/lines.ts';
+import {
+  type ArticleLine,
+  type CaseLine,
+  isCounted,
+  openOf,
+} from '../../../../../server/orders/lines.ts';
 import { can } from '../../../../../server/permissions.ts';
 import { orders } from '../../../../../server/runtime.ts';
 import { requirePermission } from '../../../../../server/session.ts';
@@ -139,7 +144,7 @@ export default async function PackListPage({ params }: { params: Promise<{ id: s
                     {canLoad && rest > 0 && line.type === 'case' && (
                       <QuickScan orderId={id} mode="load" item={{ text: line.code }} />
                     )}
-                    {canLoad && rest > 0 && line.type === 'article' && line.kind === 'quantity' && (
+                    {canLoad && rest > 0 && line.type === 'article' && isCounted(line) && (
                       <QuickScan
                         key={rest}
                         orderId={id}
@@ -191,7 +196,7 @@ function Loaded({
           detail: piece.detail || `${piece.quantity} Stück`,
           isOut: piece.returned + piece.lost === 0,
         }));
-  const isDevice = line.type === 'article' && line.kind === 'device';
+  const isDevice = line.type === 'article' && line.pieces.some((one) => one.deviceId);
   if (!canUnload) {
     return isDevice ? (
       <div className="cs-small cs-muted">{pieces.map((one) => one.detail).join(', ')}</div>

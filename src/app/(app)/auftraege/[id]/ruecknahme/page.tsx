@@ -109,11 +109,15 @@ function ReturnRow({ orderId, line, canTake }: { orderId: string; line: Line; ca
   const open = openOf(line);
   const isDone = isSettled(line);
   const isCase = line.type === 'case';
-  const isQuantity = line.type === 'article' && line.kind === 'quantity';
+  // Was nach Stückzahl geladen ist. Daneben können einzeln gescannte Geräte stehen.
+  const counted = line.type === 'article' ? line.pieces.find((one) => !one.deviceId) : undefined;
+  const single = line.pieces.filter((one) => one !== counted);
+  const isQuantity = counted !== undefined && single.length === 0;
+  const countedOpen = counted ? openOf(counted) : 0;
   const whole = isCase
-    ? { id: line.pieceId!, name: line.name, returned: line.returned }
-    : isQuantity
-      ? { id: line.pieces[0]!.id, name: line.name, returned: line.returned }
+    ? { id: line.pieceId!, name: line.name, returned: line.returned, amount: open }
+    : counted
+      ? { id: counted.id, name: line.name, returned: counted.returned, amount: countedOpen }
       : null;
   const count = (
     <span className="cs-row__value">
@@ -136,10 +140,10 @@ function ReturnRow({ orderId, line, canTake }: { orderId: string; line: Line; ca
         {isCase && open === 0 && !isDone && (
           <div className="cs-small app-warning">Das Case ist da, aber es fehlt etwas daraus</div>
         )}
-        {!isQuantity && line.pieces.length > 0 && (
+        {single.length > 0 && (
           <Pieces
             orderId={orderId}
-            pieces={line.pieces}
+            pieces={single}
             // Ein Gerät ohne Scan abhaken geht nur einzeln, deshalb stehen offene gleich da.
             isOpen={!isDone && (!isCase || open === 0)}
             isInCase={isCase}
@@ -149,7 +153,14 @@ function ReturnRow({ orderId, line, canTake }: { orderId: string; line: Line; ca
         )}
         {canTake && whole && (
           <div className="app-actions">
-            {open > 0 && <LostButton orderId={orderId} {...whole} amount={open} isCase={isCase} />}
+            {whole.amount > 0 && (
+              <LostButton
+                orderId={orderId}
+                {...whole}
+                isCase={isCase}
+                isUnknown={line.type === 'article' && line.kind === 'device'}
+              />
+            )}
             {whole.returned > 0 && (
               <ActionButton
                 variant="quiet"
@@ -165,12 +176,12 @@ function ReturnRow({ orderId, line, canTake }: { orderId: string; line: Line; ca
       {canTake && open > 0 && line.type === 'case' && (
         <QuickScan orderId={orderId} mode="return" item={{ text: line.code }} />
       )}
-      {canTake && open > 0 && isQuantity && (
+      {canTake && countedOpen > 0 && (
         <QuickScan
-          key={open}
+          key={countedOpen}
           orderId={orderId}
           mode="return"
-          item={{ articleId: line.id, name: line.name, suggested: open }}
+          item={{ articleId: line.id, name: line.name, suggested: countedOpen }}
         />
       )}
     </li>
@@ -246,12 +257,15 @@ function LostButton({
   name,
   amount,
   isCase = false,
+  isUnknown = false,
 }: {
   orderId: string;
   id: string;
   name: string;
   amount: number;
   isCase?: boolean;
+  /** Nur gezählte Geräte: Welche Nummer fehlt, weiß man noch nicht. */
+  isUnknown?: boolean;
 }) {
   return (
     <ConfirmButton
@@ -262,7 +276,9 @@ function LostButton({
     >
       {isCase
         ? 'Das Case und alles, was noch darin unterwegs ist, verlassen den Bestand.'
-        : 'Es verlässt den Bestand. Taucht es wieder auf, nimmst du es im Lager wieder auf.'}
+        : isUnknown
+          ? 'Beim Material steht danach, wie viele vermisst werden. Sobald du die Nummer kennst, musterst du das Gerät dort aus.'
+          : 'Es verlässt den Bestand. Taucht es wieder auf, nimmst du es im Lager wieder auf.'}
     </ConfirmButton>
   );
 }

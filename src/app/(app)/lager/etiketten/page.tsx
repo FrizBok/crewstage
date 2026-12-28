@@ -2,10 +2,17 @@ import encodeQR from 'qr';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { baseUrl } from '../../../../server/base-url.ts';
-import { company, devices, labels, labelTemplates } from '../../../../server/runtime.ts';
+import {
+  categories,
+  company,
+  devices,
+  labels,
+  labelTemplates,
+} from '../../../../server/runtime.ts';
 import { can } from '../../../../server/permissions.ts';
 import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { type Label, type LabelSelection, maxLabels } from '../../../../server/stock/labels.ts';
+import { labelAddress } from '../../../../server/stock/label-model.ts';
 import { ActionButton } from '../../../../components/confirm.tsx';
 import { StockHeader } from '../_teile/header.tsx';
 import { assignTags } from '../actions.ts';
@@ -16,7 +23,10 @@ import { PrintPanel } from './print-panel.tsx';
 export const metadata: Metadata = { title: 'Etiketten' };
 
 type Params = Partial<
-  Record<'geraet' | 'geraete' | 'material' | 'case' | 'vorlage' | 'ab', string | string[]>
+  Record<
+    'geraet' | 'geraete' | 'material' | 'case' | 'gewerk' | 'vorlage' | 'ab',
+    string | string[]
+  >
 >;
 
 const selections = {
@@ -24,6 +34,7 @@ const selections = {
   geraete: 'devicesOf',
   material: 'article',
   case: 'case',
+  gewerk: 'category',
 } as const;
 
 function selectionFrom(params: Params): LabelSelection {
@@ -40,12 +51,16 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   const selection = selectionFrom(params);
   const first = Math.min(Math.max(Math.trunc(Number(params.ab)) || 1, 1), sheet.perPage);
 
-  const [list, { templates }, untagged, { name: companyName, phone, logoFileId }] =
+  /** Was noch kein Etikett hat, vielleicht nur aus einem Gewerk. */
+  const isOpenList = !selection || selection.type === 'category';
+
+  const [list, { templates }, untagged, { name: companyName, phone, logoFileId }, categoryList] =
     await Promise.all([
       labels.list(user, selection),
       labelTemplates.get(user),
       devices.untagged(user),
       company.get(tenantOf(user)),
+      isOpenList ? categories.list(user) : null,
     ]);
   const template =
     params.vorlage === sheetFormat
@@ -72,10 +87,10 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
         <section className="app-section app-noprint">
           <div className="cs-bar app-full">
             <h2 className="cs-title-2">
-              {selection ? 'Etiketten' : 'Noch nicht gedruckt'}
+              {isOpenList ? 'Noch nicht gedruckt' : 'Etiketten'}
               {list.length > 0 && `: ${list.length}`}
             </h2>
-            {selection && (
+            {selection && (!isOpenList || list.length === 0) && (
               <Link className="cs-button cs-button--quiet" href="/lager/etiketten">
                 Alle noch nicht gedruckten
               </Link>
@@ -111,6 +126,12 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                 ids={list.filter((label) => label.type !== 'article').map((label) => label.id)}
                 templates={templates}
                 first={first}
+                filter={
+                  categoryList && {
+                    current: selection?.id ?? '',
+                    categories: categoryList.filter((one) => one.articles > 0),
+                  }
+                }
                 pictures={pictures}
               />
             </>
@@ -146,7 +167,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   );
 }
 
-const urlOf = (label: Label) => `${baseUrl()}/e/${label.code}`;
+const urlOf = (label: Label) => labelAddress(baseUrl(), label.code);
 
 /** Geräte ohne ID bekommen hier eine, bevor ihr Etikett entsteht. */
 function TagNotice({

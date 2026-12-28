@@ -5,6 +5,7 @@ import {
   kindOf,
   type LabelTemplate,
   type Place,
+  splitLength,
 } from '../../../../server/stock/label-model.ts';
 import type { Label } from '../../../../server/stock/labels.ts';
 import { logoInk, textInk } from './ink.ts';
@@ -13,7 +14,7 @@ import { logoInk, textInk } from './ink.ts';
  * Setzt ein Etikett aus Bausteinen und zeichnet es Punkt für Punkt in der Auflösung des Druckers. So
  * sitzt jedes Feld des QR-Codes auf ganzen Druckpunkten, und Vorschau, Ausdruck und Bild sind gleich.
  *
- * „head“ und „foot“ sind Zeilen über die ganze Breite. Dazwischen liegen die Spalten „main“ (links)
+ * „head“ und „foot“ sind Zeilen über die ganze Breite, eine Trennlinie liegt dort darüber oder darunter. Dazwischen liegen die Spalten „main“ (links)
  * und „side“ (rechts, so breit wie ihr Inhalt). Alle Maße in Millimetern, Schriftgrößen in Punkt.
  */
 
@@ -24,7 +25,10 @@ export interface Sender {
 }
 
 /** Was auf den Bausteinen steht. Leeres lässt den Baustein weg. */
-export type LabelData = Record<Exclude<BlockType, 'logo' | 'code' | 'text' | 'line'>, string> & {
+export type LabelData = Record<
+  Exclude<BlockType, 'logo' | 'code' | 'text' | 'line' | 'divider' | 'length'>,
+  string
+> & {
   url: string;
   /** Ersetzt „GERÄTE-ID“, wo die Nummer etwas anderes ist. */
   tagCaption?: string;
@@ -45,6 +49,16 @@ export function dataOf(label: Label & { url: string }, sender: Sender): LabelDat
   };
 }
 
+/** Text eines Bausteins. Wo die Länge für sich steht, fehlt sie im Namen. */
+export function textOf(block: Block, blocks: Block[], data: LabelData): string {
+  if (block.type === 'text') return block.text;
+  if (block.type === 'length') return splitLength(data.title).length;
+  if (block.type === 'title' && blocks.some((one) => one.type === 'length')) {
+    return splitLength(data.title).kind;
+  }
+  return block.type in data ? data[block.type as keyof typeof data]! : '';
+}
+
 /** Wo ein Baustein auf dem Etikett liegt. */
 export interface Box {
   id: string;
@@ -55,8 +69,11 @@ export interface Box {
 }
 
 export interface Issue {
-  /** Mit „danger“ fehlt etwas auf dem Etikett oder der QR-Code ist nicht zu lesen. */
-  level: 'warning' | 'danger';
+  /**
+   * Mit „danger“ fehlt etwas auf dem Etikett oder der QR-Code ist nicht zu lesen. „hint“ kann gewollt
+   * sein und steht deshalb nur im Editor.
+   */
+  level: 'hint' | 'warning' | 'danger';
   /** Baustein, um den es geht. */
   id?: string;
   text: string;
@@ -67,7 +84,10 @@ export interface Issue {
 const mmPerInch = 25.4;
 const mmPerPoint = mmPerInch / 72;
 const smallestText = 5.5;
-const gaps = { row: 1.2, stack: 0.55, line: 0.9, area: 1.1 };
+const usualGaps = { row: 1.2, stack: 0.55, line: 0.9, area: 1.1 };
+/** Auf sehr niedrigen Etiketten zählt jeder Zehntelmillimeter. */
+const tightGaps = { row: 1, stack: 0.3, line: 0.4, area: 0.6 };
+const lowHeight = 18;
 const lineThickness = 0.25;
 /** Größe eines Felds im QR-Code: Ab 0,4 mm lesen ihn Handykameras sicher, unter 0,3 mm nicht mehr. */
 const goodCell = 0.4;
@@ -93,7 +113,7 @@ interface Item {
   quiet: number;
 }
 
-const isLine = (item: Item) => item.block.type === 'line';
+const isLine = ({ block }: { block: Block }) => block.type === 'line';
 
 /** Alles, was vor dem ersten Zeichnen geladen sein muss. */
 export async function loadParts(logoUrl: string | null): Promise<HTMLImageElement | null> {
@@ -116,6 +136,7 @@ export function drawLabel(
   logo: HTMLImageElement | null,
 ): { boxes: Box[]; issues: Issue[] } {
   const { width, height, margin, dpi } = template;
+  const gaps = height < lowHeight ? tightGaps : usualGaps;
   const dots = (mm: number) => Math.round((mm * dpi) / mmPerInch);
   const mm = (count: number) => (count * mmPerInch) / dpi;
   /** So viele ganze Druckpunkte braucht ein Feld des QR-Codes mindestens. */
@@ -149,20 +170,29 @@ export function drawLabel(
     const to = Math.max(smallestText, Math.min(from, block.size * 0.65));
     for (let count = 1; count <= block.lines; count++) {
       // Lieber eine Zeile mehr als sehr kleine Schrift.
-      const floor = count === block.lines ? to : Math.max(to, from * 0.85);
-      for (let points = from; points >= floor - 0.01; points -= 0.5) {
-        setFont(points, block.bold);
-        const lines = wrap(text, max, measure);
-        if (lines.length <= count && lines.every((line) => measure(line) <= max + 0.01)) {
-          return { points, lines, isCut: false };
+      const nearly = Math.max(to, from * 0.85);
+      // Und lieber etwas kleiner als am Bindestrich getrennt.
+      for (const [mayHyphenate, floor] of [
+        [false, nearly],
+        [true, count === block.lines ? to : nearly],
+      ] as const) {
+        for (let points = from; points >= floor - 0.01; points -= 0.5) {
+          setFont(points, block.bold);
+          const lines = wrap(text, max, measure, mayHyphenate);
+          if (lines.length <= count && lines.every((line) => measure(line) <= max + 0.01)) {
+            return { points, lines, isCut: false };
+          }
         }
       }
     }
     setFont(to, block.bold);
     const wrapped = wrap(text, max, measure);
+    // Am Bindestrich Getrenntes gehört ohne Leerzeichen wieder zusammen.
+    const rejoin = (start: string, line: string) =>
+      text.includes(start + line) ? start + line : `${start} ${line}`;
     const kept = [
       ...wrapped.slice(0, block.lines - 1),
-      wrapped.slice(block.lines - 1).join(' '),
+      wrapped.slice(block.lines - 1).reduce(rejoin, ''),
     ].filter(Boolean);
     return { points: to, lines: kept.map((line) => shorten(line, max, measure)), isCut: true };
   }
@@ -170,6 +200,7 @@ export function drawLabel(
   /** null: Dazu gibt es bei diesem Gerät nichts. */
   function layOut(block: Block, max: number, scale: number, maxHeight: number): Item | null {
     if (block.type === 'line') return { block, width: max, height: lineThickness, quiet: 0 };
+    if (block.type === 'divider') return { block, width: lineThickness, height: 0, quiet: 0 };
     if (block.type === 'logo') {
       if (!logo) return null;
       const factor = Math.min(
@@ -194,7 +225,7 @@ export function drawLabel(
         quiet: mm(cell * quietCells),
       };
     }
-    const content = block.type === 'text' ? block.text : data[block.type];
+    const content = textOf(block, template.blocks, data);
     if (!content) return null;
     const caption = (block.type === 'tag' && data.tagCaption) || block.caption;
     const before = block.captionAt === 'before' ? `${caption} ` : '';
@@ -236,6 +267,13 @@ export function drawLabel(
     } else if (text) {
       paintText(item, text, left, y);
     }
+  }
+
+  /** Senkrechter Strich, so hoch wie das, was er trennt. */
+  function paintDivider({ id }: Block, x: number, y: number, tall: number): void {
+    const thickness = Math.max(2, dots(lineThickness));
+    boxes.push({ id, x: x - 0.4, y, width: mm(thickness) + 0.8, height: tall });
+    context.fillRect(dots(x), dots(y), thickness, dots(tall));
   }
 
   function paintText(item: Item, text: NonNullable<Item['text']>, left: number, y: number): void {
@@ -310,12 +348,18 @@ export function drawLabel(
   }
 
   const blocksIn = (place: Place) => template.blocks.filter((block) => block.place === place);
+  /** Der senkrechte Strich steht zwischen den Spalten, nicht darin. */
+  const stackedIn = (place: Place) => blocksIn(place).filter((block) => block.type !== 'divider');
   const distance = (a: Item, b: Item, usual: number) => Math.max(usual, a.quiet, b.quiet);
   const isItem = (item: Item | null): item is Item => item !== null;
 
   /** Bausteine nebeneinander. Texte teilen sich den Platz, den die übrigen lassen. */
   function row(place: Place, maxHeight: number) {
-    const blocks = blocksIn(place);
+    const all = blocksIn(place);
+    const blocks = all.filter((block) => block.type !== 'line');
+    // Eine Trennlinie geht über die ganze Breite: über der Zeile, wenn sie vorn steht, sonst darunter.
+    const lines = all.filter((block) => block.type === 'line').slice(0, 1);
+    const isAbove = lines[0] === all[0];
     // Ein breites Logo soll dem Text daneben nicht den Platz nehmen.
     const widest = (block: Block) =>
       block.type === 'logo' && blocks.length > 1 ? inner / 3 : inner;
@@ -323,7 +367,7 @@ export function drawLabel(
       .map((block) => layOut(block, widest(block), 1, maxHeight))
       .filter(isItem);
     const between = natural.slice(1).map((item, i) => distance(natural[i]!, item, gaps.row));
-    const isFlexible = (item: Item) => (item.text && !item.block.badge) || isLine(item);
+    const isFlexible = (item: Item) => item.text && !item.block.badge;
     const flexible = natural.filter(isFlexible).sort((a, b) => a.width - b.width);
     let rest =
       inner -
@@ -334,7 +378,7 @@ export function drawLabel(
     flexible.forEach((item, i) => {
       const share = Math.max(0, rest / (flexible.length - i));
       const isLast = i === flexible.length - 1;
-      const room = isLast || isLine(item) ? share : Math.min(item.width, share);
+      const room = isLast ? share : Math.min(item.width, share);
       rooms.set(item, room);
       rest -= room;
     });
@@ -344,19 +388,25 @@ export function drawLabel(
       return { item: fitted, room };
     });
     const slack = flexible.length ? 0 : Math.max(0, rest);
-    return { items, between, slack, height: Math.max(0, ...items.map(({ item }) => item.height)) };
+    const tall = Math.max(0, ...items.map(({ item }) => item.height));
+    const line = lines[0] && layOut(lines[0], inner, 1, maxHeight);
+    const lineRoom = line ? line.height + (tall ? gaps.line : 0) : 0;
+    return { items, between, slack, tall, line, isAbove, lineRoom, height: tall + lineRoom };
   }
 
   function paintRow(
-    { items, between, slack, height: rowHeight }: ReturnType<typeof row>,
-    y: number,
+    { items, between, slack, tall, line, isAbove, lineRoom, height: used }: ReturnType<typeof row>,
+    from: number,
   ) {
+    if (line) paint(line, margin, isAbove ? from : from + used - line.height, inner);
+    const y = isAbove ? from + lineRoom : from;
     // Ohne Text entscheidet die Ausrichtung, wo der freie Platz liegt.
     const pushed = items.findIndex(({ item }) => item.block.align !== 'left');
     let x = margin;
     items.forEach(({ item, room }, i) => {
       if (i === pushed) x += item.block.align === 'center' ? slack / 2 : slack;
-      paint(item, x, y + (rowHeight - item.height) / 2, room);
+      if (item.block.type === 'divider') paintDivider(item.block, x, y, tall);
+      else paint(item, x, y + (tall - item.height) / 2, room);
       x += room + (between[i] ?? 0);
     });
     if (x - margin > inner + 0.6) {
@@ -371,7 +421,7 @@ export function drawLabel(
   /** Bausteine untereinander. Reicht die Höhe nicht, wird die Schrift gemeinsam kleiner. */
   function column(place: Place, room: number, maxHeight: number) {
     const lay = (scale: number, limit: number) => {
-      const items = blocksIn(place)
+      const items = stackedIn(place)
         .map((block) => layOut(block, room, scale, limit))
         .filter(isItem);
       const between = items.slice(1).map((item, i) => {
@@ -421,34 +471,44 @@ export function drawLabel(
 
   const head = row('head', height - margin * 2);
   const foot = row('foot', height - margin * 2 - head.height);
-  const top = margin + head.height + (head.items.length ? gaps.area : 0);
-  const bottom = height - margin - foot.height - (foot.items.length ? gaps.area : 0);
+  const top = margin + head.height + (head.height ? gaps.area : 0);
+  const bottom = height - margin - foot.height - (foot.height ? gaps.area : 0);
   const room = Math.max(0, bottom - top);
 
   // Neben der linken Spalte darf der QR-Code bis zu drei Fünftel der Breite nehmen, Text zwei.
-  const hasMain = blocksIn('main').length > 0;
+  const mainItems = column('main', inner, room).items;
+  const hasMain = mainItems.length > 0;
   const widest = hasMain ? inner * 0.6 : inner;
+  const divider = template.blocks.find(
+    ({ type, place }) => type === 'divider' && (place === 'main' || place === 'side'),
+  );
+  // Braucht die linke Spalte weniger als ihren Teil, bekommt ihn der Text rechts.
+  const mainNeeds = Math.max(0, ...mainItems.map((item) => item.width));
+  const sideText = Math.max(inner * 0.4, inner - mainNeeds - gaps.row * (divider ? 2 : 1));
   let side = column('side', widest, room);
   const sideWidth = Math.max(
-    0,
+    // Fehlt links bei diesem Gerät alles, etwa die Länge, beginnt der Text ganz vorn.
+    !hasMain && stackedIn('main').length > 0 && side.items.some((item) => item.text) ? inner : 0,
     ...side.items
       .filter((item) => !isLine(item))
-      .map((item) => Math.min(item.width, item.text && hasMain ? inner * 0.4 : widest)),
+      .map((item) => Math.min(item.width, item.text && hasMain ? sideText : widest)),
   );
   if (side.items.some((item) => item.text || isLine(item))) side = column('side', sideWidth, room);
-  const quiet = Math.max(gaps.row, ...side.items.map((item) => item.quiet));
+  const isDivided = divider && hasMain && side.items.length > 0;
+  const quiet = Math.max(gaps.row * (isDivided ? 2 : 1), ...side.items.map((item) => item.quiet));
   const mainWidth = side.items.length ? inner - sideWidth - quiet : inner;
 
   paintRow(head, margin);
   paintRow(foot, height - margin - foot.height);
   paintColumn(column('main', mainWidth, room), margin, top, mainWidth, room);
   paintColumn(side, width - margin - sideWidth, top, sideWidth, room);
+  if (isDivided) paintDivider(divider, margin + mainWidth + quiet / 2, top, room);
   toInk(context, textInk, { x: 0, y: 0, width: canvas.width, height: canvas.height });
   images.forEach((paintImage) => paintImage());
 
   if (!template.blocks.some((block) => block.type === 'code')) {
     issues.push({
-      level: 'warning',
+      level: 'hint',
       text: 'Ohne QR-Code lässt sich das Etikett nicht scannen.',
       fix: 'add-code',
     });
@@ -487,14 +547,29 @@ function toInk(
   context.putImageData(image, x, y);
 }
 
-function wrap(text: string, max: number, widthOf: (text: string) => number): string[] {
+export function wrap(
+  text: string,
+  max: number,
+  widthOf: (text: string) => number,
+  mayHyphenate = true,
+): string[] {
   const lines: string[] = [];
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const joined = lines.length ? `${lines.at(-1)} ${word}` : word;
     if (lines.length && widthOf(joined) <= max) lines[lines.length - 1] = joined;
-    // Was allein schon zu breit ist, darf am Bindestrich umbrechen.
-    else if (widthOf(word) > max) lines.push(...word.split(/(?<=-)(?=.)/));
+    else if (mayHyphenate && widthOf(word) > max) lines.push(...hyphenated(word, max, widthOf));
     else lines.push(word);
+  }
+  return lines;
+}
+
+/** Was allein schon zu breit ist, darf am Bindestrich umbrechen: „ABC-K-“, „00012“. */
+function hyphenated(word: string, max: number, widthOf: (text: string) => number): string[] {
+  const lines: string[] = [];
+  for (const part of word.split(/(?<=-)(?=.)/)) {
+    const joined = (lines.at(-1) ?? '') + part;
+    if (lines.length && widthOf(joined) <= max) lines[lines.length - 1] = joined;
+    else lines.push(part);
   }
   return lines;
 }

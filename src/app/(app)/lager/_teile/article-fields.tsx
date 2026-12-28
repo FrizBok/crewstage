@@ -17,6 +17,7 @@ export interface ArticleValues {
   categoryId: string;
   locationId: string | null;
   minStock: number | null;
+  countedOnly: boolean;
 }
 
 /** Angaben, die beim Anlegen und beim Bearbeiten gleich sind. */
@@ -33,6 +34,10 @@ export function ArticleFields({
   locations: Option[];
   state: FormState;
 }) {
+  // Nach einem Fehler zählt, was gerade angehakt war. Ein leeres Kästchen schickt der Browser nicht mit.
+  const countedOnly = state.values
+    ? state.values.countedOnly === '1'
+    : (article?.countedOnly ?? false);
   return (
     <>
       <TextField
@@ -69,6 +74,25 @@ export function ArticleFields({
           defaultValue={article?.minStock ?? ''}
           state={state}
         />
+      )}
+      {!isQuantity && (
+        <label className="app-check">
+          <input
+            key={String(countedOnly)}
+            type="checkbox"
+            name="countedOnly"
+            value="1"
+            defaultChecked={countedOnly}
+          />
+          <span>
+            <span className="cs-strong">Beim Verleih nur zählen</span>
+            <br />
+            <span className="cs-small cs-muted">
+              Für Kabel und Ähnliches: Beim Laden und bei der Rücknahme zählt nur die Stückzahl. Die
+              Nummern brauchst du für Prüfungen und Defekte.
+            </span>
+          </span>
+        </label>
       )}
       {article && (
         <TextAreaField

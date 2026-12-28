@@ -111,6 +111,9 @@ export default async function DevicePage({ params }: { params: Promise<{ id: str
                 >
                   Das Gerät zählt nicht mehr zum Bestand{device.case && ' und verlässt sein Case'}.
                   Der Verlauf bleibt erhalten, und du kannst es jederzeit wieder aufnehmen.
+                  {condition === 'ok' &&
+                    device.article.missing > 0 &&
+                    ' Davon wird gerade ein Stück vermisst. CrewStage nimmt an, dass es dieses ist.'}
                 </ConfirmButton>
               )}
             </div>

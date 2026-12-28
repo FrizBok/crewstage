@@ -13,6 +13,6 @@ export const newCode = () =>
  * der Pfad, damit alte Etiketten auch nach einem Umzug auf eine andere Adresse gelten.
  */
 export function codeIn(text: string): string | null {
-  const candidate = (/\/e\/([^/?#]+)\/?$/.exec(text.trim())?.[1] ?? text.trim()).toLowerCase();
+  const candidate = (/\/e\/([^/?#]+)\/?$/i.exec(text.trim())?.[1] ?? text.trim()).toLowerCase();
   return pattern.test(candidate) ? candidate : null;
 }

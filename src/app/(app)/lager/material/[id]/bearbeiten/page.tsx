@@ -16,7 +16,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
     locations.list(user),
   ]);
   if (!article) notFound();
-  const { name, description, note, categoryId, locationId, minStock } = article;
+  const { name, description, note, categoryId, locationId, minStock, countedOnly } = article;
   return (
     <>
       <div className="app-head">
@@ -25,7 +25,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
       </div>
       <EditArticleForm
         id={id}
-        article={{ name, description, note, categoryId, locationId, minStock }}
+        article={{ name, description, note, categoryId, locationId, minStock, countedOnly }}
         isQuantity={article.kind === 'quantity'}
         categories={categoryList.map((one) => ({ value: one.id, label: one.name }))}
         locations={locationOptions(locationList)}

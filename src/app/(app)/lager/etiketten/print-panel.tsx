@@ -15,12 +15,15 @@ export function PrintPanel({
   ids,
   templates,
   first,
+  filter,
   pictures,
 }: {
   /** Was nach dem Drucken als erledigt gilt. */
   ids: string[];
   templates: LabelTemplate[];
   first: number;
+  /** Gewerk, auf das sich die offene Liste eingrenzen lässt. null: Es geht um etwas Bestimmtes. */
+  filter: { current: string; categories: { id: string; name: string }[] } | null;
   /** null: Gedruckt wird auf einen A4-Bogen statt mit einer Vorlage. */
   pictures: Pictures | null;
 }) {
@@ -31,12 +34,25 @@ export function PrintPanel({
   const [isPending, startTransition] = useTransition();
   const show = (name: string, value: string) => {
     const next = new URLSearchParams(params);
-    next.set(name, value);
+    if (value) next.set(name, value);
+    else next.delete(name);
     startTransition(() => router.replace(`${path}?${next}`, { scroll: false }));
   };
   return (
     <>
       <div className="app-form">
+        {filter && (
+          <SelectField
+            name="gewerk"
+            label="Gewerk"
+            defaultValue={filter.current}
+            options={[
+              { value: '', label: 'Alles, auch Cases' },
+              ...filter.categories.map(({ id, name }) => ({ value: id, label: name })),
+            ]}
+            onChange={(event) => show('gewerk', event.target.value)}
+          />
+        )}
         <SelectField
           name="vorlage"
           label="Vorlage"

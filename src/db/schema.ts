@@ -229,6 +229,10 @@ export const articles = pgTable(
     /** Nur bei Mengen. Bei Einzelgeräten zählen die Geräte. */
     quantity: integer().notNull().default(0),
     minStock: integer(),
+    /** Einzelgeräte mit eigener Nummer, bei denen im Verleih nur die Anzahl zählt, etwa Kabel. */
+    countedOnly: boolean().notNull().default(false),
+    /** Bei Einzelgeräten: so viele fehlen, ohne dass die Nummer feststeht. */
+    missing: integer().notNull().default(0),
     /** Ohne Umsatzsteuer, siehe companies.taxation. Leer heißt: noch kein Preis. */
     dailyPriceCents: integer(),
     pricing: pricing().notNull().default('daily'),
@@ -260,6 +264,10 @@ export const articles = pgTable(
     check(
       'articles_quantity',
       sql`${t.quantity} >= 0 and (${t.kind} = 'quantity' or ${t.quantity} = 0)`,
+    ),
+    check(
+      'articles_counted',
+      sql`${t.missing} >= 0 and (${t.kind} = 'device' or (not ${t.countedOnly} and ${t.missing} = 0))`,
     ),
     check('articles_min_stock', sql`${t.minStock} is null or ${t.minStock} > 0`),
     check('articles_daily_price', sql`${t.dailyPriceCents} is null or ${t.dailyPriceCents} >= 0`),
