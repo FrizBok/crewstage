@@ -84,6 +84,28 @@ query() {
 file_count() {
   docker compose exec -T app sh -c 'find /data/files -type f | wc -l'
 }
+# Von Hand: erstellen und herunterladen wie der Betreiber, dann aus der Datei wiederherstellen.
+if [ "${E2E:-}" = 1 ]; then
+  file=$PWD/test-results/sicherung.tar
+  [ -s "$file" ] || fail "Die Oberfläche hat keine Sicherung heruntergeladen"
+  restore_file() {
+    printf '%s\n' "$1" | docker compose run --rm -T -v "$file:/sicherung.tar:ro" backup restore-file
+  }
+  query "update auth.accounts set operator_name = 'Verändert' where operator_name = 'Test Chef'" >/dev/null
+  restore_file falsch >/dev/null && fail "Die Sicherung öffnet sich mit falschem Passwort"
+  [ "$(query "select count(*) from auth.accounts where operator_name = 'Verändert'")" = 1 ] ||
+    fail "Ein falsches Passwort hat Daten verändert"
+  docker compose exec -T app sh -c 'rm -rf /data/files/*'
+  docker compose stop --timeout 5 app
+  restore_file 'Sicherung für später 7' || fail "Wiederherstellung aus der Datei"
+  docker compose up -d --wait
+  wait_for_health 200
+  [ "$(query "select count(*) from auth.accounts where operator_name = 'Test Chef'")" = 1 ] || fail "Daten fehlen"
+  [ "$(query 'select count(*) from files')" = "$(file_count)" ] ||
+    fail "Dateien fehlen"
+  echo "ok: von Hand gesichert und aus der Datei wiederhergestellt"
+fi
+
 files_before=$(file_count)
 as_nas 0:0 "chgrp $nas_group /server && chmod 2750 /server && chown $nas_group:$nas_group /nas"
 # Der Dienst sichert beim ersten Start sofort. Ein Aufruf von Hand kommt ihm dabei nicht in die Quere.

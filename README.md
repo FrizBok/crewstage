@@ -55,11 +55,24 @@ git pull
 docker compose up --build -d --wait
 ```
 
-Eine Überwachung fehlt noch. Echte Daten erst eintragen, wenn die Sicherung läuft.
+Vorher eine Sicherung herunterladen, siehe unten. Eine Überwachung fehlt noch.
 
 ### Sicherung
 
-Datenbank und Dateien werden jede Nacht um 3 Uhr verschlüsselt gesichert. Jede Sicherung wird zur Probe wiederhergestellt. Ein NAS holt sie ab, dafür muss im eigenen Netz kein Port offen sein. Auf dem Server als root:
+Der Betreiber erstellt unter „Betreiber“, „Sicherung“ eine verschlüsselte Datei mit den Daten und Dateien aller Firmen und lädt sie herunter. So spielt man sie auf dem Server zurück, das ersetzt alle Daten:
+
+```sh
+docker compose build backup
+docker compose stop app
+docker compose run --rm -v "$PWD/crewstage-2027-01-04_0615.tar:/sicherung.tar:ro" backup restore-file
+docker compose up -d --wait
+```
+
+Auf einem neuen Server vorher `docker compose run --rm migrate` aufrufen. Ohne den alten `SECRET_KEY` in der `.env` müssen gespeicherte E-Mail-Passwörter neu eingetragen werden.
+
+#### Jede Nacht von selbst
+
+Das ist freiwillig und zusätzlich möglich. Datenbank und Dateien werden jede Nacht um 3 Uhr verschlüsselt gesichert. Jede Sicherung wird zur Probe wiederhergestellt. Ein NAS holt sie ab, dafür muss im eigenen Netz kein Port offen sein. Auf dem Server als root:
 
 ```sh
 scripts/nas-backup.sh                 # Sicherung einschalten, liegt in /var/backups/crewstage

@@ -195,7 +195,12 @@ test('keine Seite lässt sich am Handy seitlich verschieben, und Datumsfelder si
   await page.context().addCookies(await chef.context().cookies());
   for (const path of ['/', '/profil', '/einstellungen/nutzer', '/einstellungen/nutzer/neu']
     .concat(['/einstellungen/firma', '/einstellungen/e-mail', '/einstellungen/protokoll'])
-    .concat(['/betreiber/firmen', '/betreiber/firmen/neu', '/betreiber/versand'])
+    .concat([
+      '/betreiber/firmen',
+      '/betreiber/firmen/neu',
+      '/betreiber/versand',
+      '/betreiber/sicherung',
+    ])
     .concat(['/anmelden', '/passwort-vergessen'])) {
     await page.goto(path);
     const overflow = await page.evaluate(

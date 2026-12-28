@@ -85,6 +85,7 @@
 
 ## Teil D: mit Zugang zum Server
 
+- [x] Sicherung von Hand: Der Betreiber erstellt sie verschlüsselt in der Oberfläche und lädt sie herunter
 - [x] Nächtliche Sicherung in einen Ordner, den ein NAS nur lesend abholt
 - [ ] Domain und HTTPS, Postfach, Updates mit einem Befehl und Weg zurück, Überwachung von außen, getrennte Testumgebung
 - [ ] Datums- und Uhrzeitfelder auf einem echten iPhone und einem echten Android-Gerät ansehen

@@ -26,7 +26,7 @@ export async function handleForm<T extends FormState>(
 function textValues(data: FormData): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [name, value] of data) {
-    const isSecret = name === 'password' || name === 'current' || name === 'next';
+    const isSecret = ['password', 'repeat', 'current', 'next'].includes(name);
     if (typeof value === 'string' && !name.startsWith('$') && !isSecret) values[name] = value;
   }
   return values;
