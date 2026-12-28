@@ -33,7 +33,39 @@ export function createCompanyService({
     await withTenant(tenant, (tx) => tx.update(companies).set(values));
   }
 
-  return { get, update };
+  /** Was nur auf Belegen steht. */
+  async function updateLegal(tenant: TenantContext, input: LegalInput): Promise<void> {
+    const values = {
+      owners: optionalText('owners', input.owners),
+      registerEntry: optionalText('registerEntry', input.registerEntry),
+      taxNumber: optionalText('taxNumber', input.taxNumber, 40),
+      vatId: optionalText('vatId', input.vatId, 20),
+      website: optionalText('website', input.website, 100),
+      bankName: optionalText('bankName', input.bankName, 100),
+      iban: checkedIban('iban', input.iban),
+      bic: optionalText('bic', input.bic, 11).toUpperCase(),
+    };
+    await withTenant(tenant, (tx) => tx.update(companies).set(values));
+  }
+
+  return { get, update, updateLegal };
+}
+
+export type LegalInput = Record<
+  'owners' | 'registerEntry' | 'taxNumber' | 'vatId' | 'website' | 'bankName' | 'iban' | 'bic',
+  unknown
+>;
+
+/** In Vierergruppen. Die Prüfziffer fängt Zahlendreher ab, bevor Kunden falsch überweisen. */
+function checkedIban(field: string, value: unknown): string {
+  const iban = optionalText(field, value, 60).replace(/\s/g, '').toUpperCase();
+  if (!iban) return '';
+  const digits = [...iban.slice(4), ...iban.slice(0, 4)]
+    .map((char) => Number.parseInt(char, 36))
+    .join('');
+  const isValid = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/.test(iban) && BigInt(digits) % 97n === 1n;
+  if (!isValid) throw new InputError(field, 'Diese IBAN stimmt nicht. Prüf die Ziffern.');
+  return iban.replace(/.{4}(?=.)/g, '$& ');
 }
 
 function chosenTaxation(value: unknown) {

@@ -3,6 +3,7 @@ import { roleLabels, roleNames } from '../components/roles.ts';
 import type { AuditEntry } from './audit.ts';
 import { formatTime } from './dates.ts';
 import { type DeadlineKind, deadlineLabel } from './deadlines/kinds.ts';
+import { type DocumentKind, type DocumentStatus, kindLabels, units } from './documents/model.ts';
 import type { EntryKind } from './fleet/entries.ts';
 import type { VehicleKind, VehicleOwnership } from './fleet/vehicles.ts';
 import type { Role } from './permissions.ts';
@@ -20,6 +21,7 @@ const things: Record<string, string> = {
   files: 'eine Datei',
   mail_settings: 'das eigene Postfach',
   price_scales: 'die Mietstaffel',
+  number_ranges: 'die Belegnummern',
 };
 
 /** Tabellen, deren Einträge einen Namen haben. */
@@ -47,6 +49,9 @@ const named: Record<string, string> = {
   qualifications: 'die Qualifikation',
   absences: 'die Abwesenheit von',
   time_entries: 'den Stundeneintrag von',
+  services: 'die Leistung',
+  document_templates: 'die Belegvorlage',
+  documents: 'den Beleg',
 };
 
 const verbs = { insert: 'angelegt', update: 'geändert', delete: 'gelöscht' };
@@ -145,6 +150,31 @@ const columns: Record<string, string> = {
   repair_id: 'Werkstattauftrag',
   approved_at: 'Freigegeben am',
   approved_by: 'Freigegeben von',
+  website: 'Webseite',
+  owners: 'Inhaber oder Geschäftsführung',
+  register_entry: 'Registereintrag',
+  tax_number: 'Steuernummer',
+  vat_id: 'Umsatzsteuer-ID',
+  bank_name: 'Bank',
+  iban: 'IBAN',
+  bic: 'BIC',
+  unit: 'Einheit',
+  price_cents: 'Preis',
+  layout: 'Aussehen',
+  texts: 'Texte',
+  valid_days: 'Gültigkeit',
+  pattern: 'Muster',
+  start_number: 'Nächste Nummer',
+  start_year: 'Jahr',
+  content: 'Inhalt',
+  valid_until: 'Gültig bis',
+  template_id: 'Vorlage',
+  quote_id: 'Angebot',
+  issued_on: 'Fertiggestellt am',
+  sent_at: 'Gesendet am',
+  sent_to: 'Gesendet an',
+  decided_on: 'Entschieden am',
+  pdf_file_id: 'PDF',
 };
 
 /** Auch von der Oberfläche benutzt: So heißen Art und Stand eines Auftrags überall. */
@@ -211,6 +241,15 @@ export const absenceStatusLabels: Record<AbsenceStatus, string> = {
   rejected: 'Abgelehnt',
 };
 
+/** So heißt der Stand eines Belegs überall. */
+export const documentStatusLabels: Record<DocumentStatus, string> = {
+  draft: 'Entwurf',
+  issued: 'Fertig',
+  accepted: 'Angenommen',
+  declined: 'Abgelehnt',
+  replaced: 'Ersetzt',
+};
+
 export const intervalText = (months: number | null) =>
   months === null
     ? 'Einmalig'
@@ -256,6 +295,9 @@ function thingOf({ table, subject, oldValues, newValues }: AuditEntry): string {
   }
   if (table === 'qualifications') return `${kind} ${last.name}, ${last.user_id}`;
   if (['employees', 'absences', 'time_entries'].includes(table)) return `${kind} ${last.user_id}`;
+  if (table === 'documents') {
+    return `${kind} ${kindLabels[last.kind as DocumentKind]} ${last.number}`;
+  }
   return `${kind} ${last.name}`;
 }
 
@@ -264,11 +306,14 @@ const activeLabels: Record<string, string> = { articles: 'Material', cases: 'Cas
 /** Eine Zeile je geänderter Angabe. Beim Anlegen und Löschen genügt der Titel. */
 export function auditChanges(entry: AuditEntry): string[] {
   if (entry.action !== 'update') return [];
-  return Object.keys(entry.newValues).map((column) => {
+  // Zählt nur mit, damit zwei Leute sich nicht überschreiben. Die Seiten stecken schon im PDF.
+  const silent = ['revision', 'pages_file_id'];
+  const changed = Object.keys(entry.newValues).filter((column) => !silent.includes(column));
+  return changed.map((column) => {
     const label = (column === 'active' && activeLabels[entry.table]) || (columns[column] ?? column);
     // Hier stehen nur Kennungen oder Prüfwerte, die niemandem etwas sagen.
     if (column === 'password_encrypted' || column.endsWith('_file_id')) return `${label} geändert`;
-    if (column === 'blocks') return `${label} geändert`;
+    if (['blocks', 'layout', 'texts', 'content'].includes(column)) return `${label} geändert`;
     if (column === 'is_default') {
       return entry.newValues[column] ? 'Ist jetzt der Standard' : 'Ist nicht mehr der Standard';
     }
@@ -307,8 +352,17 @@ function show(table: string, column: string, value: unknown): string {
   if (/_(kg|cm)$/.test(column)) {
     return `${Number(value).toLocaleString('de-DE')} ${column.slice(-2)}`;
   }
+  if (column === 'valid_days') return `${value} Tage`;
+  if (table === 'documents' && column === 'status') {
+    return documentStatusLabels[value as DocumentStatus];
+  }
+  if (table === 'services' && column === 'unit') return units[value as keyof typeof units].choice;
   if (column === 'remind_days') return `${value} Tage vorher`;
-  if (/^(purchased|starts|ends|due|closed|started|ended)_on$/.test(column)) {
+  if (
+    /^((purchased|starts|ends|due|closed|started|ended|issued|decided)_on|valid_until)$/.test(
+      column,
+    )
+  ) {
     return String(value).split('-').reverse().join('.');
   }
   if (/^(starts|ends)_at$/.test(column)) return formatTime(String(value));
@@ -328,7 +382,7 @@ function show(table: string, column: string, value: unknown): string {
   if (column === 'employment') return employmentLabels[value as Employment];
   if (column === 'rate_unit') return rateUnitLabels[value as RateUnit];
   if (column === 'break_minutes') return `${value} Minuten`;
-  if (/^(started|ended|paused|approved)_at$/.test(column)) return moment(String(value));
+  if (/^(started|ended|paused|approved|sent)_at$/.test(column)) return moment(String(value));
   if (column === 'blocks_use') return value ? 'gesperrt' : 'einsatzfähig';
   if (table === 'vehicles' && column === 'kind') return vehicleKindLabels[value as VehicleKind];
   if (column === 'ownership') return ownershipLabels[value as VehicleOwnership];

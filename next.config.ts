@@ -5,6 +5,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Wird zur Laufzeit gelesen, deshalb muss der Ordner mit ins fertige Paket.
   outputFileTracingIncludes: { '/**': ['./emails/**/*'] },
+  // Beide lesen eigene Dateien neben ihrem Code und lassen sich nicht zusammenpacken.
+  serverExternalPackages: ['pdfkit', 'fontkit'],
   experimental: {
     // Etwas mehr als das größte erlaubte Bild (src/server/files.ts).
     serverActions: { bodySizeLimit: '6mb' },

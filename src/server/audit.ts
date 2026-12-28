@@ -118,6 +118,8 @@ const references = [
   'approved_by',
   'qualification_id',
   'user_id',
+  'template_id',
+  'quote_id',
 ];
 
 /** Setzt Namen ein, wo im Protokoll nur Kennungen stehen. */
@@ -222,6 +224,11 @@ async function namesOf(tx: TenantTransaction, ids: string[]): Promise<Map<string
         union all select id, user_id from absences
         union all select id, user_id from time_entries
       ) as p join users u on u.id = p.user_id
+      union all select id, name from services
+      union all select id, name from document_templates
+      union all select id, case kind when 'quote' then 'Angebot' when 'confirmation'
+          then 'Auftragsbestätigung' else 'Lieferschein' end || ' ' || number
+          || case when version > 1 then ', Version ' || version else '' end from documents
     ) as named where id in ${wanted}`);
   return new Map(rows.map((row) => [row.id, row.name]));
 }

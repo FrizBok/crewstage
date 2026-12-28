@@ -14,7 +14,7 @@ import { type Issue, loadParts, type Sender } from '../picture.ts';
 import { saveSetup } from './actions.ts';
 import { type BlockActions, BlockList, moveId, rowId } from './block-list.tsx';
 import { LabelSettings } from './label-settings.tsx';
-import { LeaveGuard } from './leave-guard.tsx';
+import { LeaveGuard } from '../../../../../components/leave-guard.tsx';
 import { type Parts, Preview } from './preview.tsx';
 import { samplesFor } from './samples.ts';
 import { changesOf, editorReducer, isChanged, move, relocate, startState } from './setup-state.ts';
@@ -170,7 +170,9 @@ export function LabelEditor({
 
   return (
     <div className="label-editor" onKeyDown={onKeyDown}>
-      <LeaveGuard isActive={hasChanges} />
+      <LeaveGuard isActive={hasChanges}>
+        Deine Änderungen an den Vorlagen gehen dabei verloren.
+      </LeaveGuard>
       <div className="label-editor__areas">
         <section className="label-stage" aria-label="Vorschau">
           <div className="label-stage__bar">

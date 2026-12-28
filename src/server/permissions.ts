@@ -46,6 +46,12 @@ const permissions = {
   'staff:read': ['chef', 'buero'],
   /** Personalangaben ändern, dazu Anschrift, Notfallkontakt, Satz und Nachweise sehen. */
   'staff:manage': ['chef'],
+  /** Angebote und Auftragsbestätigungen. */
+  'quotes:manage': ['chef', 'buero'],
+  /** Lieferscheine, ohne Preise, aber mit der Anschrift des Kunden. */
+  'deliveries:manage': ['chef', 'buero', 'lager'],
+  /** Vorlagen und Nummernkreise der Belege. */
+  'templates:manage': ['chef'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof permissions;

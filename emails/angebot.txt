@@ -1,0 +1,22 @@
+{{anrede}}
+
+vielen Dank für Ihre Anfrage. Unser Angebot finden Sie als PDF im Anhang.
+
+Angebot: {{beleg_nummer}}
+Zeitraum: {{zeitraum}}
+{{#ort}}
+Ort: {{ort}}
+{{/ort}}
+Gültig bis: {{angebot_gueltig_bis}}
+{{betrag_bezeichnung}}: {{gesamtbetrag}}
+
+Möchten Sie buchen oder haben Sie Fragen? Antworten Sie einfach auf diese E-Mail.
+
+Freundliche Grüße
+{{absender_name}}
+
+--
+{{firma_angaben_text}}
+{{#ueber_crewstage}}
+Gesendet mit CrewStage im Auftrag von {{firma_name}}. Ihre Antwort geht direkt an {{firma_antwort_adresse}}.
+{{/ueber_crewstage}}

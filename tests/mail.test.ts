@@ -15,7 +15,8 @@ import { createMailService, type MailService } from '../src/server/mail.ts';
 import { formatDateTime, renderMail } from '../src/server/mail-templates.ts';
 import { isPrivateAddress } from '../src/server/smtp.ts';
 import { decryptSecret, encryptSecret } from '../src/server/secrets.ts';
-import { companyInput } from './setup/stock.ts';
+import { createDocumentMailService } from '../src/server/documents/mail.ts';
+import { companyInput, stockCompany, stockServices } from './setup/stock.ts';
 import { appPool, authPool, newCompany, ownerPool } from './setup/tenants.ts';
 
 const mailbox = { username: 'postfach', password: 'geheimes Postfach' };
@@ -249,4 +250,119 @@ it('Verschlüsselte Zugangsdaten gelten nur für ihre Firma', () => {
   const encrypted = encryptSecret('geheim', 'firma-a');
   expect(decryptSecret(encrypted, 'firma-a')).toBe('geheim');
   expect(() => decryptSecret(encrypted, 'firma-b')).toThrow();
+});
+
+describe('Belege an Kunden', () => {
+  /** Dekodiert die Textteile einer Mail, das PDF bleibt Base64. */
+  const partsOf = (raw: string) =>
+    raw
+      .split(/\r\n--[^\r\n]+(?:--)?\r\n/)
+      .map((part) => {
+        const [head, ...rest] = part.split('\r\n\r\n');
+        const body = rest.join('\r\n\r\n');
+        if (/quoted-printable/i.test(head!)) {
+          const bytes = body
+            .replace(/=\r\n/g, '')
+            .replace(/=([0-9A-F]{2})/g, (_, hex: string) =>
+              String.fromCharCode(Number.parseInt(hex, 16)),
+            );
+          return `${head}\n${Buffer.from(bytes, 'latin1').toString('utf8')}`;
+        }
+        if (/base64/i.test(head!) && /text\//i.test(head!)) {
+          return `${head}\n${Buffer.from(body, 'base64').toString('utf8')}`;
+        }
+        return part;
+      })
+      .join('\n');
+
+  async function quoteFor(taxation: string) {
+    const stock = await stockServices(app);
+    const { chef, tenant, quantityOf } = await stockCompany(owner, stock);
+    await stock.company.update(
+      tenant,
+      companyInput({ name: 'Licht <&> Ton', email: 'post@example.com', taxation }),
+    );
+    const customerId = await stock.customers.create(chef, { name: 'Stadtwerke' });
+    const orderId = await stock.orders.create(chef, {
+      name: 'Sommerfest',
+      kind: 'event',
+      customerId,
+      startsOn: '2027-01-07',
+      startsAt: '08:00',
+      endsOn: '2027-01-07',
+      endsAt: '18:00',
+    });
+    const articleId = await quantityOf('Lampe', 5, { dailyPrice: '100', pricing: 'daily' });
+    await stock.bookings.set(chef, orderId, { type: 'article', id: articleId }, { quantity: '1' });
+    const id = await stock.documents.create(chef, orderId, 'quote');
+    const mails = createDocumentMailService({ ...stock, mail: service });
+    return { stock, chef, tenant, id, mails };
+  }
+  const to = { to: 'alex@example.com', greeting: 'Hallo Alex,' };
+
+  it('gehen erst fertig raus, mit PDF, Anrede und Betrag', async () => {
+    const { stock, chef, tenant, id, mails } = await quoteFor('standard');
+    await expect(mails.send(chef, id, to)).rejects.toMatchObject({ field: 'form' });
+    await stock.documents.issue(chef, id);
+    await service.company.useOwn(tenant, input);
+    await mails.send(chef, id, to);
+    const mailText = partsOf(received.at(-1)!);
+    expect(mailText).toContain('Hallo Alex,');
+    expect(mailText).toContain('Gesamtbetrag inkl. MwSt.: 119,00');
+    expect(mailText).toContain('Licht &lt;&amp;&gt; Ton');
+    expect(mailText).toMatch(/application\/pdf/);
+    expect(mailText).toContain('AN-2027-0001.pdf');
+    expect(mailText).not.toMatch(/\{\{|crewstage-logo|Gesendet mit CrewStage|Ort:/);
+    expect(await stock.documents.get(chef, id)).toMatchObject({ sentTo: 'alex@example.com' });
+  });
+
+  it('nennen bei Kleinunternehmern keine Mehrwertsteuer', async () => {
+    const { stock, chef, tenant, id, mails } = await quoteFor('small_business');
+    await stock.documents.issue(chef, id);
+    await service.company.useOwn(tenant, input);
+    await mails.send(chef, id, to);
+    const mailText = partsOf(received.at(-1)!);
+    expect(mailText).toContain('Gesamtbetrag: 100,00');
+    expect(mailText).not.toContain('MwSt');
+  });
+
+  it('bleiben fertig und ungesendet, wenn der Versand scheitert', async () => {
+    const { stock, chef, tenant, id, mails } = await quoteFor('standard');
+    await stock.documents.issue(chef, id);
+    await service.company.useOwn(tenant, { ...input, password: 'falsch' });
+    await expect(mails.send(chef, id, to)).rejects.toMatchObject({
+      field: 'form',
+      message: expect.stringContaining('Passwort'),
+    });
+    expect(await stock.documents.get(chef, id)).toMatchObject({ status: 'issued', sentAt: null });
+  });
+
+  it('füllen Abschnitte nur mit Wert', async () => {
+    const content = await renderMail('lieferschein', {
+      auftrag_name: 'Fest',
+      anrede: 'Guten Tag,',
+      beleg_nummer: 'LS-1',
+      ort: 'Park {{firma_name}}',
+      absender_name: 'Kim',
+      firma_name: 'Ton GmbH',
+      firma_farbe: '#00707a',
+      firma_angaben: 'Weg 1\nOrt',
+      firma_angaben_text: 'Weg 1\nOrt',
+      firma_logo: '',
+      firma_logo_breite: '',
+      firma_logo_hoehe: '',
+      ueber_crewstage: 'ja',
+      firma_antwort_adresse: 'post@example.com',
+      uebergabe: 'morgen',
+      rueckgabe: 'übermorgen',
+    });
+    expect(content.subject).toBe('Lieferschein LS-1: Fest');
+    // Was ein Nutzer einträgt, wird nie selbst zur Vorlage.
+    expect(content.text).toContain('Ort: Park {{firma_name}}\n');
+    expect(content.text).toContain('Ihre Antwort geht direkt an post@example.com.');
+    expect(content.html).toContain('Weg 1<br>Ort');
+    expect(content.html).toMatch(/>\s*Ton GmbH\s*<\/p>/);
+    expect(content.html).not.toContain('cid:');
+    expect(content.attachments).toEqual([]);
+  });
 });

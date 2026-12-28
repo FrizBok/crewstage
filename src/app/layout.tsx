@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import './styles/components.css';
 import './styles/app.css';
 import './styles/label-editor.css';
+import './styles/documents.css';
 
 export const metadata: Metadata = {
   title: { default: 'CrewStage', template: '%s · CrewStage' },

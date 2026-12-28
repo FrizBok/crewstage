@@ -6,6 +6,11 @@ import { createWithTenant } from '../../src/db/tenant.ts';
 import { createAuditService } from '../../src/server/audit.ts';
 import { type CompanyInput, createCompanyService } from '../../src/server/company.ts';
 import { createDeadlineService } from '../../src/server/deadlines/deadlines.ts';
+import { createDocumentService } from '../../src/server/documents/documents.ts';
+import { createLogoLoader } from '../../src/server/documents/logo.ts';
+import { createNumberService } from '../../src/server/documents/numbers.ts';
+import { createServiceService } from '../../src/server/documents/services.ts';
+import { createTemplateService } from '../../src/server/documents/templates.ts';
 import { createFileService } from '../../src/server/files.ts';
 import { createEntryService } from '../../src/server/fleet/entries.ts';
 import { createVehicleService } from '../../src/server/fleet/vehicles.ts';
@@ -42,7 +47,13 @@ export async function stockServices(
   const directory = await mkdtemp(path.join(tmpdir(), 'crewstage-stock-'));
   const withTenant = createWithTenant(app);
   const files = createFileService({ withTenant, directory });
+  const loadLogo = createLogoLoader({ withTenant, files });
   return {
+    loadLogo,
+    services: createServiceService({ withTenant }),
+    templates: createTemplateService({ withTenant, today, loadLogo }),
+    numbers: createNumberService({ withTenant, today }),
+    documents: createDocumentService({ withTenant, today, files, loadLogo }),
     directory,
     files,
     company: createCompanyService({ withTenant }),

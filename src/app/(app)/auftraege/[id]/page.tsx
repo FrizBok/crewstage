@@ -5,9 +5,11 @@ import { notFound } from 'next/navigation';
 import { ActionButton, ConfirmButton } from '../../../../components/confirm.tsx';
 import { orderKindLabels } from '../../../../server/audit-texts.ts';
 import { formatMoment } from '../../../../server/dates.ts';
+import { mayHandle } from '../../../../server/documents/documents.ts';
+import { documentKinds } from '../../../../server/documents/model.ts';
 import { phaseOf } from '../../../../server/orders/orders.ts';
 import { can } from '../../../../server/permissions.ts';
-import { audit, company, orders, repairs } from '../../../../server/runtime.ts';
+import { audit, company, documents, orders, repairs } from '../../../../server/runtime.ts';
 import { requirePermission, tenantOf } from '../../../../server/session.ts';
 import { today } from '../../../../server/today.ts';
 import { BackLink, Facts, History } from '../../lager/_teile/details.tsx';
@@ -19,6 +21,7 @@ import { PhaseStatus } from '../_teile/status.tsx';
 import { VehicleList } from '../_teile/vehicle-list.tsx';
 import { removeOrder, setOrderStatus } from '../actions.ts';
 import { ConfirmOrder } from './confirm-order.tsx';
+import { DocumentsSection } from './documents-section.tsx';
 
 export const metadata: Metadata = { title: 'Auftrag' };
 
@@ -27,10 +30,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const order = await orders.get(user, id);
   if (!order) notFound();
-  const [history, damage, { taxation }] = await Promise.all([
+  const [history, damage, { taxation }, papers] = await Promise.all([
     audit.history(tenantOf(user), 'orders', id, []),
     repairs.ofOrder(user, id),
     company.get(tenantOf(user)),
+    documents.ofOrder(user, id),
   ]);
 
   const day = today();
@@ -38,6 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const canLoad = can(user.roles, 'orders:load');
   const { status, progress, customer, days, lines, vehicles, crew, shortages } = order;
   const phase = phaseOf(order, day);
+  const kinds = documentKinds.filter((kind) => mayHandle(user, kind));
   const isEvent = order.kind === 'event';
   // Gescannt wird erst zurück, wenn alles draußen ist oder der letzte Tag da ist.
   const isReturning = order.hasLoaded && (progress.loaded >= progress.total || day >= order.endsOn);
@@ -234,6 +239,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               ]}
             />
           </section>
+          {(papers.length > 0 || (kinds.length > 0 && status !== 'cancelled')) && (
+            <DocumentsSection
+              orderId={id}
+              documents={papers}
+              kinds={status === 'cancelled' ? [] : kinds}
+            />
+          )}
           <History entries={history} />
           {canManage && (
             <section className="app-section">
