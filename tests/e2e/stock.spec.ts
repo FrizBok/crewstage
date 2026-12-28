@@ -410,13 +410,13 @@ test('viele Kabel entstehen auf einmal, mit fortlaufenden IDs ab einer Startnumm
   await chef.getByLabel('Anzahl Geräte').fill('50');
   await chef.getByLabel('Erste Geräte-ID').fill('ABC-K-00120');
   await chef.getByRole('button', { name: 'Material anlegen' }).click();
-  await expect(chef.getByText('50 Geräte.')).toBeVisible();
+  await expect(chef.getByText('50 Geräte, ABC-K-00120 bis ABC-K-00169.')).toBeVisible();
   await chef.getByRole('link', { name: 'Ansehen' }).click();
   await expect(chef.getByRole('link', { name: 'ABC-K-00169' })).toBeVisible();
 
   // Trifft die Reihe auf eine vergebene ID, bleiben die Eingaben stehen.
   await chef.getByRole('link', { name: 'Geräte anlegen' }).click();
-  await expect(chef.getByText('Leer geht es mit ABC-K-00170 weiter.')).toBeVisible();
+  await expect(chef.getByLabel('Geräte-ID', { exact: true })).toHaveValue('ABC-K-00170');
   await chef.getByLabel('Anzahl Geräte').fill('3');
   await chef.getByLabel('Erste Geräte-ID').fill('118');
   await chef.getByRole('button', { name: 'Geräte anlegen' }).click();
@@ -427,10 +427,84 @@ test('viele Kabel entstehen auf einmal, mit fortlaufenden IDs ab einer Startnumm
   await expect(chef.getByText('2 Geräte angelegt')).toBeVisible();
 });
 
+test('die Wahl des Gewerks trägt die nächste freie ID ein, änderbar von Hand', async () => {
+  await chef.goto('/lager/neu');
+  const tag = chef.getByLabel('Geräte-ID', { exact: true });
+  await expect(tag).toHaveValue('');
+  await chef.getByLabel('Gewerk').selectOption('Kabel');
+  await expect(tag).toHaveValue('ABC-K-00170');
+  await chef.getByLabel('Gewerk').selectOption('Licht');
+  await expect(tag).toHaveValue(/^ABC-LI-\d{4}$/);
+  await chef.getByLabel('Gewerk').selectOption('Kabel');
+  await chef.getByLabel('Anzahl Geräte').fill('3');
+  await chef.getByLabel('Gewerk').selectOption('Licht');
+  await chef.getByLabel('Gewerk').selectOption('Kabel');
+  await expect(chef.getByLabel('Anzahl Geräte')).toHaveValue('3');
+  await expect(chef.getByText('Bei 3 Geräten geht es bis ABC-K-00172.')).toBeVisible();
+
+  // Nach einem Fehler bleibt die eigene ID stehen.
+  await chef.getByLabel('Erste Geräte-ID').fill('ABC-K-00169');
+  await chef.getByLabel('Bezeichnung').fill('Schuko 3 m');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('ABC-K-00169 gibt es schon.')).toBeVisible();
+  await expect(chef.getByLabel('Erste Geräte-ID')).toHaveValue('ABC-K-00169');
+  await expect(chef.getByLabel('Gewerk').locator('option:checked')).toHaveText('Kabel');
+  await chef.getByLabel('Erste Geräte-ID').fill('ABC-K-00170');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('3 Geräte, ABC-K-00170 bis ABC-K-00172.')).toBeVisible();
+  // Der nächste Vorschlag steht schon bereit.
+  await expect(tag).toHaveValue('ABC-K-00173');
+  await expect(chef.getByLabel('Gewerk').locator('option:checked')).toHaveText('Kabel');
+
+  // Hat inzwischen jemand anders angelegt, gibt es statt eines Fehlers die dann freie.
+  const storageState = await chef.context().storageState();
+  const context = await chef.context().browser()!.newContext({ storageState });
+  const other = await context.newPage();
+  await other.goto('/lager/neu');
+  await other.getByLabel('Gewerk').selectOption('Kabel');
+  await other.getByLabel('Bezeichnung').fill('Schuko 2 m');
+  await other.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(other.getByText('1 Gerät, ABC-K-00173.')).toBeVisible();
+  await context.close();
+  await chef.getByLabel('Bezeichnung').fill('Schuko 1 m');
+  await chef.getByRole('button', { name: 'Material anlegen' }).click();
+  await expect(chef.getByText('1 Gerät, ABC-K-00174.')).toBeVisible();
+});
+
+test('die Firma legt den Aufbau der Geräte-IDs selbst fest', async () => {
+  await chef.goto('/einstellungen/firma');
+  const pattern = chef.getByLabel('Aufbau der Geräte-IDs');
+  const standard = '%Kürzelfirma%-%Gewerkkürzel%-%Gerätenummer%';
+  await expect(pattern).toHaveValue(standard);
+  await expect(chef.getByText('Ergibt zum Beispiel ABC-TON-0001.')).toBeVisible();
+  await pattern.fill('%Gewerkkürzel%');
+  await chef.getByRole('button', { name: 'Speichern' }).click();
+  await expect(chef.getByRole('main').getByText('ganz am Ende').first()).toBeVisible();
+  await expect(pattern).toHaveValue('%Gewerkkürzel%');
+
+  await pattern.fill('');
+  await chef.getByRole('button', { name: '%Gewerkkürzel% einfügen' }).click();
+  await chef.keyboard.type('.');
+  await chef.getByRole('button', { name: '%Gerätenummer% einfügen' }).click();
+  await expect(chef.getByText('Ergibt zum Beispiel TON.0001.')).toBeVisible();
+  await chef.getByRole('button', { name: 'Speichern' }).click();
+  await expect(chef.getByText('Gespeichert', { exact: true })).toBeVisible();
+  await chef.goto('/lager/neu');
+  await chef.getByLabel('Gewerk').selectOption('Kabel');
+  await expect(chef.getByLabel('Geräte-ID', { exact: true })).toHaveValue('K.00001');
+
+  await chef.goto('/einstellungen/firma');
+  await chef.getByRole('button', { name: 'Vorgabe' }).click();
+  await chef.getByRole('button', { name: 'Speichern' }).click();
+  await expect(chef.getByText('Gespeichert', { exact: true })).toBeVisible();
+  await chef.reload();
+  await expect(pattern).toHaveValue(standard);
+});
+
 test('für Kabel gibt es ein kleines Etikett ohne QR-Code, auf den anderen ist er lesbar', async () => {
   await chef.goto('/lager/etiketten');
   await chef.getByLabel('Gewerk').selectOption('Kabel');
-  await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 52' })).toBeVisible();
+  await expect(chef.getByRole('heading', { name: 'Noch nicht gedruckt: 57' })).toBeVisible();
   const label = chef.getByRole('img', { name: 'Etikett Schuko 10 m, ABC-K-00120' });
   // Breite bei 203 dpi. Bis dahin steht dort noch die vorige Vorlage.
   await chef.getByLabel('Vorlage').selectOption({ label: 'Kabel, 30 × 15 mm' });

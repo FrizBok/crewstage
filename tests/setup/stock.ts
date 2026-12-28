@@ -117,8 +117,8 @@ export async function stockCompany(owner: Pool, stock: Stock) {
       ...more,
     });
   /** Kürzel für Firma und erstes Gewerk, danach vergibt CrewStage Geräte-IDs. */
-  const useShortCodes = async (company: string, category: string) => {
-    await stock.company.update(tenant, companyInput({ shortCode: company }));
+  const useShortCodes = async (company: string, category: string, tagPattern?: string) => {
+    await stock.company.update(tenant, companyInput({ shortCode: company, tagPattern }));
     await stock.categories.update(chef, categoryId, { name: 'Ton', shortCode: category });
   };
   const member = (name: string, ...roles: Role[]) => newMember(owner, companyId, name, roles);

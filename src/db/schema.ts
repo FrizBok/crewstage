@@ -63,6 +63,8 @@ export const companies = pgTable(
     phone: text().notNull().default(''),
     /** Anfang der Geräte-IDs, siehe src/server/stock/tags.ts */
     shortCode: text().notNull().default(''),
+    /** Aufbau neuer Geräte-IDs, siehe src/server/stock/tag-pattern.ts */
+    tagPattern: text().notNull().default('%Kürzelfirma%-%Gewerkkürzel%-%Gerätenummer%'),
     taxation: taxation().notNull().default('standard'),
     /* Für die Fußzeile der Belege, siehe docs/plaene/phase-7-angebote.md */
     website: text().notNull().default(''),

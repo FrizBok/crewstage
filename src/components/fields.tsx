@@ -68,7 +68,9 @@ export function TextField({
         className="cs-input"
         {...input}
         {...aria}
-        defaultValue={state?.values?.[name] ?? defaultValue}
+        {...(input.value === undefined && {
+          defaultValue: state?.values?.[name] ?? defaultValue,
+        })}
       />
     </Field>
   );

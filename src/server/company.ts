@@ -1,12 +1,16 @@
 import { companies, taxation } from '../db/schema.ts';
 import type { createWithTenant, TenantContext } from '../db/tenant.ts';
 import { emailAddress, InputError, optionalText, requiredText } from './input.ts';
+import { cleanTagPattern, tagPatternProblem } from './stock/tag-pattern.ts';
 import { shortCodeOf } from './stock/tags.ts';
 
 export type CompanyInput = Record<
   'name' | 'street' | 'postalCode' | 'city' | 'email' | 'phone' | 'shortCode' | 'taxation',
   unknown
->;
+> & {
+  /** Fehlt es, bleibt das Muster, wie es ist. */
+  tagPattern?: unknown;
+};
 
 export function createCompanyService({
   withTenant,
@@ -20,6 +24,7 @@ export function createCompanyService({
   }
 
   async function update(tenant: TenantContext, input: CompanyInput): Promise<void> {
+    const shortCode = shortCodeOf('shortCode', input.shortCode);
     const values = {
       name: requiredText('name', input.name, 'Trag den Namen der Firma ein.'),
       street: optionalText('street', input.street),
@@ -27,7 +32,10 @@ export function createCompanyService({
       city: optionalText('city', input.city),
       email: input.email ? emailAddress('email', input.email) : '',
       phone: optionalText('phone', input.phone, 40),
-      shortCode: shortCodeOf('shortCode', input.shortCode),
+      shortCode,
+      ...(input.tagPattern !== undefined && {
+        tagPattern: checkedTagPattern(input.tagPattern, shortCode),
+      }),
       taxation: chosenTaxation(input.taxation),
     };
     await withTenant(tenant, (tx) => tx.update(companies).set(values));
@@ -49,6 +57,13 @@ export function createCompanyService({
   }
 
   return { get, update, updateLegal };
+}
+
+function checkedTagPattern(value: unknown, shortCode: string): string {
+  const pattern = cleanTagPattern(optionalText('tagPattern', value));
+  const problem = tagPatternProblem(pattern, shortCode);
+  if (problem) throw new InputError('tagPattern', problem);
+  return pattern;
 }
 
 export type LegalInput = Record<

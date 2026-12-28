@@ -575,6 +575,57 @@ describe('Geräte-IDs', () => {
     ]);
   });
 
+  it('baut neue IDs nach dem Muster der Firma und lässt vergebene stehen', async () => {
+    const { chef, categoryId, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    await useShortCodes('ABC', 'K');
+    const id = await devicesOf('Schuko 10 m');
+    await useShortCodes('ABC', 'K', '%gewerkkürzel%.%GERÄTENUMMER%');
+    await stock.devices.add(chef, id, { count: '2' });
+    // Eine Seite, die das Feld noch nicht kennt, stellt nichts zurück.
+    await useShortCodes('ABC', 'K');
+    await stock.devices.add(chef, id, { firstTag: '9' });
+    expect(await tagsOf(chef, id)).toEqual(['ABC-K-0001', 'K.0001', 'K.0002', 'K.0009']);
+    expect((await stock.devices.nextTags(chef))[categoryId]).toBe('K.0010');
+    // Ohne Platzhalter für die Firma reicht das Kürzel des Gewerks.
+    await useShortCodes('', 'K');
+    expect(await stock.devices.nextTag(chef, id)).toBe('K.0010');
+  });
+
+  it('zählt auch richtig, wenn vor der Nummer eine Ziffer steht', async () => {
+    const { chef, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    await useShortCodes('ABC', 'K', 'Lager_2%Gerätenummer%');
+    const id = await devicesOf('Schuko 10 m', { firstTag: 'lager_29999', count: '2' });
+    expect(await tagsOf(chef, id)).toEqual(['lager_29999', 'lager_210000']);
+    expect(await stock.devices.nextTag(chef, id)).toBe('Lager_210001');
+  });
+
+  it('nennt je Gewerk die nächste freie ID, wo die Kürzel dafür da sind', async () => {
+    const { chef, categoryId, devicesOf, useShortCodes } = await stockCompany(owner, stock);
+    await useShortCodes('ABC', 'TON');
+    await devicesOf('Shure SM58', { count: '11' });
+    const next = await stock.devices.nextTags(chef);
+    expect(next[categoryId]).toBe('ABC-TON-0012');
+    expect(Object.values(next).filter(Boolean)).toHaveLength(1);
+    expect(Object.keys(next)).toHaveLength((await stock.categories.list(chef)).length);
+  });
+
+  it.each([
+    ['', 'Trag'],
+    ['%Kürzelfirma%-%Gewerkkürzel%', 'ganz am Ende'],
+    ['%Gerätenummer%-%Gewerkkürzel%', 'ganz am Ende'],
+    ['%Gerätenummer%-%Gerätenummer%', 'ganz am Ende'],
+    ['%Firma%-%Gerätenummer%', '%Firma%'],
+    ['50%-%Gerätenummer%', '%'],
+    ['K#%Gerätenummer%', 'Buchstaben'],
+    ['Veranstaltung-%Gewerkkürzel%-%Gerätenummer%', 'lang'],
+  ])('weist das Muster „%s“ ab', async (pattern, message) => {
+    const { useShortCodes } = await stockCompany(owner, stock);
+    await expect(useShortCodes('ABC', 'K', pattern)).rejects.toMatchObject({
+      field: 'tagPattern',
+      message: expect.stringContaining(message),
+    });
+  });
+
   it('vergibt auch gleichzeitig keine doppelt', async () => {
     const { chef, devicesOf, useShortCodes } = await stockCompany(owner, stock);
     await useShortCodes('ABC', 'TON');
