@@ -40,19 +40,37 @@ async function run<T extends FormState>(
 
 const photoFrom = (data: FormData) => uploadFrom(data, 'photo');
 
+/** Eine unveränderte Vorschlags-ID heißt: die nächste freie. Die steht erst beim Speichern fest. */
+const withoutProposal = (input: Record<string, FormDataEntryValue>) =>
+  input.firstTag === input.proposedTag ? { ...input, firstTag: '' } : input;
+
 /* Material */
 
 export interface CreateState extends FormState {
-  created?: { id: string; name: string; pieces: number; kind: string };
+  created?: {
+    id: string;
+    name: string;
+    pieces: number;
+    kind: string;
+    /** „ABC-K-0001 bis ABC-K-0010“ */
+    tags: string;
+  };
 }
 
 /** Schnellerfassung: Gewerk, Art und Ort bleiben für das nächste Teil stehen. */
 export async function createArticle(_: CreateState, data: FormData): Promise<CreateState> {
   return run('stock:manage', data, async (user, input) => {
-    const id = await articles.create(user, input, await photoFrom(data));
+    const id = await articles.create(user, withoutProposal(input), await photoFrom(data));
     const created = (await articles.get(user, id))!;
+    const tags = input.tags ? [] : created.devices.map((one) => one.tag).filter(Boolean);
     return {
-      created: { id, name: created.name, pieces: created.stock, kind: created.kind },
+      created: {
+        id,
+        name: created.name,
+        pieces: created.stock,
+        kind: created.kind,
+        tags: [...new Set([tags[0], tags.at(-1)])].filter(Boolean).join(' bis '),
+      },
       values: {
         kind: created.kind,
         categoryId: created.categoryId,
@@ -136,7 +154,7 @@ export async function removeArticle(id: string, _: FormState, data: FormData): P
 
 export async function addDevices(id: string, _: FormState, data: FormData): Promise<FormState> {
   return run('stock:manage', data, async (user, input) => {
-    const count = await devices.add(user, id, input);
+    const count = await devices.add(user, id, withoutProposal(input));
     return { done: count === 1 ? '1 Gerät angelegt' : `${count} Geräte angelegt` };
   });
 }

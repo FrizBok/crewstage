@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ADD COLUMN "tag_pattern" text DEFAULT '%Kürzelfirma%-%Gewerkkürzel%-%Gerätenummer%' NOT NULL;

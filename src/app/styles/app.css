@@ -167,6 +167,11 @@ dialog.cs-dialog::backdrop {
 .app-pair--wide-first {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
+.app-tag-pattern {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 .app-actions {
   display: flex;
   flex-wrap: wrap;

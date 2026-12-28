@@ -5,6 +5,7 @@ import { themeCookie, themeOf } from '../components/theme.ts';
 import './styles/tokens.css';
 import './styles/components.css';
 import './styles/app.css';
+import './styles/label-fonts.css';
 import './styles/label-editor.css';
 import './styles/documents.css';
 

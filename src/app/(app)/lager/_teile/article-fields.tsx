@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { type ReactNode, useState } from 'react';
 import {
   DateField,
   SelectField,
@@ -7,6 +9,7 @@ import {
   TextField,
 } from '../../../../components/fields.tsx';
 import type { FormState } from '../../../../server/form.ts';
+import { tagAfter } from '../../../../server/stock/tag-pattern.ts';
 import { dailyRentLabel, type Taxation } from '../../../../server/taxation.ts';
 import { LocationField, type Option } from './location-field.tsx';
 
@@ -27,12 +30,17 @@ export function ArticleFields({
   categories,
   locations,
   state,
+  onCategory,
+  children,
 }: {
   article?: ArticleValues;
   isQuantity: boolean;
   categories: Option[];
   locations: Option[];
   state: FormState;
+  onCategory?: (id: string) => void;
+  /** Was sich nach dem Gewerk richtet, steht gleich darunter. */
+  children?: ReactNode;
 }) {
   // Nach einem Fehler zählt, was gerade angehakt war. Ein leeres Kästchen schickt der Browser nicht mit.
   const countedOnly = state.values
@@ -61,8 +69,10 @@ export function ArticleFields({
         label="Gewerk"
         defaultValue={article?.categoryId ?? categories[0]?.value}
         options={categories}
+        onChange={(event) => onCategory?.(event.target.value)}
         state={state}
       />
+      {children}
       <LocationField defaultValue={article?.locationId ?? ''} locations={locations} state={state} />
       {isQuantity && (
         <TextField
@@ -142,39 +152,84 @@ export function PriceFields({
   );
 }
 
-/** Stückzahl und Angaben zu neuen Einzelgeräten. */
+/**
+ * Anzahl und erste ID neuer Geräte. Die nächste freie ID steht schon da und lässt sich ändern. Wer sie
+ * stehen lässt, bekommt die beim Speichern freie, auch wenn inzwischen jemand anders angelegt hat.
+ */
+export function CountAndTag({ nextTag, state }: { nextTag: string | null; state: FormState }) {
+  const [count, setCount] = useState(state.values?.count ?? '1');
+  // Was von Hand eingetragen ist, gilt nur zu dem Vorschlag, der dabei im Feld stand.
+  const [edited, setEdited] = useState<{ proposal: string | null; tag: string } | null>(null);
+  const tag = edited?.proposal === nextTag ? edited.tag : (nextTag ?? '');
+  const pieces = /^\d{1,3}$/.test(count.trim()) ? Number(count) : 1;
+  const isSeries = pieces > 1;
+  return (
+    <div className="app-pair">
+      <TextField
+        name="count"
+        label="Anzahl Geräte"
+        inputMode="numeric"
+        autoComplete="off"
+        value={count}
+        onChange={(event) => setCount(event.target.value)}
+        state={state}
+      />
+      <div>
+        <input type="hidden" name="proposedTag" value={nextTag ?? ''} />
+        <TextField
+          name="firstTag"
+          label={isSeries ? 'Erste Geräte-ID' : 'Geräte-ID'}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          value={tag}
+          onChange={(event) => setEdited({ proposal: nextTag, tag: event.target.value })}
+          hint={
+            !nextTag && !tag ? (
+              <>
+                Freiwillig. Haben Firma und{' '}
+                <Link className="app-link" href="/lager/gewerke">
+                  Gewerk
+                </Link>{' '}
+                ein Kürzel, steht hier die nächste freie ID.
+              </>
+            ) : !tag ? (
+              `Leer nimmt CrewStage ${nextTag}.`
+            ) : tag === nextTag ? (
+              isSeries ? (
+                `Nächste freie ID. Bei ${pieces} Geräten geht es bis ${tagAfter(nextTag, pieces - 1)}.`
+              ) : (
+                'Nächste freie ID. Du kannst sie ändern.'
+              )
+            ) : isSeries ? (
+              'CrewStage zählt von hier an weiter. Die Nummer allein reicht auch.'
+            ) : (
+              'Die Nummer allein reicht auch.'
+            )
+          }
+          state={state}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Weitere Angaben zu neuen Einzelgeräten. */
 export function DeviceFields({
-  nextTag,
   showValue,
   today,
   state,
 }: {
-  /** Die ID, die das nächste Gerät bekäme, wenn sie schon feststeht. */
-  nextTag?: string | null;
   showValue: boolean;
   today: string;
   state: FormState;
 }) {
   return (
     <>
-      <TextField
-        name="firstTag"
-        label="Erste Geräte-ID (freiwillig)"
-        placeholder={nextTag ?? 'ABC-K-00001'}
-        hint={
-          nextTag
-            ? `CrewStage zählt von hier an so weit, wie du Geräte anlegst. Die Nummer allein reicht auch. Leer geht es mit ${nextTag} weiter.`
-            : 'CrewStage zählt von hier an so weit, wie du Geräte anlegst. Leer geht es nach der höchsten ID im Gewerk weiter, wenn Firma und Gewerk ein Kürzel haben.'
-        }
-        autoComplete="off"
-        autoCapitalize="characters"
-        spellCheck={false}
-        state={state}
-      />
       <TextAreaField
         name="tags"
         label="Einzelne Geräte-IDs (freiwillig)"
-        hint="Nur wenn die vorhandenen IDs nicht fortlaufend sind, eine pro Zeile."
+        hint="Nur wenn die vorhandenen IDs nicht fortlaufend sind, eine pro Zeile. Dann bleibt der Vorschlag oben ohne Wirkung."
         autoComplete="off"
         spellCheck={false}
         state={state}

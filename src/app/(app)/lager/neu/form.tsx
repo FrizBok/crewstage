@@ -7,12 +7,18 @@ import { TextField } from '../../../../components/fields.tsx';
 import { FormError, SubmitButton } from '../../../../components/form.tsx';
 import { PhotoField } from '../../../../components/photo-field.tsx';
 import type { Taxation } from '../../../../server/taxation.ts';
-import { ArticleFields, DeviceFields, PriceFields } from '../_teile/article-fields.tsx';
+import {
+  ArticleFields,
+  CountAndTag,
+  DeviceFields,
+  PriceFields,
+} from '../_teile/article-fields.tsx';
 import type { Option } from '../_teile/location-field.tsx';
 import { createArticle, type CreateState } from '../actions.ts';
 
 export function NewArticleForm({
   categories,
+  nextTags,
   locations,
   showPrices,
   showValue,
@@ -20,6 +26,8 @@ export function NewArticleForm({
   today,
 }: {
   categories: Option[];
+  /** Die nächste freie ID je Gewerk. */
+  nextTags: Record<string, string | null>;
   locations: Option[];
   showPrices: boolean;
   showValue: boolean;
@@ -28,6 +36,8 @@ export function NewArticleForm({
 }) {
   const [state, action] = useActionState(createArticle, {} as CreateState);
   const [kind, setKind] = useState('device');
+  const [categoryId, setCategoryId] = useState(categories[0]?.value ?? '');
+  const nextTag = nextTags[categoryId] ?? null;
   // Neben dem Formular aufgehoben: React leert Dateifelder nach jedem Absenden, auch bei einem Fehler.
   const photo = useRef<File | null>(null);
   const isQuantity = kind === 'quantity';
@@ -89,16 +99,21 @@ export function NewArticleForm({
           categories={categories}
           locations={locations}
           state={state}
-        />
-        <TextField
-          key={kind}
-          name={isQuantity ? 'quantity' : 'count'}
-          label={isQuantity ? 'Stückzahl' : 'Anzahl Geräte'}
-          inputMode="numeric"
-          autoComplete="off"
-          defaultValue={isQuantity ? '' : '1'}
-          state={state}
-        />
+          onCategory={setCategoryId}
+        >
+          {isQuantity ? (
+            <TextField
+              name="quantity"
+              label="Stückzahl"
+              inputMode="numeric"
+              autoComplete="off"
+              state={state}
+            />
+          ) : (
+            // Der Schlüssel leert die Felder nach dem Anlegen.
+            <CountAndTag key={created?.id} nextTag={nextTag} state={state} />
+          )}
+        </ArticleFields>
         {showPrices && <PriceFields taxation={taxation} state={state} />}
         {!isQuantity && <DeviceFields showValue={showValue} today={today} state={state} />}
         <div className="app-actions app-thumb-zone">
@@ -112,15 +127,15 @@ export function NewArticleForm({
   );
 }
 
-function Created({ id, name, pieces, kind }: NonNullable<CreateState['created']>) {
+function Created({ id, name, pieces, kind, tags }: NonNullable<CreateState['created']>) {
   return (
     <div className="cs-notice" role="status">
       <Check className="cs-icon" aria-hidden />
       <div className="cs-notice__text">
         <p className="cs-strong">{name} angelegt</p>
         <p className="cs-small cs-muted">
-          {kind === 'device' ? (pieces === 1 ? '1 Gerät' : `${pieces} Geräte`) : `${pieces} Stück`}.
-          Gewerk und Lagerort bleiben für das nächste Teil stehen.
+          {kind === 'device' ? (pieces === 1 ? '1 Gerät' : `${pieces} Geräte`) : `${pieces} Stück`}
+          {tags && `, ${tags}`}. Gewerk und Lagerort bleiben für das nächste Teil stehen.
         </p>
       </div>
       <Link className="cs-button cs-button--quiet" href={`/lager/material/${id}`}>

@@ -63,6 +63,8 @@ export const companies = pgTable(
     phone: text().notNull().default(''),
     /** Anfang der Geräte-IDs, siehe src/server/stock/tags.ts */
     shortCode: text().notNull().default(''),
+    /** Aufbau neuer Geräte-IDs, siehe src/server/stock/tag-pattern.ts */
+    tagPattern: text().notNull().default('%Kürzelfirma%-%Gewerkkürzel%-%Gerätenummer%'),
     taxation: taxation().notNull().default('standard'),
     /* Für die Fußzeile der Belege, siehe docs/plaene/phase-7-angebote.md */
     website: text().notNull().default(''),
@@ -428,6 +430,7 @@ export const labelTemplates = pgTable(
     dpi: integer().notNull(),
     blocks: jsonb().$type<Block[]>().notNull(),
     isDefault: boolean().notNull().default(false),
+    isCableDefault: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -435,6 +438,9 @@ export const labelTemplates = pgTable(
     uniqueIndex('label_templates_default_unique')
       .on(t.companyId)
       .where(sql`${t.isDefault}`),
+    uniqueIndex('label_templates_cable_default_unique')
+      .on(t.companyId)
+      .where(sql`${t.isCableDefault}`),
   ],
 );
 

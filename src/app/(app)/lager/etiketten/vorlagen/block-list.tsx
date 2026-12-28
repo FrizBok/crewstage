@@ -27,6 +27,8 @@ import {
   type BlockType,
   blockTypes,
   kindOf,
+  labelFonts,
+  type LabelFont,
   placeNames,
   places,
   textLimits,
@@ -58,6 +60,16 @@ const placeHints = {
   side: 'Untereinander, rechts daneben.',
   foot: 'Nebeneinander über die ganze Breite.',
 };
+
+const fonts = Object.entries(labelFonts).map(
+  ([font, { name, family }]) =>
+    [
+      font as LabelFont,
+      <span key={font} style={{ fontFamily: `'${family}'` }}>
+        {name}
+      </span>,
+    ] as const,
+);
 
 export interface BlockActions {
   open: (id: string | null) => void;
@@ -236,6 +248,14 @@ function BlockSettings({
           range={range}
           unit={shape === 'text' ? 'pt' : 'mm'}
           onChange={(size, isStep) => set({ size }, isStep ? undefined : 'size')}
+        />
+      )}
+      {shape === 'text' && (
+        <Choice
+          label="Schrift"
+          value={block.font}
+          options={fonts}
+          onChange={(font) => set({ font })}
         />
       )}
       <Choice

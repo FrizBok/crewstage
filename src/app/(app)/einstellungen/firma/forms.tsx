@@ -1,10 +1,18 @@
 'use client';
 
 import { ImageUp, TriangleAlert } from 'lucide-react';
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { SelectField, TextField } from '../../../../components/fields.tsx';
 import { DoneMessage, SubmitButton } from '../../../../components/form.tsx';
 import type { FormState } from '../../../../server/form.ts';
+import {
+  cleanTagPattern,
+  defaultTagPattern,
+  tagPatternProblem,
+  tagPlaceholders,
+  tagPrefix,
+} from '../../../../server/stock/tag-pattern.ts';
 import { taxationLabels } from '../../../../server/taxation.ts';
 import { removeLogo, saveCompany, saveLogo } from './actions.ts';
 
@@ -12,11 +20,20 @@ export function CompanyForm({
   company,
 }: {
   company: Record<
-    'name' | 'street' | 'postalCode' | 'city' | 'email' | 'phone' | 'shortCode' | 'taxation',
+    | 'name'
+    | 'street'
+    | 'postalCode'
+    | 'city'
+    | 'email'
+    | 'phone'
+    | 'shortCode'
+    | 'tagPattern'
+    | 'taxation',
     string
   >;
 }) {
   const [state, action] = useActionState(saveCompany, {});
+  const [shortCode, setShortCode] = useState(company.shortCode);
   return (
     <form className="app-form" action={action} noValidate>
       <TextField
@@ -76,10 +93,12 @@ export function CompanyForm({
         autoCapitalize="characters"
         spellCheck={false}
         maxLength={5}
-        defaultValue={company.shortCode}
-        hint="Damit beginnen eure Geräte-IDs, zum Beispiel ABC-TON-0001."
+        value={shortCode}
+        onChange={(event) => setShortCode(event.target.value)}
+        hint="Bis zu 5 Buchstaben oder Ziffern. Jedes Gewerk hat dazu ein eigenes."
         state={state}
       />
+      <TagPatternField pattern={company.tagPattern} shortCode={shortCode} state={state} />
       <SelectField
         name="taxation"
         label="Besteuerung"
@@ -93,6 +112,73 @@ export function CompanyForm({
         <DoneMessage state={state} />
       </div>
     </form>
+  );
+}
+
+/** Aufbau neuer Geräte-IDs. Platzhalter lassen sich antippen, am Handy sind Prozentzeichen mühsam. */
+function TagPatternField({
+  pattern,
+  shortCode,
+  state,
+}: {
+  pattern: string;
+  shortCode: string;
+  state: FormState;
+}) {
+  const [text, setText] = useState(pattern);
+  const field = useRef<HTMLDivElement>(null);
+  const wanted = cleanTagPattern(text);
+  const company = shortCode.trim().toUpperCase() || 'ABC';
+  const problem = tagPatternProblem(wanted, company);
+  function insert(placeholder: string) {
+    const input = field.current!.querySelector('input')!;
+    const start = input.selectionStart ?? text.length;
+    const after = text.slice(0, start) + placeholder + text.slice(input.selectionEnd ?? start);
+    // Erst zeichnen, dann den Cursor hinter den Platzhalter setzen.
+    flushSync(() => setText(after));
+    input.focus();
+    input.setSelectionRange(start + placeholder.length, start + placeholder.length);
+  }
+  return (
+    <div className="app-tag-pattern" ref={field}>
+      <TextField
+        name="tagPattern"
+        label="Aufbau der Geräte-IDs"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        hint={
+          problem ??
+          `Ergibt zum Beispiel ${tagPrefix(wanted, { company, category: 'TON' })}0001. Gilt für neue IDs, schon vergebene bleiben, wie sie sind.`
+        }
+        // Der Fehler vom letzten Speichern verschwindet, sobald jemand weiterschreibt.
+        state={text === state.values?.tagPattern ? state : {}}
+      />
+      <div className="app-actions">
+        {Object.values(tagPlaceholders).map((placeholder) => (
+          <button
+            key={placeholder}
+            type="button"
+            className="cs-button cs-button--secondary"
+            onClick={() => insert(placeholder)}
+            aria-label={`${placeholder} einfügen`}
+          >
+            {placeholder.replaceAll('%', '')}
+          </button>
+        ))}
+        {wanted !== defaultTagPattern && (
+          <button
+            type="button"
+            className="cs-button cs-button--quiet"
+            onClick={() => setText(defaultTagPattern)}
+          >
+            Vorgabe
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

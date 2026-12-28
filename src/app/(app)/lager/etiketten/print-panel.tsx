@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ImageDown, Printer } from 'lucide-react';
+import { Check, Download, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -9,11 +9,13 @@ import { markPrinted } from './actions.ts';
 import type { LabelTemplate } from '../../../../server/stock/label-model.ts';
 import { measures, sheet, sheetFormat } from './formats.ts';
 import { dataOf, drawLabel, loadParts } from './picture.ts';
+import { withResolution } from './png.ts';
 import type { Pictures } from './pictures.tsx';
 
 export function PrintPanel({
   ids,
   templates,
+  kinds,
   first,
   filter,
   pictures,
@@ -21,6 +23,8 @@ export function PrintPanel({
   /** Was nach dem Drucken als erledigt gilt. */
   ids: string[];
   templates: LabelTemplate[];
+  /** Wie viele Etiketten es wofür gibt. null: Es geht nur um eine Art. */
+  kinds: { isCable: boolean; cables: number; others: number } | null;
   first: number;
   /** Gewerk, auf das sich die offene Liste eingrenzen lässt. null: Es geht um etwas Bestimmtes. */
   filter: { current: string; categories: { id: string; name: string }[] } | null;
@@ -36,6 +40,8 @@ export function PrintPanel({
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
+    // Was es sonst zu drucken gibt, hat vielleicht eine andere Vorlage.
+    if (name === 'art' || name === 'gewerk') next.delete('vorlage');
     startTransition(() => router.replace(`${path}?${next}`, { scroll: false }));
   };
   return (
@@ -53,7 +59,26 @@ export function PrintPanel({
             onChange={(event) => show('gewerk', event.target.value)}
           />
         )}
+        {kinds && (
+          <div className="cs-filter" role="group" aria-label="Etiketten für">
+            {[
+              { isCable: false, label: `Geräte und Cases: ${kinds.others}`, value: '' },
+              { isCable: true, label: `Kabel: ${kinds.cables}`, value: 'kabel' },
+            ].map(({ isCable, label, value }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={isCable === kinds.isCable}
+                disabled={isPending}
+                onClick={() => show('art', value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <SelectField
+          key={pictures?.template.id ?? sheetFormat}
           name="vorlage"
           label="Vorlage"
           defaultValue={pictures?.template.id ?? sheetFormat}
@@ -78,9 +103,24 @@ export function PrintPanel({
         )}
       </div>
       <div className="app-actions">
+        {pictures && (
+          <button
+            type="button"
+            className="cs-button cs-button--primary"
+            disabled={isPending}
+            onClick={() =>
+              startTransition(async () => {
+                if (await handOver(await filesOf(pictures))) setWasPrinted(true);
+              })
+            }
+          >
+            <Download className="cs-icon" aria-hidden />
+            Als PNG herunterladen
+          </button>
+        )}
         <button
           type="button"
-          className="cs-button cs-button--primary"
+          className={`cs-button cs-button--${pictures ? 'secondary' : 'primary'}`}
           disabled={isPending}
           onClick={() => {
             print();
@@ -90,21 +130,6 @@ export function PrintPanel({
           <Printer className="cs-icon" aria-hidden />
           Drucken
         </button>
-        {pictures && (
-          <button
-            type="button"
-            className="cs-button cs-button--secondary"
-            disabled={isPending}
-            onClick={() =>
-              startTransition(async () => {
-                if (await handOver(await filesOf(pictures))) setWasPrinted(true);
-              })
-            }
-          >
-            <ImageDown className="cs-icon" aria-hidden />
-            Als Bild
-          </button>
-        )}
         <Link
           className="cs-button cs-button--quiet"
           href={`/lager/etiketten/vorlagen${pictures ? `?vorlage=${pictures.template.id}` : ''}`}
@@ -113,9 +138,9 @@ export function PrintPanel({
         </Link>
       </div>
       <p className="cs-small cs-muted">
-        Stell im Druckfenster „Tatsächliche Größe“ oder 100 % ein, ohne Ränder.
         {pictures &&
-          ` Druckst du über die App des Druckers, nimm „Als Bild“ und füg das Bild dort auf einem Etikett von ${measures(pictures.template)} ein.`}
+          `Das PNG hat ${pictures.template.dpi} dpi. Füg es in der App des Druckers auf einem Etikett von ${measures(pictures.template)} ein, so groß wie das Etikett. `}
+        Bei „Drucken“ stell im Druckfenster „Tatsächliche Größe“ oder 100 % ein, ohne Ränder.
       </p>
       {wasPrinted && ids.length > 0 && (
         <div className="cs-notice" role="status">
@@ -148,7 +173,8 @@ async function filesOf({ labels, sender, template }: Pictures): Promise<File[]> 
       drawLabel(canvas, template, dataOf(label, sender), logo);
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
       const name = `${label.tag || label.code} ${label.title}`.replace(/[^\p{L}\p{N}._-]+/gu, ' ');
-      return new File([blob!], `${name.trim()}.png`, { type: 'image/png' });
+      const picture = withResolution(new Uint8Array(await blob!.arrayBuffer()), template.dpi);
+      return new File([picture], `${name.trim()}.png`, { type: 'image/png' });
     }),
   );
 }

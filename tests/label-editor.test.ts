@@ -13,6 +13,7 @@ import {
   type LabelTemplate,
   splitLength,
   startTemplates,
+  templateFor,
 } from '../src/server/stock/label-model.ts';
 
 const [device] = startTemplates as [LabelTemplate];
@@ -107,6 +108,25 @@ describe('Bausteine verschieben', () => {
     const moved = relocate(blocks, idOf('code'), 'main');
     expect(names(moved.filter((block) => block.place === 'main')).at(-1)).toBe('code');
     expect(relocate(blocks, idOf('code'), 'side')).toBe(blocks);
+  });
+});
+
+describe('Passende Vorlage', () => {
+  const chosen = (templates: LabelTemplate[], isCable: boolean, id?: string) =>
+    templateFor(templates, isCable, id).id;
+
+  it('ist für Geräte und Kabel je eine andere', () => {
+    expect([chosen(startTemplates, false), chosen(startTemplates, true)]).toEqual([
+      'geraet',
+      'kabel',
+    ]);
+    expect(chosen(startTemplates, true, 'case')).toBe('case');
+    expect(chosen(startTemplates, true, 'gelöscht')).toBe('kabel');
+  });
+
+  it('ist ohne eigene Vorlage für Kabel der Standard', () => {
+    const without = startTemplates.filter((one) => one.id !== 'kabel');
+    expect(chosen(without, true)).toBe('geraet');
   });
 });
 

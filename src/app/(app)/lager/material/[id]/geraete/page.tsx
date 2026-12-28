@@ -27,6 +27,7 @@ export default async function NewDevicesPage({ params }: { params: Promise<{ id:
       <NewDevicesForm
         id={id}
         nextTag={nextTag}
+        deviceCount={article.devices.length}
         locations={locationOptions(locationList)}
         showValue={can(user.roles, 'purchase:manage')}
         today={today()}

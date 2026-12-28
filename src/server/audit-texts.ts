@@ -89,6 +89,7 @@ const columns: Record<string, string> = {
   photo_file_id: 'Foto',
   tag: 'Geräte-ID',
   short_code: 'Kürzel',
+  tag_pattern: 'Aufbau der Geräte-IDs',
   number_digits: 'Stellen der Nummer',
   taxation: 'Besteuerung',
   serial_number: 'Seriennummer',
@@ -314,6 +315,11 @@ export function auditChanges(entry: AuditEntry): string[] {
     // Hier stehen nur Kennungen oder Prüfwerte, die niemandem etwas sagen.
     if (column === 'password_encrypted' || column.endsWith('_file_id')) return `${label} geändert`;
     if (['blocks', 'layout', 'texts', 'content'].includes(column)) return `${label} geändert`;
+    if (column === 'is_cable_default') {
+      return entry.newValues[column]
+        ? 'Ist jetzt der Standard für Kabel'
+        : 'Ist nicht mehr der Standard für Kabel';
+    }
     if (column === 'is_default') {
       return entry.newValues[column] ? 'Ist jetzt der Standard' : 'Ist nicht mehr der Standard';
     }

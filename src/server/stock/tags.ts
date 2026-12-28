@@ -2,14 +2,12 @@ import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { articles, categories, companies, devices } from '../../db/schema.ts';
 import type { TenantTransaction } from '../../db/tenant.ts';
 import { InputError, optionalText } from '../input.ts';
+import { maxTagLength, paddedNumber, tagPrefix } from './tag-pattern.ts';
 
 /*
- * Geräte-IDs nach dem Muster Firma, Gewerk, laufende Nummer: ABC-TON-0001. Vorhandene IDs lassen sich
+ * Geräte-IDs nach dem Muster der Firma, in der Vorgabe ABC-TON-0001. Vorhandene IDs lassen sich
  * übernehmen, sie dürfen auch anders aussehen. Ohne ID gilt die Inventarnummer.
  */
-
-/** Länger passt nicht lesbar auf das kleinste Etikett. */
-export const maxTagLength = 20;
 
 /** So heißt ein einzelnes Gerät überall, wo neben dem Material seine Nummer steht. */
 export const deviceNumber = (device: { tag: string; inventoryNumber: number }) =>
@@ -36,24 +34,55 @@ export async function lockNumbers(tx: TenantTransaction, companyId: string): Pro
   );
 }
 
-/** Womit die IDs eines Materials beginnen und wie ihre Nummer aussieht. null: Es fehlen Kürzel. */
-async function tagFormat(tx: TenantTransaction, articleId: string) {
+interface TagFormat {
+  prefix: string;
+  digits: number;
+}
+
+/** Womit neue IDs je Gewerk beginnen und wie lang ihre Nummer ist. null: Es fehlt ein Kürzel. */
+async function tagFormats(tx: TenantTransaction): Promise<Map<string, TagFormat | null>> {
+  const rows = await tx
+    .select({
+      id: categories.id,
+      digits: categories.numberDigits,
+      category: categories.shortCode,
+      company: companies.shortCode,
+      pattern: companies.tagPattern,
+    })
+    .from(categories)
+    .innerJoin(companies, eq(companies.id, categories.companyId));
+  return new Map(
+    rows.map(({ id, digits, pattern, ...codes }) => {
+      const prefix = tagPrefix(pattern, codes);
+      return [id, prefix === null ? null : { prefix, digits }];
+    }),
+  );
+}
+
+async function tagFormat(tx: TenantTransaction, articleId: string): Promise<TagFormat | null> {
+  const [article] = await tx
+    .select({ categoryId: articles.categoryId })
+    .from(articles)
+    .where(eq(articles.id, articleId));
+  return (article && (await tagFormats(tx)).get(article.categoryId)) ?? null;
+}
+
+/** Die Nummer einer ID, die so beginnt, sonst null. */
+function numberAfter(prefix: string, tag: string): string | null {
+  if (!tag.toUpperCase().startsWith(prefix.toUpperCase())) return null;
+  return /^\d+$/.exec(tag.slice(prefix.length))?.[0] ?? null;
+}
+
+/** Die höchste vergebene Nummer hinter einem Anfang, auch von ausgemusterten Geräten. */
+async function lastNumber(tx: TenantTransaction, prefix: string): Promise<number> {
+  const rest = sql`substr(${devices.tag}, ${prefix.length + 1}::int)`;
   const [row] = await tx
     .select({
-      company: companies.shortCode,
-      category: categories.shortCode,
-      digits: categories.numberDigits,
+      last: sql<number>`coalesce(max(case when ${rest} ~ '^[0-9]{1,9}$' then ${rest}::int end), 0)`,
     })
-    .from(articles)
-    .innerJoin(categories, eq(categories.id, articles.categoryId))
-    .innerJoin(companies, eq(companies.id, articles.companyId))
-    .where(eq(articles.id, articleId));
-  if (!row?.company || !row.category) return null;
-  const prefix = `${row.company}-${row.category}-`;
-  return {
-    prefix,
-    withNumber: (number: number | string) => prefix + String(number).padStart(row.digits, '0'),
-  };
+    .from(devices)
+    .where(sql`starts_with(upper(${devices.tag}), upper(${prefix}::text))`);
+  return row!.last;
 }
 
 /**
@@ -67,16 +96,23 @@ export async function tagSequence(
 ): Promise<(() => string) | null> {
   const format = await tagFormat(tx, articleId);
   if (!format) return null;
-  // Die Kürzel bestehen nur aus Buchstaben und Ziffern, im Muster haben sie also keine Sonderrolle.
-  const pattern = `^${format.prefix}([0-9]{1,9})$`;
-  const [row] = await tx
-    .select({
-      last: sql<number>`coalesce(max(substring(upper(${devices.tag}) from ${pattern}::text)::int), 0)`,
-    })
-    .from(devices);
-  const numbers = taken.map((tag) => Number(new RegExp(pattern).exec(tag.toUpperCase())?.[1] ?? 0));
-  let last = Math.max(row!.last, ...numbers);
-  return () => format.withNumber(++last);
+  const { prefix, digits } = format;
+  const numbers = taken.map((tag) => Number(numberAfter(prefix, tag) ?? 0));
+  let last = Math.max(await lastNumber(tx, prefix), ...numbers);
+  return () => prefix + paddedNumber(++last, digits);
+}
+
+/** Welche ID das nächste Gerät je Gewerk bekäme. null: Es fehlt ein Kürzel. */
+export async function nextTagPerCategory(
+  tx: TenantTransaction,
+): Promise<Record<string, string | null>> {
+  const next: Record<string, string | null> = {};
+  for (const [id, format] of await tagFormats(tx)) {
+    next[id] =
+      format &&
+      format.prefix + paddedNumber((await lastNumber(tx, format.prefix)) + 1, format.digits);
+  }
+  return next;
 }
 
 /**
@@ -90,9 +126,15 @@ export async function tagSeries(
   count: number,
 ): Promise<string[]> {
   const field = 'firstTag';
+  const format = await tagFormat(tx, articleId);
   const isNumber = /^\d+$/.test(firstTag);
-  const first = (isNumber && (await tagFormat(tx, articleId))?.withNumber(firstTag)) || firstTag;
-  const [, start, number] = /^(.*?)(\d+)$/.exec(first) ?? [];
+  const first =
+    isNumber && format ? format.prefix + paddedNumber(firstTag, format.digits) : firstTag;
+  // Endet der Anfang selbst auf eine Ziffer, gehört sie nicht zur Nummer.
+  const ownNumber = format && numberAfter(format.prefix, first);
+  const [, start, number] = ownNumber
+    ? [first, first.slice(0, -ownNumber.length), ownNumber]
+    : (/^(.*?)(\d+)$/.exec(first) ?? []);
   if (start === undefined || !number) {
     throw new InputError(field, 'Die erste ID muss mit einer Nummer enden, zum Beispiel K-00001.');
   }
@@ -123,17 +165,21 @@ export async function tagSeries(
   return tags;
 }
 
-/** Geräte, die noch keine ID haben, die ältesten zuerst. isReady: Firma und Gewerk haben ein Kürzel. */
-export const withoutTag = (tx: TenantTransaction) =>
-  tx
+/** Geräte, die noch keine ID haben, die ältesten zuerst. isReady: CrewStage kann ihnen eine geben. */
+export async function withoutTag(tx: TenantTransaction) {
+  const rows = await tx
     .select({
       id: devices.id,
       articleId: devices.articleId,
-      isReady: sql<boolean>`(${companies.shortCode} <> '' and ${categories.shortCode} <> '')`,
+      categoryId: articles.categoryId,
     })
     .from(devices)
     .innerJoin(articles, eq(articles.id, devices.articleId))
-    .innerJoin(categories, eq(categories.id, articles.categoryId))
-    .innerJoin(companies, eq(companies.id, devices.companyId))
     .where(and(eq(devices.tag, ''), ne(devices.condition, 'retired')))
     .orderBy(asc(devices.inventoryNumber));
+  const formats = rows.length ? await tagFormats(tx) : null;
+  return rows.map(({ categoryId, ...row }) => ({
+    ...row,
+    isReady: Boolean(formats?.get(categoryId)),
+  }));
+}

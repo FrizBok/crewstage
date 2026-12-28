@@ -9,7 +9,14 @@ import { can } from '../permissions.ts';
 import { euroCents, wholeNumber } from './amounts.ts';
 import { newCode } from './codes.ts';
 import { chosenLocation, type LocationInput, pathsById } from './places.ts';
-import { lockNumbers, tagOf, tagSequence, tagSeries, withoutTag } from './tags.ts';
+import {
+  lockNumbers,
+  nextTagPerCategory,
+  tagOf,
+  tagSequence,
+  tagSeries,
+  withoutTag,
+} from './tags.ts';
 import { type Actor, gone, isId, type StockOptions, tenantOf } from './shared.ts';
 import { closeForGood } from '../workshop/blocking.ts';
 import { today as currentDay } from '../today.ts';
@@ -268,6 +275,10 @@ export function createDeviceService({
     );
   }
 
+  /** Dasselbe für jedes Gewerk, für Material, das es noch nicht gibt. */
+  const nextTags = (actor: Actor): Promise<Record<string, string | null>> =>
+    withTenant(tenantOf(actor), nextTagPerCategory);
+
   /** Wie viele Geräte noch keine ID haben, und wie vielen davon CrewStage eine geben kann. */
   async function untagged(actor: Actor): Promise<{ all: number; ready: number }> {
     const rows = await withTenant(tenantOf(actor), withoutTag);
@@ -289,7 +300,7 @@ export function createDeviceService({
     });
   }
 
-  return { add, get, update, retire, reinstate, remove, nextTag, untagged, assignTags };
+  return { add, get, update, retire, reinstate, remove, nextTag, nextTags, untagged, assignTags };
 }
 
 /** Geräte eines Materials oder eines Case, ausgemusterte zuletzt. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Plus, Star, Trash2 } from 'lucide-react';
+import { Cable, Copy, Plus, Star, Trash2 } from 'lucide-react';
 import { type LabelTemplate, startTemplates } from '../../../../../server/stock/label-model.ts';
 import { measures } from '../formats.ts';
 import type { LabelData } from '../picture.ts';
@@ -25,10 +25,16 @@ export function TemplateList({
   onCopy: () => void;
   /** Nimmt eine mitgelieferte Vorlage dazu. */
   onAdd: (template: LabelTemplate) => void;
-  onMakeDefault: () => void;
+  onMakeDefault: (flag: 'isDefault' | 'isCableDefault') => void;
   onRemove: () => void;
 }) {
-  const more = startTemplates.filter((one) => !templates.some(({ name }) => name === one.name));
+  // Wer eine mitgelieferte Vorlage umgebaut hat, bekommt hier das Original wieder.
+  const designOf = ({ width, height, blocks }: LabelTemplate) =>
+    // Die Datenbank gibt die Angaben in anderer Reihenfolge zurück.
+    JSON.stringify([width, height, blocks.map((block) => Object.entries(block).sort())]);
+  const more = startTemplates.filter(
+    (one) => !templates.some((other) => designOf(other) === designOf(one)),
+  );
   return (
     <>
       <h2 className="cs-title-2">Vorlagen</h2>
@@ -47,6 +53,7 @@ export function TemplateList({
                 <span className="cs-small cs-muted">
                   {measures(template)}
                   {template.isDefault && ', Standard'}
+                  {template.isCableDefault && ', Standard für Kabel'}
                 </span>
               </span>
             </button>
@@ -59,9 +66,23 @@ export function TemplateList({
           Als Kopie
         </button>
         {!current.isDefault && (
-          <button type="button" className="cs-button cs-button--secondary" onClick={onMakeDefault}>
+          <button
+            type="button"
+            className="cs-button cs-button--secondary"
+            onClick={() => onMakeDefault('isDefault')}
+          >
             <Star className="cs-icon" aria-hidden />
             Als Standard
+          </button>
+        )}
+        {!current.isCableDefault && (
+          <button
+            type="button"
+            className="cs-button cs-button--secondary"
+            onClick={() => onMakeDefault('isCableDefault')}
+          >
+            <Cable className="cs-icon" aria-hidden />
+            Als Standard für Kabel
           </button>
         )}
         {templates.length > 1 && (
